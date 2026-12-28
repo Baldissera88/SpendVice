@@ -2,10 +2,16 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 1.1.3 | 2026-12-28 | Fixed signing key |
 | 1.1.2 | 2026-12-28 | Wallet and bank paired on the amount |
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 1.1.3
+
+- Releases are signed with a fixed key from now on, so later versions install over this one and keep the data. Uninstall 1.1.2 or earlier once before installing.
+- The build needs two signing secrets instead of four.
 
 ## 1.1.2
 

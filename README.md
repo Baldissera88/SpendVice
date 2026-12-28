@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 1.1.2" src="https://img.shields.io/badge/version-1.1.2-1c7a6b">
+  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -25,6 +25,10 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key.
+
+## What's new in 1.1.3
+
+- **Fixed signing key.** From this version every release is signed with the same key, so a new APK installs over the old one and keeps your data. Coming from 1.1.2 or earlier, uninstall once first.
 
 ## What's new in 1.1.2
 

@@ -1,35 +1,37 @@
 // The sheet for adding and editing one purchase.
 
-import { h, dialog, confirmDialog, toast, parseNum, field, select } from '../ui.js';
-import { CATEGORIES } from '../categories.js';
-import { CURRENCIES, decimal, money } from '../money.js';
+import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText } from '../ui.js';
+import { categoryOptions } from '../categories.js';
+import { CURRENCIES } from '../money.js';
+import { t, fmtMoney } from '../i18n/index.js';
+import { subscriptionControls } from './subscriptions.js';
+import { splitControls } from './split.js';
 import { saveEdit } from '../ingest.js';
 import { isoDate, timeOfDay, daysAgo } from '../dates.js';
 
-const SOURCE_TEXT = {
-  same: '', rate: 'Anslået med Den Europæiske Centralbanks kurs.', bank: 'Beløbet i kr. kommer fra bankens notifikation.',
-  manual: 'Beløbet i kr. er indtastet af dig.',
-};
+const sourceText = (source) => ({ rate: t('edit.sourceRate'), bank: t('edit.sourceBank'), manual: t('edit.sourceManual') }[source] || '');
 
 export function editPurchase(ctx, p) {
   const localTime = (at) => `${isoDate(at)}T${timeOfDay(at)}`;
   const at = p ? p.at : new Date().toISOString();
-  const shownDkk = p && Number.isFinite(p.dkk) ? decimal(p.dkk) : '';
+  const home = ctx.home();
+  const shownHome = p && Number.isFinite(p.home) ? amountText(p.home) : '';
 
   return dialog({
-    title: p ? 'Ret køb' : 'Nyt køb',
-    actions: [{ label: 'Annuller', value: false }],
+    title: p ? t('edit.titleEdit') : t('edit.titleNew'),
+    actions: [{ label: t('common.cancel'), value: false }],
     body: (close) => {
       const merchant = h('input', { type: 'text', name: 'merchant', autocomplete: 'off', maxlength: 60, value: p?.merchant || '' });
-      const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? decimal(p.amount) : '' });
-      const currency = select({ name: 'currency', value: p?.currency || 'DKK' }, CURRENCIES.map((c) => [c, c]));
+      const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? amountText(p.amount) : '' });
+      const codes = [...new Set([home, ...(p ? [p.currency] : []), ...CURRENCIES])];
+      const currency = select({ name: 'currency', value: p?.currency || home }, codes.map((c) => [c, c]));
       const category = select({ name: 'category', value: p?.category || '' },
-        [...(p ? [] : [['', 'Automatisk']]), ...CATEGORIES]);
-      const dkk = h('input', { type: 'text', name: 'dkk', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Beregnes selv', value: shownDkk });
+        [...(p ? [] : [['', t('edit.automatic')]]), ...categoryOptions()]);
+      const inHome = h('input', { type: 'text', name: 'home', inputmode: 'decimal', autocomplete: 'off', placeholder: t('edit.homeAuto'), value: shownHome });
       const when = h('input', { type: 'datetime-local', name: 'at', value: localTime(at) });
       // Shortcuts for entering a purchase from the last few days.
       const days = p ? null : h('div', { class: 'row wrap days' },
-        [['I dag', 0], ['I går', 1], ['I forgårs', 2]].map(([label, back]) => h('button', {
+        [[t('common.today'), 0], [t('common.yesterday'), 1], [t('common.dayBefore'), 2]].map(([label, back]) => h('button', {
           type: 'button', class: 'btn small',
           onclick: () => { when.value = `${daysAgo(back)}T${(when.value || localTime(at)).slice(11, 16)}`; },
         }, label)));
@@ -38,14 +40,14 @@ export function editPurchase(ctx, p) {
       async function save(e) {
         e.preventDefault();
         const value = parseNum(amount.value);
-        if (!(value > 0)) { toast('Skriv et beløb, fx 49,95.'); return; }
-        const changedDkk = dkk.value.trim() !== shownDkk;
-        const kroner = changedDkk && dkk.value.trim() ? parseNum(dkk.value) : null;
-        if (changedDkk && dkk.value.trim() && !(kroner >= 0)) { toast('Beløbet i kr. er ikke et tal.'); return; }
-        if (!when.value) { toast('Vælg dato og tid.'); return; }
+        if (!(value > 0)) { toast(t('edit.needAmount', { example: amountText(49.95) })); return; }
+        const changedHome = inHome.value.trim() !== shownHome;
+        const typed = changedHome && inHome.value.trim() ? parseNum(inHome.value) : null;
+        if (changedHome && inHome.value.trim() && !(typed >= 0)) { toast(t('edit.badHome', { currency: home })); return; }
+        if (!when.value) { toast(t('edit.needDate')); return; }
         // A new notification may have been joined with this purchase while the sheet was open.
         if (p && !ctx.state.purchases.some((x) => x.id === p.id)) {
-          toast('Købet er ændret i mellemtiden. Åbn det igen.');
+          toast(t('edit.changed'));
           close(false);
           return;
         }
@@ -53,33 +55,34 @@ export function editPurchase(ctx, p) {
           // An untouched time keeps its seconds.
           at: when.value === localTime(at) ? at : new Date(when.value).toISOString(),
           merchant: merchant.value, category: category.value, amount: value, currency: currency.value, note: note.value,
-          dkk: changedDkk ? kroner : undefined,
+          home: changedHome ? typed : undefined,
         });
         close(true);
         await ctx.changed();
       }
 
       return h('form', { onsubmit: save, novalidate: true },
-        field('Butik', merchant),
-        h('div', { class: 'row fields' }, field('Beløb', amount), field('Valuta', currency)),
-        field('Beløb i kr.', dkk, p && p.currency !== 'DKK'
-          ? `${money(p.amount, p.currency)}. ${p.pending ? 'Kursen mangler endnu.' : SOURCE_TEXT[p.dkkSource]}`
-          : 'Lad stå tomt for at beregne beløbet.'),
-        field('Kategori', category),
-        field('Dato og tid', when),
+        field(t('edit.shop'), merchant),
+        h('div', { class: 'row fields' }, field(t('edit.amount'), amount), field(t('edit.currency'), currency)),
+        field(t('edit.homeAmount', { currency: home }), inHome, p && p.currency !== home
+          ? `${fmtMoney(p.amount, p.currency)}. ${p.pending ? t('edit.pendingHint') : sourceText(p.homeSource)}`
+          : t('edit.homeHint')),
+        field(t('edit.category'), category),
+        field(t('edit.when'), when),
         days,
-        field('Note', note),
-        p?.source ? h('p', { class: 'muted small' }, `Registreret fra ${p.source.label}.`) : null,
-        h('button', { type: 'submit', class: 'btn primary big' }, 'Gem'),
+        field(t('edit.note'), note),
+        p?.source ? h('p', { class: 'muted small' }, t('edit.from', { app: p.source.label })) : null,
+        p ? [subscriptionControls(ctx, p, () => close(false)), splitControls(ctx, p, () => close(false))] : null,
+        h('button', { type: 'submit', class: 'btn primary big' }, t('common.save')),
         p ? h('button', {
           type: 'button', class: 'btn danger big gap',
           onclick: async () => {
-            if (!(await confirmDialog('Slet købet?', 'Det kan ikke fortrydes.', 'Slet', 'danger'))) return;
+            if (!(await confirmDialog(t('edit.deleteTitle'), t('edit.deleteText'), t('common.delete'), 'danger'))) return;
             ctx.state.purchases = ctx.state.purchases.filter((x) => x.id !== p.id);
             close(true);
             await ctx.changed();
           },
-        }, 'Slet køb') : null,
+        }, t('edit.delete')) : null,
       );
     },
   });

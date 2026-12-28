@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72">
+  <title>SpendVice icon</title>
+  <rect x="18" y="18" width="72" height="72" fill="#0f4238"/>
+  <path fill="#f7f5ec" d="M39 28h30a4 4 0 0 1 4 4v48l-6.33-5-6.34 5-6.33-5-6.33 5-6.34-5-6.33 5V32a4 4 0 0 1 4-4z"/>
+  <path fill="#0f4238" d="M40 50l6-5 6 8 11-16 7 4-18 27z"/>
+</svg>

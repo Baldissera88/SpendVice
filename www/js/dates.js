@@ -1,5 +1,7 @@
 // Local calendar dates as 'yyyy-mm-dd' strings.
 
+import { fmtDate } from './i18n/index.js';
+
 const pad = (n) => String(n).padStart(2, '0');
 
 export function isoDate(date = new Date()) {
@@ -25,8 +27,7 @@ export function monthRange(month) {
   return { from: `${month}-01`, to: `${month}-${pad(new Date(year, m, 0).getDate())}` };
 }
 
-export const monthName = (month, opts = { month: 'long', year: 'numeric' }) =>
-  new Intl.DateTimeFormat('da-DK', opts).format(new Date(`${month}-15T12:00:00`));
+export const monthName = (month, opts = { month: 'long', year: 'numeric' }) => fmtDate(`${month}-15`, opts);
 
 /** The date 'yyyy-mm-dd' a number of days before today. */
 export function daysAgo(days, now = new Date()) {

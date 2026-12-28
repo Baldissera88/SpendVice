@@ -2,6 +2,8 @@ package dk.baldissera.spendvice;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
+import androidx.core.app.NotificationManagerCompat;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -28,16 +30,26 @@ import org.json.JSONObject;
  */
 final class Inbox {
 
+    private static final String TAG = "SpendVice";
     private static final String INBOX = "inbox.jsonl";
     private static final String RAW = "raw.jsonl";
+    // Keys of the notifications that became purchases. Unlike the log, only clearAll empties it.
+    private static final String RECORDED = "recorded.jsonl";
     private static final String PREFS = "spendvice";
     private static final String WATCHED = "watched";
     private static final String BUDGET = "budget";
+    private static final String HOME = "home";
+    // What every amount was in before the home currency could be chosen.
+    private static final String FIRST_HOME = "DKK";
     private static final String RECENT = "recent";
     private static final String FLAG = "flag:";
     private static final int RAW_LIMIT = 100;
     private static final int RECENT_LIMIT = 80;
+    private static final int RECORDED_LIMIT = 500;
     private static final long DUPLICATE_MS = 60_000;
+    // A delivered item that was never acknowledged is dropped after this long.
+    private static final long DELIVERED_KEEP_MS = 30L * 24 * 60 * 60 * 1000;
+    private static final String DELIVERED = "deliveredAt";
 
     private Inbox() {}
 
@@ -56,13 +68,59 @@ final class Inbox {
         prefs(context).edit().putStringSet(WATCHED, new HashSet<>(packages)).apply();
     }
 
+    // ---------- Delete everything ----------
+
+    /**
+     * Removes all that this class has stored (watched apps, home currency, budget, warning flags,
+     * recent payments, inbox, log and recorded keys), the exported files in the cache and posted warnings.
+     * The preferences go first: with no watched apps the listener records nothing more.
+     */
+    static synchronized void clearAll(Context context) throws IOException {
+        if (!prefs(context).edit().clear().commit()) throw new IOException("Could not clear the settings");
+        for (String name : new String[] {INBOX, RAW, RECORDED, INBOX + ".tmp", RAW + ".tmp", RECORDED + ".tmp"}) {
+            delete(new File(context.getFilesDir(), name));
+        }
+        // Exports are written to the top of the cache; the folders there belong to the WebView.
+        File[] cached = context.getCacheDir().listFiles();
+        if (cached != null) {
+            for (File file : cached) {
+                if (file.isFile()) delete(file);
+            }
+        }
+        NotificationManagerCompat.from(context).cancelAll();
+    }
+
+    private static void delete(File file) throws IOException {
+        if (file.exists() && !file.delete()) throw new IOException("Could not delete " + file.getName());
+    }
+
+    // ---------- Home currency ----------
+
+    static synchronized String home(Context context) {
+        return prefs(context).getString(HOME, FIRST_HOME);
+    }
+
+    /** Values remembered in the old currency cannot be compared with new ones, so they are dropped. */
+    static synchronized void setHome(Context context, String currency) {
+        if (currency.equals(home(context))) return;
+        prefs(context).edit().putString(HOME, currency).remove(RECENT).apply();
+    }
+
     // ---------- Raw log and inbox ----------
 
     /**
-     * Adds a notification to the raw log. Returns false, and stores nothing, when it repeats one
-     * already logged: apps often post the same notification again when they update it.
+     * Takes in one notification: stores the purchase in it, if there is one, and notes it in the
+     * log. All in one step, because the listener and a scan can meet. It only counts as seen once
+     * the purchase is stored, so that one that could not be saved is tried again.
+     *
+     * @param item the purchase, or null when the text holds none
+     * @param key  SamePayment.key of the notification
+     * @return the budget warnings to show for a newly recorded purchase, or null when none was recorded
      */
-    static synchronized boolean logRaw(Context context, JSONObject entry) throws IOException, JSONException {
+    static synchronized List<String> record(Context context, JSONObject entry, JSONObject item, String key,
+            boolean canAlert) throws IOException, JSONException {
+        // Checked under the lock: the app may have been unticked or all data deleted meanwhile.
+        if (!watched(context).contains(entry.optString("pkg"))) return null;
         List<JSONObject> log = read(context, RAW);
         long now = System.currentTimeMillis();
         for (JSONObject old : log) {
@@ -73,20 +131,62 @@ final class Inbox {
             boolean recent = Math.abs(now - old.optLong("seenAt")) < DUPLICATE_MS;
             // A notification posted again later, for example after a restart, keeps its own "when".
             boolean reposted = entry.optLong("when") > 0 && entry.optLong("when") == old.optLong("when");
-            if (recent || reposted) return false;
+            if (recent || reposted) return null;
         }
+        List<String> alerts = item == null || recorded(context, key) ? null : addPurchase(context, item, key, canAlert);
         entry.put("seenAt", now);
         log.add(entry);
-        write(context, RAW, log.subList(Math.max(0, log.size() - RAW_LIMIT), log.size()));
-        return true;
+        try {
+            write(context, RAW, log.subList(Math.max(0, log.size() - RAW_LIMIT), log.size()));
+        } catch (IOException error) {
+            // The purchase is stored; its warnings must still be shown.
+            Log.w(TAG, "Could not write the log", error);
+        }
+        return alerts;
     }
 
-    /** All waiting purchases. The inbox is empty afterwards. */
-    static synchronized JSONArray drain(Context context) throws IOException {
-        List<JSONObject> items = read(context, INBOX);
-        File file = new File(context.getFilesDir(), INBOX);
-        if (file.exists() && !file.delete()) throw new IOException("Could not empty the inbox");
-        return new JSONArray(items);
+    private static boolean recorded(Context context, String key) throws IOException {
+        for (JSONObject line : read(context, RECORDED)) {
+            if (key.equals(line.optString("key"))) return true;
+        }
+        return false;
+    }
+
+    private static void remember(Context context, String key) throws IOException, JSONException {
+        List<JSONObject> keys = read(context, RECORDED);
+        keys.add(new JSONObject().put("key", key));
+        write(context, RECORDED, keys.subList(Math.max(0, keys.size() - RECORDED_LIMIT), keys.size()));
+    }
+
+    /**
+     * All waiting purchases. They stay until the web app has saved them and calls ack; one that
+     * was delivered and not acknowledged for 30 days is dropped.
+     */
+    static synchronized JSONArray drain(Context context) throws IOException, JSONException {
+        long now = System.currentTimeMillis();
+        List<JSONObject> keep = new ArrayList<>();
+        boolean changed = false;
+        for (JSONObject item : read(context, INBOX)) {
+            if (!item.has(DELIVERED)) {
+                item.put(DELIVERED, now);
+                changed = true;
+            } else if (now - item.optLong(DELIVERED) > DELIVERED_KEEP_MS) {
+                changed = true;
+                continue;
+            }
+            keep.add(item);
+        }
+        if (changed) write(context, INBOX, keep);
+        return new JSONArray(keep);
+    }
+
+    /** Removes the purchases the web app has saved. */
+    static synchronized void ack(Context context, Set<String> ids) throws IOException {
+        List<JSONObject> keep = new ArrayList<>();
+        for (JSONObject item : read(context, INBOX)) {
+            if (!ids.contains(item.optString("id"))) keep.add(item);
+        }
+        write(context, INBOX, keep);
     }
 
     /** Newest first. */
@@ -151,10 +251,11 @@ final class Inbox {
                 editor.remove(FLAG + period.optString("key") + ":100");
             }
         }
-        // Purchases the web app has not collected yet are not part of its sums.
+        // Purchases the web app has not collected yet are not part of its sums. It collects
+        // before it sends a budget, so those already delivered are counted by it.
         for (JSONObject item : read(context, INBOX)) {
-            if (item.optBoolean("twin")) continue;
-            addSpend(budget, item.optDouble("amount"), item.optString("currency"), item.optLong("postedAt"));
+            if (item.optBoolean("twin") || item.has(DELIVERED)) continue;
+            addSpend(budget, valueInHome(budget, item), item.optLong("postedAt"));
         }
         editor.putString(BUDGET, budget.toString()).apply();
     }
@@ -176,32 +277,50 @@ final class Inbox {
         return null;
     }
 
-    /** NaN when there is no rate for the currency. */
-    private static double kroner(JSONObject budget, double amount, String currency) {
-        if ("DKK".equals(currency)) return amount;
+    /** The estimate in the budget's home currency; NaN when there is no rate. */
+    private static double inHome(JSONObject budget, double amount, String currency) {
+        if (budget.optString("home", FIRST_HOME).equals(currency)) return amount;
         JSONObject rates = budget.optJSONObject("rates");
         double rate = rates == null ? 0 : rates.optDouble(currency, 0);
         return rate > 0 ? amount / rate * (1 + budget.optDouble("feePct", 0) / 100) : Double.NaN;
     }
 
+    /** What the notification said was charged in the home currency for a foreign purchase, or 0. */
+    private static double charged(JSONObject budget, JSONObject item) {
+        String home = budget.optString("home", FIRST_HOME);
+        // Items queued by version 1 have "dkk" and no "homeCurrency".
+        double charged = item.optDouble("home", item.optDouble("dkk", 0));
+        boolean counts = !home.equals(item.optString("currency")) && charged > 0
+            && home.equals(item.optString("homeCurrency", FIRST_HOME));
+        return counts ? charged : 0;
+    }
+
+    /** What a purchase cost in the home currency: the charged amount when the text said it, else the estimate. */
+    private static double valueInHome(JSONObject budget, JSONObject item) {
+        double charged = charged(budget, item);
+        return charged > 0 ? charged : inHome(budget, item.optDouble("amount"), item.optString("currency"));
+    }
+
     /**
      * Remembers the payments of the last minutes. Returns TWIN when another app has already
      * reported this one, for example the bank after Google Wallet, and REPEAT when the same
-     * app has.
+     * app has. The list to store once the purchase is saved is left in "recent[0]".
      */
     private static final int NEW = 0;
     private static final int TWIN = 1;
     private static final int REPEAT = 2;
 
-    private static int seenBefore(Context context, JSONObject budget, JSONObject item)
+    private static int seenBefore(Context context, JSONObject budget, JSONObject item, String[] recent)
             throws JSONException {
         String pkg = item.optString("pkg");
         String currency = item.optString("currency");
         double amount = item.optDouble("amount");
-        double charged = item.optDouble("dkk", 0);
-        double dkk = charged > 0 ? charged : kroner(budget, amount, currency);
+        double value = valueInHome(budget, item);
         long at = item.optLong("postedAt");
         String merchant = item.optString("merchant");
+        boolean stated = charged(budget, item) > 0;
+        boolean wallet = SamePayment.isWalletApp(item.optString("appLabel"), pkg);
+        String home = budget.optString("home", FIRST_HOME);
 
         JSONArray old;
         try {
@@ -223,9 +342,17 @@ final class Inbox {
                 return REPEAT;
             }
             if (!twin && SamePayment.matches(from, seen.optString("currency"), seen.optDouble("amount"),
-                    seen.optDouble("dkk", Double.NaN), seen.optLong("at"), pkg, currency, amount, dkk, at)) {
+                    seen.optDouble("home", seen.optDouble("dkk", Double.NaN)), seen.optBoolean("stated"), seen.optLong("at"),
+                    pkg, currency, amount, value, stated, at, wallet || seen.optBoolean("wallet"))) {
                 pkgs.put(pkg);
                 twin = true;
+                // From now on this payment has a charged amount, as the bank gave it.
+                String seenCurrency = seen.optString("currency");
+                if (stated && seenCurrency.equals(currency)) {
+                    seen.put("home", value).put("stated", true);
+                } else if (home.equals(currency) && !home.equals(seenCurrency)) {
+                    seen.put("home", amount).put("stated", true);
+                }
             }
             keep.put(seen);
         }
@@ -236,28 +363,42 @@ final class Inbox {
             seen.put("amount", amount);
             seen.put("merchant", merchant);
             // JSON cannot hold NaN.
-            if (!Double.isNaN(dkk)) seen.put("dkk", dkk);
+            if (!Double.isNaN(value)) seen.put("home", value);
+            seen.put("stated", stated);
+            seen.put("wallet", wallet);
             seen.put("at", at);
             keep.put(seen);
         }
-        prefs(context).edit().putString(RECENT, keep.toString()).apply();
+        recent[0] = keep.toString();
         return twin ? TWIN : NEW;
     }
 
-    /** Adds a purchase to every period it falls in and returns those periods. */
-    private static List<JSONObject> addSpend(JSONObject budget, double amount, String currency, long at)
-            throws JSONException {
+    /** Adds a home-currency value to every period it falls in and returns those periods. */
+    private static List<JSONObject> addSpend(JSONObject budget, double value, long at) throws JSONException {
         List<JSONObject> hit = new ArrayList<>();
-        double dkk = kroner(budget, amount, currency);
-        if (Double.isNaN(dkk)) return hit;
+        if (Double.isNaN(value)) return hit;
         JSONArray periods = budget.optJSONArray("periods");
         for (int i = 0; periods != null && i < periods.length(); i++) {
             JSONObject period = periods.getJSONObject(i);
             if (at < period.optLong("from") || at > period.optLong("to")) continue;
-            period.put("spent", period.optDouble("spent", 0) + dkk);
+            period.put("spent", period.optDouble("spent", 0) + value);
             hit.add(period);
         }
         return hit;
+    }
+
+    /** The translated name of the budget warning channel, or null before the web app has sent one. */
+    static synchronized String channelName(Context context) {
+        String name = budget(context).optString("channel");
+        return name.isEmpty() ? null : name;
+    }
+
+    /** The web app's translated text with the percentage filled in. */
+    private static String warning(JSONObject period, String key, double pct) {
+        String text = period.optString(key);
+        // A budget stored by version 1 has no texts until the app has been opened once.
+        if (text.isEmpty()) text = period.optString("label") + ": {pct} %";
+        return text.replace("{pct}", String.valueOf((int) Math.floor(pct)));
     }
 
     /**
@@ -265,24 +406,32 @@ final class Inbox {
      * to show. Each period warns once at 80 % and once at 100 %. Returns null, and stores
      * nothing, when the same app has already reported this payment.
      */
-    static synchronized List<String> addPurchase(Context context, JSONObject item, boolean canAlert)
+    private static List<String> addPurchase(Context context, JSONObject item, String notificationKey, boolean canAlert)
             throws IOException, JSONException {
         JSONObject budget = budget(context);
-        int before = seenBefore(context, budget, item);
-        if (before == REPEAT) return null;
+        String[] recent = new String[1];
+        int before = seenBefore(context, budget, item, recent);
+        if (before == REPEAT) {
+            remember(context, notificationKey);
+            return null;
+        }
         boolean twin = before == TWIN;
         // The web app still gets both notifications and joins them.
         item.put("twin", twin);
         List<JSONObject> items = read(context, INBOX);
         items.add(item);
         write(context, INBOX, items);
+        // Only now that the purchase is stored does it count as seen.
+        prefs(context).edit().putString(RECENT, recent[0]).apply();
+        try {
+            remember(context, notificationKey);
+        } catch (IOException error) {
+            Log.w(TAG, "Could not note the notification", error);
+        }
 
         List<String> alerts = new ArrayList<>();
         if (twin) return alerts;
-        double charged = item.optDouble("dkk", 0);
-        List<JSONObject> periods = charged > 0
-            ? addSpend(budget, charged, "DKK", item.optLong("postedAt"))
-            : addSpend(budget, item.optDouble("amount"), item.optString("currency"), item.optLong("postedAt"));
+        List<JSONObject> periods = addSpend(budget, valueInHome(budget, item), item.optLong("postedAt"));
         if (periods.isEmpty()) return alerts;
         SharedPreferences prefs = prefs(context);
         SharedPreferences.Editor editor = prefs.edit();
@@ -292,12 +441,11 @@ final class Inbox {
             if (!(limit > 0)) continue;
             double pct = period.optDouble("spent") / limit * 100;
             String key = FLAG + period.optString("key");
-            String label = period.optString("label");
             if (pct >= 100) {
-                if (!prefs.getBoolean(key + ":100", false)) alerts.add("Budgettet for " + label + " er overskredet");
+                if (!prefs.getBoolean(key + ":100", false)) alerts.add(warning(period, "warn100", pct));
                 editor.putBoolean(key + ":100", true).putBoolean(key + ":80", true);
             } else if (pct >= 80 && !prefs.getBoolean(key + ":80", false)) {
-                alerts.add("Budget: " + (int) Math.floor(pct) + " % brugt i " + label);
+                alerts.add(warning(period, "warn80", pct));
                 editor.putBoolean(key + ":80", true);
             }
         }

@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 /**
  * Turns the title and text of a payment notification into a purchase.
  * Plain Java with no Android imports, so it can be tested on any JDK.
+ * Understands English, Danish, Swedish, Norwegian, German, Spanish, French and Chinese.
  */
 public final class PurchaseParser {
 
@@ -17,68 +18,198 @@ public final class PurchaseParser {
         public final double amount;
         public final String currency;
         public final String merchant;
-        /** What the bank charged in kroner for a purchase in another currency, or 0 when the text does not say. */
-        public final double dkk;
+        /**
+         * What the bank charged in the user's home currency for a purchase in another currency,
+         * or 0 when the text does not say.
+         */
+        public final double home;
 
-        Parsed(double amount, String currency, String merchant, double dkk) {
+        Parsed(double amount, String currency, String merchant, double home) {
             this.amount = amount;
             this.currency = currency;
             this.merchant = merchant;
-            this.dkk = dkk;
+            this.home = home;
         }
 
         @Override
         public String toString() {
-            return amount + " " + currency + " '" + merchant + "'" + (dkk > 0 ? " = " + dkk + " DKK" : "");
+            return amount + " " + currency + " '" + merchant + "'" + (home > 0 ? " = " + home + " home" : "");
         }
     }
 
     private static final int MAX_MERCHANT = 60;
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+
+    // Currencies that share a symbol: the home currency wins when it is one of them.
+    private static final Set<String> KRONE = set("DKK", "SEK", "NOK", "ISK");
+    private static final Set<String> DOLLAR = set("USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN");
+    private static final Set<String> RUPEE = set("INR", "PKR", "LKR", "NPR", "MUR");
 
     private static final String CODES =
-        "DKK|SEK|NOK|EUR|USD|GBP|THB|CHF|PLN|CZK|HUF|ISK|JPY|CAD|AUD|TRY|AED|BGN|RON|CNY|HKD|SGD|NZD|ZAR|MXN|BRL|INR|IDR|MYR|PHP|KRW|VND|ILS|EGP|MAD";
+        "DKK|SEK|NOK|ISK|EUR|USD|GBP|CHF|PLN|CZK|HUF|RON|BGN|RSD|UAH|RUB|TRY|GEL"
+            + "|JPY|CNY|HKD|TWD|MOP|KRW|SGD|THB|MYR|IDR|PHP|VND|INR|PKR|LKR|NPR|BDT"
+            + "|AUD|NZD|CAD|MXN|BRL|ARS|CLP|COP|PEN|UYU"
+            + "|AED|SAR|QAR|KWD|BHD|OMR|JOD|ILS|EGP|MAD|TND|ZAR|KES|NGN|GHS|TZS|MUR";
+
+    // "Not glued to a Latin letter". Chinese characters may touch a code, as in "支付CNY12".
+    private static final String LETTER = "[A-Za-z\\u00c0-\\u024f]";
 
     private static final String CURRENCY =
-        "(?:(?<!\\p{L})(?:" + CODES + "|[Kk]r\\.|[Kk]r|KR|[Kk]roner)(?!\\p{L})|[€$£฿¥])";
+        "(?:(?<!" + LETTER + ")(?:(?:US|CA|AU|NZ|HK|SG|NT|MX|C|A|S|R)\\$|CN¥|JP¥|CN￥"
+            + "|(?:" + CODES + "|RMB|[Kk]r\\.|[Kk]r|KR|[Kk]roner|[Kk]ronor|zł|Kč|Ft|SFr\\.|Fr\\.|Rs\\.|Rs"
+            + "|[Ee]uros?|EUROS?|[Yy]uan|[Yy]en)(?!" + LETTER + "))"
+            + "|人民币|日元|日圆|美元|港元|港币|欧元|英镑|韩元|澳元|泰铢|元|円"
+            + "|[€$£¥￥฿₹₩₺₽₴₪₫₱])";
 
     // A thousands separator is followed by exactly three digits, a decimal separator by one or two.
+    // The second form is the Indian grouping, 1,23,456.
     private static final String NUMBER =
-        "(?<![\\d.,])(?:\\d{1,3}(?:[ .,']\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d{1,2})?(?!\\d)";
+        "(?<![\\d.,])(?:\\d{1,2}(?:,\\d{2})+,\\d{3}(?!\\d)|\\d{1,3}(?:[ .,']\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d{1,2})?(?!\\d)";
+
+    // "49,-", "49.-" and "49.–" all mean a whole amount.
+    private static final String WHOLE = "(?:,-|,–| ?\\.-| ?\\.–)?";
 
     private static final Pattern BEFORE = Pattern.compile("(" + CURRENCY + ") ?([-−+]?) ?(" + NUMBER + ")");
-    private static final Pattern AFTER = Pattern.compile("(" + NUMBER + ")(?:,-| ?\\.-)? ?(" + CURRENCY + ")");
-    private static final Pattern SECOND = Pattern.compile(
-        "^ ?\\((?:(" + CURRENCY + ") ?(" + NUMBER + ")|(" + NUMBER + ") ?(" + CURRENCY + "))\\)");
+    private static final Pattern AFTER = Pattern.compile("(" + NUMBER + ")" + WHOLE + " ?(" + CURRENCY + ")");
+
+    private static final String EITHER =
+        "[-−]? ?(?:(" + CURRENCY + ") ?[-−]?(" + NUMBER + ")|(" + NUMBER + ")" + WHOLE + " ?(" + CURRENCY + "))";
+    private static final String ABOUT = "(?:(?:≈|~|=|approx\\.?|about|ca\\.?|circa|env\\.|aprox\\.?|约|折合) ?)?";
+    /** "A (B)" */
+    private static final Pattern IN_BRACKETS = Pattern.compile("^\\.? ?\\( ?" + ABOUT + EITHER + "\\.? ?\\)");
+    /** "A = B" */
+    private static final Pattern EQUALS = Pattern.compile("^ ?(?:=|≈) ?" + EITHER);
+    // "A, B" only when nothing but the end of the sentence or the shop follows, so that
+    // "12 USD, 500 DKK left" is not read as two prices.
+    private static final Pattern AFTER_COMMA = Pattern.compile(
+        "^\\.?, " + ABOUT + EITHER + "(?=$|[.;!](?: |$)|\\n| (?:at|hos|bei|chez|i|på|en|à|to|til|till) | [·•|])");
+
     private static final Pattern DECIMALS = Pattern.compile("[.,]\\d{1,2}$");
     private static final Pattern NEXT_AMOUNT = Pattern.compile("^ ?\\d[\\d .']*[.,]\\d{1,2}(?!\\d)");
+    // A code right next to an ambiguous symbol settles it: "$12.00 USD", "129 kr SEK", "USD $5".
+    private static final Pattern CODE_AFTER = Pattern.compile("^ ?(" + CODES + ")(?!" + LETTER + "| ?\\d)");
+    private static final Pattern CODE_BEFORE = Pattern.compile("(?<!" + LETTER + ")(" + CODES + ") ?$");
 
-    // Money coming in, requests, failures and account messages are not purchases.
-    // "løn" and "saldo" must start a word, so that names such as Fløng still count.
+    // Money coming in, requests, failures, confirmations and account messages are not purchases.
+    // Words that could be part of a shop name must start a word, so that "Fløng" still counts.
     private static final Pattern IGNORE = Pattern.compile(
-        "modtaget|modtog|received|refunder|refund|tilbagef|anmod|request|afvist|declined|mislykk|failed"
-            + "|har sendt dig|sent you|indbetal|(?<!\\p{L})løn(?!konto)|påmind|reminder",
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        // English
+        "received|refund|reimburs|request|declined|failed|unsuccessful|rejected|cancell?ed|reversed|insufficient"
+            + "|sent you|paid you|(?<!\\p{L})(?:deposit(?:ed)?|salary|payroll|credited|topped up|top-up|exchanged)(?!\\p{L})"
+            + "|money added|added money|cashback|reminder|verify|verification|one-time (?:code|passcode|password)|security code"
+            + "|(?<!\\p{L})approve(?!d)|confirm (?:your|the|this|that|it)|upcoming|scheduled|will be (?:charged|debited|taken)"
+            + "|(?<!\\p{L})(?:is|payment) due(?!\\p{L})|budget (?:alert|limit)|of your [^.\\n]{0,30}budget"
+            + "|(?<!\\p{L})(?:save|earn|win|get|spar|vind|få|spara|vinn|gana|gagnez) (?:up to|op til|upp till|opp til|bis zu|hasta|jusqu)"
+            // Danish
+            + "|modtaget|modtog|refunder|tilbagef|tilbagebetal|anmod|afvist|mislykk|annuller|har sendt dig|sendte dig"
+            + "|indbetal|indsat|udbetal|(?<!\\p{L})løn(?!n?s?konto)|påmind|bekræft(?!et|else)|godkend(?!t|else)|engangskode"
+            + "|forfalder|vil blive trukket|ikke dækning"
+            // Swedish
+            + "|mottagit|mottagen|mottog|du har fått|återbetal|begäran|begär |nekad|nekades|avböjd|misslyck|har skickat|skickade dig"
+            + "|insättning|(?<!\\p{L})lön(?!e?s?konto)|påminn|verifier|bekräfta|förfaller|kommande betalning|makulera"
+            // Norwegian
+            + "|mottatt|mottok|refusjon|tilbakebetal|forespør|(?<!\\p{L})ber om|avvist|avslått|mislykte|sendt deg|sendte deg"
+            + "|innskudd|innbetal|påminnelse|bekreft(?!et|else)|godkjenn|forfaller"
+            // German
+            + "|(?<!\\p{L})erhalten|empfangen|rückerstatt|(?<!\\p{L})erstatt|gutschrift|gutgeschrieben|zahlungsanforderung|angefordert"
+            + "|zahlungsanfrage|abgelehnt|fehlgeschlagen|storniert|(?:hat|haben) dir [^\\n]{0,40}(?:gesendet|geschickt)"
+            + "|einzahlung|(?<!\\p{L})(?:gehalt|lohn)(?!\\p{L})|erinnerung|bestätige(?!\\p{L})|fällig|aufgeladen"
+            // Spanish
+            + "|recibid[oa]|recibiste|reembols|devoluci[oó]n|solicit|rechazad|denegad|fallid|cancelad|anulad|te ha enviado|te envi[oó]"
+            + "|te ha pagado|(?<!\\p{L})(?:ingreso|n[oó]mina)(?!\\p{L})|abono en (?:tu |su )?cuenta|recordatorio|verifica"
+            + "|confirma (?:tu|el|que)"
+            // French. "Reçu" alone also means "receipt".
+            + "|(?:avez|as) reçu|(?:virement|paiement|argent) reçu|vous a (?:envoyé|payé|versé)|t['’]a (?:envoyé|payé)|rembours"
+            + "|demande (?:de |d['’])|vous demande|refusée?|échoué|(?<!\\p{L})échec|annulée?(?!\\p{L})|(?<!\\p{L})salaire"
+            + "|(?<!\\p{L})rappel(?!\\p{L})|vérifi|dépôt|confirmez"
+            // Someone else paying you (assumed phrasings)
+            + "|(?:betalt|betalat|vippset|swishat|overført|överfört) (?:(?:lige|just) )?(?:dig|deg)(?!\\p{L})"
+            + "|(?<!kvittering )(?<!kvitto )(?<!receipt )(?<!\\p{L})(?:betalt|betalat|vippset|swishat|sendt|skickat|overført|överfört|sent|paid|transferred)"
+            + "(?!\\p{L})[^.!\\n]{0,40} (?:til dig|til deg|till dig|to you)(?!\\p{L})"
+            + "|\\d ?(?:kr\\.?|dkk|sek|nok)? (?:til dig|til deg|till dig|to you)(?!\\p{L})"
+            + "|(?:hat|haben) dir [^\\n]{0,40}(?:überwiesen|bezahlt)"
+            // Codes that confirm a payment which has not happened yet
+            + "|(?<!\\p{L})(?:din|dein|ihr|your|votre|tu) (?:(?:sms|sikkerheds|sikkerhets|säkerhets|bekræftelses|payment|login)[- ]?)?(?:kode|kod|code|código)(?!\\p{L})"
+            + "|(?<!\\p{L})(?:kode|kod|code|código) (?:til|till|för|for|pour|para) [^\\n]{0,40} (?:er|är|is|est|es) \\d{4,8}(?!\\d)"
+            // Chinese
+            + "|收到|到账|入账|收入|转入|退款|退回|请求|收款(?!方|人|商户)|拒绝|失败|已取消|工资|还款提醒|验证|待支付|待付款|充值|请确认",
+        FLAGS);
 
-    private static final Set<String> GENERIC_TITLES = new HashSet<>(Arrays.asList(
-        "google wallet", "wallet", "google pay", "gpay", "samsung wallet", "mobilepay", "betaling", "betalinger",
-        "payment", "køb", "purchase", "kortbetaling", "kortkøb", "transaktion", "transaction", "kvittering",
-        "notifikation", "du har betalt", "betaling gennemført", "payment successful"));
+    /**
+     * "200 kr. fra Peter": nothing but an amount and who it came from. Text about the user's own
+     * account or card ("from your account") is not meant.
+     */
+    private static final Pattern FROM_SOMEONE = Pattern.compile(
+        "^\\+? ?" + EITHER + "\\.? (?:fra|från|from) (?!(?:din|dit|ditt|your|my|min|mit|mitt|the)(?!\\p{L}))"
+            + "(?![^\\n]*(?:konto|kort|card|account| hos | at | til | till | to | på ))\\p{L}[^\\d\\n]{0,40}$", FLAGS);
+
+    /** A refusal in the account part of a wallet text, where other words are just the account's name. */
+    private static final Pattern REFUSED = Pattern.compile(
+        "declined|failed|rejected|afvist|mislykk|nekad|misslyck|avvist|abgelehnt|fehlgeschlagen|rechazad|denegad|refusé|échoué|失败", FLAGS);
+
+    // Google Wallet style: the title is the shop and the text is "<amount> with <the user's name for the card>".
+    private static final Pattern WALLET = Pattern.compile(
+        "^" + EITHER + "\\.?(?: ?\\([^)\\n]{1,30}\\))? (?i:with|med|mit|con|avec) (.{1,60})$");
+
+    private static final Set<String> GENERIC_TITLES = set(
+        "google wallet", "wallet", "google pay", "gpay", "samsung wallet", "samsung pay", "apple pay", "mobilepay", "vipps",
+        "swish", "twint", "paypal", "wise", "n26", "klarna", "alipay", "wechat pay", "支付宝", "微信支付", "云闪付", "支付成功",
+        "付款成功", "支付通知", "支付助手", "betaling", "betalinger", "payment", "køb", "kjøp", "köp", "purchase", "kortbetaling",
+        "kortkøb", "kortköp", "kortkjøp", "betalning", "kortbetalning", "zahlung", "kartenzahlung", "bezahlt", "pago", "compra",
+        "paiement", "achat", "transaktion", "transaksjon", "transaction", "transacción", "kvittering", "kvitto", "quittung",
+        "recibo", "reçu", "notifikation", "du har betalt", "betaling gennemført", "payment successful", "payment sent",
+        "you paid", "paid", "new transaction", "card transaction");
 
     private static final Pattern BANKISH = Pattern.compile(
-        "bank|sparekasse|nordea|nykredit|lunar|revolut|arbejdernes|(?<!\\p{L})(?:kort|kortet|konto|visa|mastercard|dankort|betaling|betalt|køb|payment|card)(?!\\p{L})",
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        "bank|banco|banque|sparekasse|sparkasse|nordea|nykredit|lunar|revolut|arbejdernes|mobilepay|vipps|银行|支付|付款|交易|消费"
+            + "|(?<!\\p{L})(?:n26|wise|paypal|card|carte|tarjeta|karte|kort|kortet|konto|visa|mastercard|dankort|betaling|betalt|betalning"
+            + "|bezahlt|zahlung|kartenzahlung|swish|purchase|pago|paiement|køb|köp|kjøp|compra|achat|payment)(?!\\p{L})",
+        FLAGS);
 
-    // Tried in this order: "hos X" is the most reliable, "i X" the least.
-    private static final String[] PREPOSITIONS = {"hos", "at", "til", "to", "i"};
+    /** Banks and payment apps: never a shop, not even as the title of a wallet-style text. */
+    private static final Pattern BANK_NAME = Pattern.compile(
+        "(?<!\\p{L})(?:bank|banken|banco|banque|sparekasse|sparkasse|nordea|nykredit|lunar|revolut|n26|wise|paypal)(?!\\p{L})|银行", FLAGS);
+
+    // "Merchant: X" and its translations. The most reliable way a text names the shop.
+    private static final Pattern LABELLED = Pattern.compile(
+        "(?:(?<!\\p{L})(?:merchant|butik|forretning|händler|comercio|commerçant|butikk)|商户名称|商户|收款方|商家) ?: ?", FLAGS);
+
+    // "hos X" and friends: the one that comes first in the text wins.
+    private static final Pattern STRONG = Pattern.compile(
+        "(?:(?<![\\p{L}\\d])(?:hos|bei|chez|at|@) |(?:在|向) ?)(?=[\\p{L}\\d])", FLAGS);
+
+    // Weaker words, tried in this order. The last group also ends ordinary phrases ("Kiosken på Torvet"),
+    // so there the first in the text wins. "an" and "a" are also English articles, so they count only
+    // after a German or Spanish payment word or a currency.
+    private static final Pattern[] WEAK = {
+        preposition("(?<![\\p{L}\\d])(?:(?:zahlung|bezahlt|gezahlt) an|€ an|EUR an|CHF an)"),
+        preposition("(?<![\\p{L}\\d])(?:(?:pago|pagado|pagaste|compra) a|€ a)"),
+        preposition("(?<![\\p{L}\\d])à"),
+        preposition("(?<![\\p{L}\\d])(?:till|til)"),
+        preposition("(?<![\\p{L}\\d])to"),
+        preposition("(?<![\\p{L}\\d])(?:på|en|i)"),
+    };
 
     private static final Pattern NOT_A_MERCHANT = Pattern.compile(
-        "^(?:din|dit|dine|your|the|alt|dag|går|alt\\b|pay|betale)(?!\\p{L})|^\\d{1,2}[:.]\\d{2}",
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        "^(?:din|dit|ditt|dine|deg|dig|your|you|the|alt|dag|går|pay|betale|betala|dein|deine|deinem|deiner|ihr|ihre|ihrem|tu|su|votre|ton|ta"
+            + "|支付|付款|您|你)(?!" + LETTER + ")|^\\d{1,2} ?(?:[:.h]|/)\\d{1,2}",
+        FLAGS);
 
-    // A balance is only a reason to skip when it comes before the amount:
+    // Only the start of a shop name: from here on the text is about something else.
+    // A full stop ends the name, except inside it as in "Booking.com".
+    private static final Pattern END = Pattern.compile(
+        "\\.(?= |$)|,| exchange rate| valutakurs| vekselkurs| växelkurs| wechselkurs| taux de change| tipo de cambio| markup "
+            + "| med | mit | con | avec | with | using | via | for | för | für | pour | den | on | über "
+            + "| (?:am|um|le|el|på|à|de|a las) (?=\\d|kr|[A-Z]{3} )| på (?=\\d)| kl\\. | [-–] | \\(|[!;:|•*·](?= |$)| ?[•·]"
+            + "| saldo| balance| was | wurde | er gennemført| gesendet| bezahlt| gezahlt"
+            + "|消费|支付|付款|交易|支出|成功|使用|。|,",
+        Pattern.CASE_INSENSITIVE);
+
+    // A balance is only a reason to skip when it introduces the amount:
     // "Saldo: 5.000 kr" is no purchase, "Køb 129 kr. Saldo 5.000 kr" is.
     private static final Pattern BALANCE = Pattern.compile(
-        "(?<!\\p{L})(?:saldo|balance)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        "(?<!\\p{L})(?:saldo|balance|solde(?!s)|kontostand|rådighed|disponib|disponible|verfügbar|available)|余额(?!宝|支付)", FLAGS);
+    private static final int BALANCE_REACH = 40;
 
     private PurchaseParser() {}
 
@@ -89,71 +220,134 @@ public final class PurchaseParser {
         String symbol;
     }
 
-    public static Parsed parse(String title, String text) {
+    /**
+     * @param home the user's home currency (ISO 4217). Decides what "kr", "$" and "¥" mean, and
+     *             which of two amounts is the one the bank charged. Null or empty means DKK.
+     */
+    public static Parsed parse(String title, String text, String home) {
+        String own = home == null || home.trim().isEmpty() ? "DKK" : home.trim().toUpperCase(Locale.ROOT);
         String head = clean(title);
         String body = clean(text);
         String all = head + "\n" + body;
-        if (IGNORE.matcher(all).find()) return null;
+        String shopTitle = head;
 
-        Amount found = firstAmount(all);
+        Matcher wallet = WALLET.matcher(body);
+        boolean walletShape = wallet.find();
+        if (walletShape) {
+            // The account can be called anything ("Lønkonto", "Salary", "Refunds"), so only refusals count there.
+            String said = head + "\n" + body.substring(0, wallet.start(5));
+            if (IGNORE.matcher(said).find() || REFUSED.matcher(wallet.group(5)).find()) return null;
+        } else if (IGNORE.matcher(all).find() || FROM_SOMEONE.matcher(head).find() || FROM_SOMEONE.matcher(body).find()) {
+            return null;
+        }
+
+        // In a wallet-style text the amount is in the text, whatever the shop in the title is called.
+        if (walletShape) {
+            head = "";
+            all = body;
+        }
+        Amount found = firstAmount(all, own);
         if (found == null) return null;
-        Matcher balance = BALANCE.matcher(all);
-        if (balance.find() && balance.start() < found.start) return null;
+        if (isBalance(head, all, found.start)) return null;
         double amount = toNumber(found.number);
         if (!(amount > 0) || amount > 100_000_000) return null;
 
-        String currency = currencyOf(found.symbol);
-        if (found.symbol.toLowerCase(Locale.ROOT).startsWith("kr")) {
-            // "129 kr SEK" and "NOK 129 kr" are not Danish kroner.
-            String around = all.substring(Math.max(0, found.start - 4), Math.min(all.length(), found.end + 5));
-            Matcher other = Pattern.compile("(?<!\\p{L})(SEK|NOK|ISK)(?!\\p{L})").matcher(around);
-            if (other.find()) currency = other.group(1);
+        String currency = currencyOf(found.symbol, own);
+        int end = found.end;
+        if (isShared(found.symbol)) {
+            Matcher code = CODE_AFTER.matcher(all.substring(end));
+            if (code.find() && sameFamily(currency, code.group(1))) {
+                currency = code.group(1);
+                end += code.end();
+            } else {
+                code = CODE_BEFORE.matcher(all.substring(0, found.start));
+                if (code.find() && sameFamily(currency, code.group(1))) currency = code.group(1);
+            }
         }
+
+        // "1 EUR = 7,46 DKK" states an exchange rate, not a price.
+        if (amount == 1 && EQUALS.matcher(all.substring(end)).find()) return null;
+
         // "530,75 DKK (790,00 SEK)": the bank shows what it charged and the price in the shop's currency.
         double charged = 0;
-        Matcher second = SECOND.matcher(all.substring(found.end));
-        if (second.find()) {
+        String rest = all.substring(end);
+        for (Pattern shape : new Pattern[] {IN_BRACKETS, EQUALS, AFTER_COMMA}) {
+            Matcher second = shape.matcher(rest);
+            if (!second.find()) continue;
             boolean codeFirst = second.group(1) != null;
             double other = toNumber(codeFirst ? second.group(2) : second.group(3));
-            String otherCurrency = currencyOf(codeFirst ? second.group(1) : second.group(4));
+            String otherCurrency = currencyOf(codeFirst ? second.group(1) : second.group(4), own);
             if (other > 0 && !otherCurrency.equals(currency)) {
-                if (currency.equals("DKK")) {
+                if (currency.equals(own)) {
                     charged = amount;
                     amount = other;
                     currency = otherCurrency;
-                } else if (otherCurrency.equals("DKK")) {
+                } else if (otherCurrency.equals(own)) {
                     charged = other;
                 }
             }
+            break;
         }
-        return new Parsed(amount, currency, merchant(head, body), charged);
+        return new Parsed(amount, currency, merchant(shopTitle, body, walletShape), charged);
+    }
+
+    private static Set<String> set(String... values) {
+        return new HashSet<>(Arrays.asList(values));
+    }
+
+    private static Pattern preposition(String word) {
+        return Pattern.compile(word + " (?=[\\p{L}\\d])", FLAGS);
     }
 
     private static String clean(String value) {
         if (value == null) return "";
-        // Non-breaking, thin and narrow spaces become plain spaces.
-        return value.replaceAll("[\\u00a0\\u2007\\u2009\\u202f\\t]", " ")
+        // Non-breaking, thin, narrow and ideographic spaces become plain spaces,
+        // and Chinese full-width punctuation becomes the ordinary kind.
+        return value.replaceAll("[\\u00a0\\u2007\\u2009\\u202f\\u3000\\t]", " ")
             .replaceAll("[\\u200e\\u200f\\u2066-\\u2069]", "")
+            .replace('（', '(').replace('）', ')').replace('：', ':')
+            .replace("，", ", ").replace("！", "! ").replace("；", "; ")
+            // Swiss thousands separator: 1’250.00
+            .replaceAll("(?<=\\d)’(?=\\d{3})", "'")
             .replaceAll("\\s+", " ")
             .trim();
     }
 
+    private static boolean isBalance(String head, String all, int amountAt) {
+        Matcher m = BALANCE.matcher(all);
+        while (m.find() && m.start() < amountAt) {
+            // "New Balance" as a shop name in the title says nothing about the amount in the text.
+            boolean otherLine = m.start() < head.length() && amountAt > head.length();
+            if (otherLine) {
+                if (m.end() == head.length() && !head.toLowerCase(Locale.ROOT).startsWith("new ")) return true;
+            } else if (amountAt - m.end() <= BALANCE_REACH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The amount that starts first. Returns null if there is none, or if it is marked as incoming with "+". */
-    private static Amount firstAmount(String all) {
+    private static Amount firstAmount(String all, String home) {
         Amount best = new Amount();
         boolean incoming = false;
 
         Matcher m = BEFORE.matcher(all);
-        if (m.find()) {
+        while (m.find()) {
+            String symbol = m.group(1);
+            // Words and Chinese units follow the number. "Fr." is also German for Friday.
+            if (symbol.matches("(?i)euros?|yuan|yen") || symbol.equals("元") || symbol.equals("円")) continue;
+            if (symbol.equals("Fr.") && !(home.equals("CHF") && DECIMALS.matcher(m.group(3)).find())) continue;
             best.start = m.start();
             best.end = m.end();
-            best.symbol = m.group(1);
+            best.symbol = symbol;
             best.number = m.group(3);
-            incoming = m.group(2).equals("+");
+            incoming = m.group(2).equals("+") || (m.start() > 0 && all.charAt(m.start() - 1) == '+');
+            break;
         }
         m = AFTER.matcher(all);
         while (m.find()) {
-            // In "Netto 1234 DKK 45,00" the currency belongs to the number after it.
+            // In "Shop 1234 DKK 45,00" the currency belongs to the number after it.
             if (!DECIMALS.matcher(m.group(1)).find() && NEXT_AMOUNT.matcher(all.substring(m.end())).find()) continue;
             if (m.start() < best.start) {
                 best.start = m.start();
@@ -178,53 +372,132 @@ public final class PurchaseParser {
         return Double.parseDouble(whole.replaceAll("\\D", "") + fraction);
     }
 
-    private static String currencyOf(String symbol) {
+    /** Whether the symbol is used by more than one currency, so that a code next to it may settle it. */
+    private static boolean isShared(String symbol) {
+        return symbol.equals("$") || symbol.equals("¥") || symbol.equals("￥") || symbol.startsWith("Rs")
+            || symbol.toLowerCase(Locale.ROOT).startsWith("kr");
+    }
+
+    private static boolean sameFamily(String currency, String code) {
+        if (KRONE.contains(currency)) return KRONE.contains(code);
+        if (DOLLAR.contains(currency)) return DOLLAR.contains(code) || code.equals("TWD");
+        if (RUPEE.contains(currency)) return RUPEE.contains(code);
+        return (currency.equals("CNY") || currency.equals("JPY")) && (code.equals("CNY") || code.equals("JPY"));
+    }
+
+    private static String currencyOf(String symbol, String home) {
         switch (symbol) {
             case "€": return "EUR";
-            case "$": return "USD";
             case "£": return "GBP";
+            case "$": return DOLLAR.contains(home) ? home : "USD";
+            case "¥":
+            case "￥": return home.equals("CNY") ? "CNY" : "JPY";
+            case "US$": return "USD";
+            case "CA$":
+            case "C$": return "CAD";
+            case "AU$":
+            case "A$": return "AUD";
+            case "NZ$": return "NZD";
+            case "HK$": return "HKD";
+            case "SG$":
+            case "S$": return "SGD";
+            case "NT$": return "TWD";
+            case "MX$": return "MXN";
+            case "R$": return "BRL";
+            case "CN¥":
+            case "CN￥":
+            case "RMB":
+            case "元":
+            case "人民币": return "CNY";
+            case "JP¥":
+            case "円":
+            case "日元":
+            case "日圆": return "JPY";
+            case "美元": return "USD";
+            case "港元":
+            case "港币": return "HKD";
+            case "欧元": return "EUR";
+            case "英镑": return "GBP";
+            case "韩元": return "KRW";
+            case "澳元": return "AUD";
+            case "泰铢": return "THB";
             case "฿": return "THB";
-            case "¥": return "JPY";
+            case "₹": return "INR";
+            case "₩": return "KRW";
+            case "₺": return "TRY";
+            case "₽": return "RUB";
+            case "₴": return "UAH";
+            case "₪": return "ILS";
+            case "₫": return "VND";
+            case "₱": return "PHP";
+            case "zł": return "PLN";
+            case "Kč": return "CZK";
+            case "Ft": return "HUF";
+            case "Fr.":
+            case "SFr.": return "CHF";
+            case "Rs":
+            case "Rs.": return RUPEE.contains(home) ? home : "INR";
             default:
-                return symbol.toLowerCase(Locale.ROOT).startsWith("kr") ? "DKK" : symbol;
+                break;
         }
+        String lower = symbol.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("kr")) return KRONE.contains(home) ? home : "DKK";
+        if (lower.startsWith("euro")) return "EUR";
+        if (lower.equals("yuan")) return "CNY";
+        if (lower.equals("yen")) return "JPY";
+        return symbol;
     }
 
     private static boolean hasAmount(String value) {
         return BEFORE.matcher(value).find() || AFTER.matcher(value).find();
     }
 
-    private static String merchant(String title, String body) {
-        boolean generic = GENERIC_TITLES.contains(title.toLowerCase(Locale.ROOT)) || BANKISH.matcher(title).find();
-        if (!title.isEmpty() && !generic && !hasAmount(title) && hasAmount(body) && !startsWithPreposition(title)) {
-            return trim(title);
+    private static String merchant(String title, String body, boolean walletShape) {
+        // Emoji and other marks before a title are decoration.
+        String name = title.replaceAll("^[^\\p{L}\\p{N}€$£¥+-]+", "").trim();
+        boolean generic = GENERIC_TITLES.contains(name.toLowerCase(Locale.ROOT))
+            || (walletShape ? BANK_NAME : BANKISH).matcher(name).find();
+        // In a wallet-style text the title is the shop, even one with "1 Euro" in its name.
+        if (!name.isEmpty() && !generic && (walletShape || (!hasAmount(name) && hasAmount(body) && !startsLikeSentence(name)))) {
+            return trim(name);
         }
-        for (String word : PREPOSITIONS) {
-            Pattern p = Pattern.compile("(?<![\\p{L}\\d])" + word + " (?=[\\p{L}\\d])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            for (String part : new String[] {body, title}) {
-                Matcher m = p.matcher(part);
-                while (m.find()) {
-                    String candidate = cut(part.substring(m.end()));
-                    if (!candidate.isEmpty() && !NOT_A_MERCHANT.matcher(candidate).find() && !hasAmount(candidate)) {
-                        return trim(candidate);
-                    }
-                }
+        String[] parts = {body, title};
+        for (String part : parts) {
+            String found = after(LABELLED, part);
+            if (!found.isEmpty()) return found;
+        }
+        for (String part : parts) {
+            String found = after(STRONG, part);
+            if (!found.isEmpty()) return found;
+        }
+        for (Pattern word : WEAK) {
+            for (String part : parts) {
+                String found = after(word, part);
+                if (!found.isEmpty()) return found;
             }
         }
         return "";
     }
 
-    private static boolean startsWithPreposition(String title) {
-        String lower = title.toLowerCase(Locale.ROOT);
-        for (String word : PREPOSITIONS) {
-            if (lower.startsWith(word + " ")) return true;
+    /** The first usable shop name that follows a match of the pattern, or "". */
+    private static String after(Pattern pattern, String part) {
+        Matcher m = pattern.matcher(part);
+        while (m.find()) {
+            String candidate = cut(part.substring(m.end()));
+            if (!candidate.isEmpty() && !NOT_A_MERCHANT.matcher(candidate).find() && !hasAmount(candidate)) {
+                return trim(candidate);
+            }
         }
-        return lower.startsWith("du ");
+        return "";
     }
 
-    // A full stop ends the name, except inside it as in "Booking.com".
-    private static final Pattern END = Pattern.compile(
-        "\\.(?= |$)|,| exchange rate| valutakurs| vekselkurs| markup | med | with | for | den | on | på (?=\\d|kr|[A-Z]{3} )| kl\\. | - | \\(|[!;:|•*]{1}(?= |$)| ?•", Pattern.CASE_INSENSITIVE);
+    private static boolean startsLikeSentence(String title) {
+        String lower = title.toLowerCase(Locale.ROOT);
+        for (String word : new String[] {"hos ", "at ", "til ", "to ", "i ", "bei ", "du ", "you ", "has ", "vous ", "您", "你"}) {
+            if (lower.startsWith(word)) return true;
+        }
+        return false;
+    }
 
     private static String cut(String value) {
         Matcher m = END.matcher(value);

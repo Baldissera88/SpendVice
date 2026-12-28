@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="listener_label">SpendVice: Käufe erfassen</string>
+    <string name="budget_channel">Budgetwarnungen</string>
+</resources>

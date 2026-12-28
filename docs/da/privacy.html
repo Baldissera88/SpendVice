@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SpendVice privatlivspolitik</title>
+<meta name="description" content="Hvad SpendVice læser, gemmer og sender.">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f2f5f4;--surface:#fff;--surface-2:#e7eeec;--line:#d2ddda;--text:#10231f;--muted:#4f6560;--accent:#1c7a6b;--amber:#e3a33b;--focus:#2a5bd7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1614;--surface:#12221f;--surface-2:#1a302b;--line:#29443e;--text:#e8f1ee;--muted:#98b0aa;--accent:#5cc9b4;--focus:#8fb0ff;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:900;letter-spacing:-.03em;font-size:1.2rem;color:var(--text);text-decoration:none;min-height:44px}
+.logo{width:36px;height:36px;border-radius:9px;flex:none}
+header nav{display:flex;gap:4px}
+header nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:700;font-size:.95rem;text-decoration:none}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.12;margin:0 0 12px}
+h1{font-size:clamp(2.1rem,7vw,3.6rem);font-weight:900}
+h2{font-size:clamp(1.5rem,4vw,2rem);font-weight:850}
+h3{font-size:1.15rem}
+p{margin:0 0 12px}
+section{padding:40px 0}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center;padding:36px 0 48px}
+.lead{font-size:1.2rem;color:var(--muted)}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 14px;font-size:.88rem;font-weight:700;margin-bottom:18px}
+.button{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--accent);color:var(--bg);font-weight:800;text-decoration:none;margin-top:8px}
+.receipt{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;transform:rotate(2deg);box-shadow:0 18px 40px rgb(0 0 0/.12);font-variant-numeric:tabular-nums}
+.receipt .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
+.receipt small{display:block;color:var(--muted)}
+.receipt .r:first-child{border-top:0}
+h1,h2{text-wrap:balance}
+.receipt .total{border-top:3px solid var(--amber);font-weight:900;font-size:1.2rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.card p:last-child,.card ul:last-child{margin-bottom:0}
+.card h3::before{content:"";display:block;width:28px;height:5px;border-radius:3px;background:var(--amber);margin-bottom:14px}
+ul{padding-left:20px;margin:0 0 12px}
+li{margin-bottom:6px}
+details{border-top:1px solid var(--line)}
+summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:750;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:1.5rem;color:var(--muted)}
+details[open] summary::after{content:"−"}
+details p{color:var(--muted)}
+.doc{max-width:720px;padding-top:24px;padding-bottom:40px}
+.doc h1{font-size:clamp(1.9rem,6vw,2.6rem)}
+.doc h2{font-size:1.35rem;margin-top:34px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:.9rem}
+@media (max-width:700px){.hero,.grid{grid-template-columns:1fr}.hero{gap:32px;padding-top:20px}.receipt{transform:none}section{padding:28px 0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" class="logo" aria-hidden="true" focusable="false" viewBox="0 0 108 108">
+    <rect width="108" height="108" fill="#0e3b36"/>
+  <circle cx="84" cy="20" r="46" fill="#1c7a6b" opacity="0.45"/>
+  <path fill="#f2f5f4" d="M34 24h40a4 4 0 0 1 4 4v57l-6-5-6 5-6-5-6 5-6-5-6 5-6-5-6 5V28a4 4 0 0 1 4-4z"/>
+  <path fill="#0e3b36" d="M40 35h28v5H40zM40 46h18v5H40z"/>
+  <rect x="40" y="59" width="28" height="11" rx="2.5" fill="#e3a33b"/>
+  <circle cx="76" cy="62" r="13" fill="#5cc9b4" stroke="#0e3b36" stroke-width="3"/>
+  <path fill="none" stroke="#06201b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M70 62.5l4 4 8-8.5"/>
+</svg>
+<span>SpendVice</span></a><nav><a href="index.html">Oversigt</a><a href="../privacy.html" lang="en" hreflang="en">English</a></nav></div></header>
+<main class="wrap">
+<article class="doc"><h1>Privatlivspolitik</h1><p><em>Senest opdateret: 29. december 2026. Gælder SpendVice 2.0 til Android.</em></p><p>SpendVice er lavet af Daniel L. Baldissera, som er den udvikler, der er ansvarlig for denne politik. SpendVice har ingen server og ingen konto. Udvikleren modtager hverken dine køb, notifikationer eller andre data fra appen.</p><h2>Hvad appen læser</h2><p>Med notifikationsadgang giver Android SpendVice notifikationerne på din telefon. SpendVice tjekker først, hvilken app en notifikation kommer fra, og smider den væk, medmindre du har valgt appen.</p><p>For de valgte apps læser den titel, tekst og tidspunkt på telefonen for at finde butik, beløb og valuta. Det gør den også, når appen er lukket. Når den henter tidligere køb, ved afslutningen af opsætningen eller når du beder om det, læser den de notifikationer fra apps’ene, der stadig vises.</p><p>For at du kan vælge apps, læser den navnene på de apps, der har et ikon i din appliste.</p><h2>Hvad der gemmes på din telefon</h2><p>Køb, kategorier, noter, rejser, budgetter, markeringer af abonnementer, indstillinger og hvornår du accepterede læsning af notifikationer.</p><p>De navne, du tilføjer til deling, hvem der har betalt, hvordan der er delt, og afregninger. De er med i backupfilen.</p><p>De seneste 100 notifikationer fra de valgte apps med titel og tekst, uanset om de blev genkendt som køb. En valgt app kan også sende andre beskeder, for eksempel sikkerhedskoder, så vælg kun apps, du betaler med. Du kan tømme listen under Indstillinger.</p><p>Køb, der venter, til appen har gemt dem (et køb, der er givet til appen, men aldrig bekræftet, fjernes efter 30 dage), en kort liste (op til 80 seneste betalinger: app, beløb, valuta, butik, tidspunkt), der bruges til ikke at tælle en betaling to gange, og fingeraftryk af op til 500 registrerede notifikationer (app, tidspunkt og en hashværdi af teksten), så ingen registreres to gange.</p><p>De valgte apps, budgetsummer til advarsler og gemte valutakurser.</p><p>Det gemmes i appens eget lager, til du sletter det eller afinstallerer appen. SpendVice lægger ikke sin egen kryptering oveni; data er beskyttet af Androids adskillelse mellem apps og din skærmlås.</p><h2>Hvad der forlader din telefon</h2><p><strong>Valutakurser.</strong> For at omregne køb i fremmed valuta spørger appen <code>api.frankfurter.dev</code> om kurserne for en dato. Forespørgslen indeholder datoen (eller “latest”) og din hjemmevalutas kode. Den indeholder ingen beløb, butiksnavne, personnavne eller id’er om dig. Som ved alle webforespørgsler modtager tjenesten din IP-adresse og almindelige tekniske oplysninger. Den drives af andre end udvikleren.</p><p><strong>Deling, du selv starter.</strong> En CSV-eksport, backup, rejseoversigt eller saldotekst gives til Androids delingsmenu, og du vælger, hvor den skal hen. De kan vise, hvad du har købt, hvor, og de navne, du har tilføjet. Backup- og CSV-filer er ikke krypteret. En kopi af den seneste eksporterede fil kan blive liggende i appens midlertidige lager, til næste eksport, til du sletter alle data, til Android rydder det, eller til du afinstallerer appen.</p><p>Der er ingen analyse-, reklame- eller fejlrapporteringstjeneste i appen, og data sælges ikke.</p><h2>Dit samtykke</h2><p>Før SpendVice sender dig til Androids notifikationsadgang, forklarer appen, hvad der læses, og beder dig acceptere. Du kan vælge “Ikke nu” og selv skrive dine køb ind.</p><p>Du kan altid trække dit samtykke tilbage under Indstillinger, Adgang til notifikationer. Så glemmer SpendVice de valgte apps og læser ikke flere notifikationer. Du kan også slå notifikationsadgangen fra i Androids indstillinger.</p><p>Har du sat SpendVice op, før appen bad om samtykke (version 1.x), læser den fortsat notifikationer fra de apps, du valgte dengang, indtil du svarer på spørgsmålet. Vælger du „Ikke nu“, stopper læsningen, og dit valg af apps huskes, så det kan genskabes, hvis du accepterer senere.</p><h2>Androids sikkerhedskopi</h2><p>SpendVice er udeladt af Androids automatiske cloudbackup. Brug appens egen backup, før du skifter telefon.</p><h2>Sletning af dine data</h2><p>Indstillinger, Slet alle data fjerner alt, appen har gemt: køb, rejser, budgetter, navne og delinger, indstillinger og dit samtykke, notifikationsloggen, ventende køb, listen mod dobbelttælling, fingeraftrykkene af registrerede notifikationer, budgetsummer, gemte valutakurser, valget af apps og eksporterede filer, der stadig ligger i appens midlertidige lager.</p><p>Androids notifikationsadgang er stadig slået til, indtil du slår den fra i Androids indstillinger. Filer, du allerede har eksporteret eller delt, skal du selv slette.</p><h2>Betalinger</h2><p>Appen tager ikke imod betaling i dag. Hvis der tilføjes betalte funktioner gennem Google Play, opdateres denne politik først.</p><h2>Ændringer og kontakt</h2><p>Ændres appens håndtering af data, opdateres denne politik med en ny dato.</p><p>Spørgsmål: <a href="mailto:dbal.itx@gmail.com">dbal.itx@gmail.com</a></p></article>
+</main>
+<footer><div class="wrap"><p>© 2026 Daniel L. Baldissera · <a href="privacy.html">Privatlivspolitik</a> · <a href="mailto:dbal.itx@gmail.com">dbal.itx@gmail.com</a></p><p>Dette websted sætter ingen cookies og henter intet fra andre sider. Udbyderen, der hoster det, kan logge besøgendes IP-adresser.</p></div></footer>
+</body>
+</html>

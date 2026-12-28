@@ -1,0 +1,42 @@
+SpendVice antecknar vad du betalar, så att du slipper. När en betalapp eller bankapp som du har valt visar en notis om ett köp läser SpendVice butik och belopp och sparar köpet. Ingen bankinloggning, inget SpendVice-konto, ingen server.
+
+DIN VALUTA
+Välj din hemvaluta. Köp i andra valutor räknas om med Europeiska centralbankens referenskurs för dagen plus ett valfritt valutapåslag. Anger banken vad den faktiskt har dragit används det beloppet.
+
+RESELÄGE
+Ge resan datum och budget. Se dagens utgifter, vad som finns kvar per dag, kursen banken faktiskt gav dig och använd snabbomvandlaren.
+
+PRENUMERATIONER
+Hitta återkommande dragningar, se vad de kostar per månad och år, upptäck prishöjningar och se nästa väntade datum.
+
+DELA MED RESESÄLLSKAPET
+Lägg till namn, välj vem som betalade och hur ni delar, och se vem som är skyldig vem. De andra behöver inte appen. SpendVice flyttar inga pengar.
+
+VECKANS ÖVERBLICK
+Förra veckan jämfört med veckorna före, ditt största köp, de största kategorierna och dagar utan utgifter.
+
+DU FÅR OCKSÅ
+• Kategorier som minns dina val
+• Månads- och resebudgetar med varningar
+• Manuell inmatning av kontantköp
+• CSV-export och säkerhetskopia
+
+INTEGRITET
+Dina köp sparas i din telefon. Appens enda nätverksanrop går till en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Ingen spårning, ingen reklam. Exporter och sammanfattningar lämnar telefonen bara när du själv delar dem.
+
+VARFÖR NOTISÅTKOMST
+Androids notisåtkomst gäller alla notiser. SpendVice kontrollerar vilken app som skickat varje notis och läser bara innehållet från de appar du har valt. De senaste 100 av dem sparas i telefonen så att du kan se varför ett köp saknas. Du kan när som helst stänga av åtkomsten.
+
+BRA ATT VETA
+• Bara köp som ger en notis registreras. Kontanter och kortköp utan notis lägger du till själv.
+• Banker formulerar notiser olika från land till land. Dem SpendVice inte känner igen visas i appen.
+• Omräknade belopp är uppskattningar om inte banken anger det dragna beloppet.
+• Vissa valutor saknar referenskurs. De beloppen skriver du in själv.
+• Endast för Android.
+
+GRATIS OCH PRO
+Gratis: automatisk loggning, omräkning, kategorier, en aktiv resa och månadsbudget.
+Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar.
+Under tidig åtkomst är alla Pro-funktioner upplåsta och appen tar inte emot någon betalning.
+
+Språk: svenska, engelska, danska, norska, tyska, spanska, franska och förenklad kinesiska.

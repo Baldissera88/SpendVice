@@ -1,0 +1,42 @@
+SpendVice note ce que vous payez à votre place. Quand une application de paiement ou bancaire que vous avez choisie affiche une notification de paiement, SpendVice lit le commerçant et le montant puis enregistre l'achat. Aucun identifiant bancaire, aucun compte SpendVice, aucun serveur.
+
+VOTRE DEVISE
+Choisissez votre devise principale. Les achats en devises étrangères sont convertis au taux de référence du jour de la Banque centrale européenne, avec des frais de change facultatifs. Si votre banque indique le montant réellement débité, c'est lui qui compte.
+
+MODE VOYAGE
+Donnez à un voyage des dates et un budget. Voyez la dépense du jour, ce qu'il reste par jour, le taux réellement appliqué par votre banque et utilisez le convertisseur rapide.
+
+ABONNEMENTS
+Repérez les prélèvements récurrents, leur coût par mois et par an, les hausses de prix et la prochaine date prévue.
+
+PARTAGE ENTRE COMPAGNONS DE VOYAGE
+Ajoutez des prénoms, indiquez qui a payé et comment partager, et voyez qui doit quoi à qui. Les autres n'ont pas besoin de l'application. SpendVice ne transfère pas d'argent.
+
+BILAN DE LA SEMAINE
+La semaine passée comparée aux précédentes, le plus gros achat, les principales catégories et les jours sans dépense.
+
+ÉGALEMENT
+• Des catégories qui retiennent votre choix
+• Budgets mensuels et de voyage avec alertes
+• Saisie manuelle des espèces
+• Export CSV et fichier de sauvegarde
+
+CONFIDENTIALITÉ
+Vos achats sont enregistrés sur votre téléphone. La seule requête réseau de l'application va à un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Ni mesure d'audience ni publicité. Exports et résumés ne quittent le téléphone que si vous les partagez.
+
+POURQUOI L'ACCÈS AUX NOTIFICATIONS
+Sous Android, cet accès couvre toutes les notifications. SpendVice vérifie quelle application a envoyé chacune et ne lit le contenu que pour celles que vous avez choisies. Les 100 dernières d'entre elles restent sur le téléphone, pour comprendre pourquoi un achat manque. Vous pouvez retirer l'accès à tout moment.
+
+BON À SAVOIR
+• Seuls les achats qui déclenchent une notification sont enregistrés. Ajoutez vous-même les espèces et les paiements sans notification.
+• Les banques rédigent leurs notifications différemment selon les pays. Celles qui ne sont pas reconnues apparaissent dans l'application.
+• Les montants convertis sont des estimations, sauf si la banque indique le montant débité.
+• Certaines devises n'ont pas de taux de référence : saisissez ces montants.
+• Android uniquement.
+
+GRATUIT ET PRO
+Gratuit : saisie automatique, conversion, catégories, un voyage actif et budget mensuel.
+Pro : voyages illimités, partage, abonnements, bilan hebdomadaire, export CSV et alertes de budget.
+Pendant l'accès anticipé, tout Pro est débloqué et l'application n'encaisse aucun paiement.
+
+Langues : français, anglais, danois, suédois, norvégien, allemand, espagnol et chinois simplifié.

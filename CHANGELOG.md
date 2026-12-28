@@ -2,11 +2,53 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 2.0.0 | 2026-12-29 | Any home currency, eight languages, travel mode, split, subscriptions, weekly insight |
 | 1.1.3 | 2026-12-28 | Fixed signing key |
 | 1.1.2 | 2026-12-28 | Wallet and bank paired on the amount |
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 2.0.0
+
+### Added
+
+- Any home currency. It is suggested from the phone's region and can be changed later.
+- Eight languages: English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese. The language follows the phone or is picked in **Settings**.
+- Travel mode: what is left today, a converter, spending per day, the rate the bank really gave with its fee, a suggestion to start a trip and a summary to share. Trips can have a daily budget and a local currency.
+- Split a trip's costs with companions, see who owes whom and record settlements.
+- Subscriptions: found in the purchases or marked by hand, with monthly and yearly cost and price increases.
+- A weekly insight and a monthly trend.
+- A new Home with today, this month, the month budget, the trip in progress and the latest purchases.
+- Search and category chips on the purchase list.
+- A disclosure with consent before notification access, which can be withdrawn, and the privacy policy inside the app and as web pages.
+- Payment texts in more languages and from more countries are recognised. These formats are assumed, not captured from real devices.
+- Free and Pro tiers are prepared. Nothing is sold, and everything is unlocked in early access.
+- The release also has an Android App Bundle for Google Play.
+
+### Changed
+
+- A refreshed design. The Categories tab is now Insights.
+- Money, numbers, dates and the CSV file follow the language. Dates in the CSV file are `yyyy-mm-dd`.
+- A bare `kr`, `$` or `¥` in a notification is read in the light of the home currency.
+- Category rules know shops and words from more countries.
+- Data from 1.x is moved to the new format with every purchase kept and DKK as the home currency. Those who set the app up before are asked for consent once. Backups from 1.x can be imported.
+- Importing a backup leaves Pro and consent as they are on the phone.
+
+### Fixed
+
+- A purchase made before the day's reference rate was published is no longer left on the previous day's rate, neither in the estimate nor in the comparison with what the bank charged. Rates stored by 1.x are fetched again.
+- **Delete all data** also clears the list against double counting and exported files still in the app's cache.
+- Amounts can be typed with a decimal comma or a decimal point.
+- Choosing a home currency without reference rates asks first, because amounts in other currencies cannot be converted. Which currencies have rates follows the rate service's latest answer.
+- Two visits to a shop in the category Other are no longer taken for a subscription; three are needed.
+- **Not now** on the consent question after an update stops the reading but remembers the chosen apps, and agreeing later takes them up again.
+- Money coming in, such as "Peter har betalt dig 200 kr.", and payment codes are no longer recorded as purchases.
+- A purchase is no longer lost when the app is closed while saving: the listener keeps it until the app has confirmed it.
+- Fetching earlier purchases no longer doubles one after the notification log was cleared.
+- Budget warnings keep working over a month change and for a trip that starts while the app is closed.
+- Two payments of the same amount from two apps are only joined more than ten minutes apart when one of them is a wallet app.
+- A release is only published when it is signed with the fixed key.
 
 ## 1.1.3
 

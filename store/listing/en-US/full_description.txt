@@ -1,0 +1,42 @@
+SpendVice writes down what you pay, so you don't have to. When a wallet or bank app you have picked shows a payment notification, SpendVice reads the shop and the amount and adds the purchase. No bank login, no SpendVice account, no server.
+
+YOUR CURRENCY
+Choose your home currency. Purchases in other currencies are converted with the European Central Bank reference rate of the day, plus an optional currency fee. When your bank states the amount it actually charged, that figure is used.
+
+TRAVEL MODE
+Give a trip dates and a budget. See what you spent today, what is left per day, the rate your bank really gave you and a quick converter.
+
+SUBSCRIPTIONS
+Spot recurring charges, what they cost per month and year, price increases and the next expected date.
+
+SPLIT WITH TRAVEL COMPANIONS
+Add names, choose who paid and how to share, and see who owes whom. No one else needs the app. SpendVice moves no money.
+
+WEEKLY INSIGHT
+How last week compared with the weeks before, your biggest purchase, top categories and days without spending.
+
+ALSO INCLUDED
+• Categories that remember your choice
+• Month and trip budgets with alerts
+• Manual entry for cash
+• CSV export and a backup file
+
+PRIVACY
+Your purchases are stored on your phone. The only network request the app makes is to an exchange rate service (api.frankfurter.dev), with a date and a currency code. No analytics, no ads. Exports and summaries leave the phone only when you share them.
+
+WHY NOTIFICATION ACCESS
+Android's notification access covers all notifications. SpendVice checks which app sent each one and reads the content only for apps you picked. It keeps the last 100 of those on the phone, so you can see why a purchase is missing. You can turn access off at any time.
+
+GOOD TO KNOW
+• Only purchases that produce a notification are recorded. Add cash and silent card payments yourself.
+• Banks word notifications differently from country to country. Ones SpendVice does not recognise are listed in the app.
+• Converted amounts are estimates unless your bank states the charged amount.
+• Some currencies have no reference rate. Enter those amounts yourself.
+• Android only.
+
+FREE AND PRO
+Free: automatic logging, conversion, categories, one active trip and a month budget.
+Pro: unlimited trips, splitting, subscriptions, weekly insight, CSV export and budget alerts.
+During early access every Pro feature is unlocked and the app takes no payment.
+
+Languages: English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese.

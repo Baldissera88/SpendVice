@@ -1,0 +1,42 @@
+SpendVice notiert, was du bezahlst, damit du es nicht tun musst. Wenn eine von dir ausgewählte Wallet- oder Banking-App eine Zahlung meldet, liest SpendVice Händler und Betrag und speichert den Kauf. Kein Bank-Login, kein SpendVice-Konto, kein Server.
+
+DEINE WÄHRUNG
+Wähle deine Heimatwährung. Käufe in anderen Währungen werden mit dem Referenzkurs der Europäischen Zentralbank des Tages umgerechnet, auf Wunsch zuzüglich Fremdwährungsgebühr. Nennt deine Bank den tatsächlich abgebuchten Betrag, gilt dieser.
+
+REISEMODUS
+Gib einer Reise Zeitraum und Budget. Sieh, was du heute ausgegeben hast, was pro Tag übrig ist, welchen Kurs deine Bank wirklich berechnet hat, und nutze den Schnellrechner.
+
+ABOS
+Erkenne wiederkehrende Abbuchungen, ihre Kosten pro Monat und Jahr, Preiserhöhungen und den nächsten erwarteten Termin.
+
+KOSTEN MIT MITREISENDEN TEILEN
+Namen hinzufügen, festlegen, wer bezahlt hat und wie geteilt wird, und sehen, wer wem etwas schuldet. Die anderen brauchen die App nicht. SpendVice überweist kein Geld.
+
+WOCHENRÜCKBLICK
+Die letzte Woche im Vergleich zu den Wochen davor, größter Einkauf, wichtigste Kategorien und Tage ohne Ausgaben.
+
+AUSSERDEM
+• Kategorien, die sich deine Wahl merken
+• Monats- und Reisebudgets mit Warnungen
+• Barzahlungen von Hand erfassen
+• CSV-Export und Sicherungsdatei
+
+DATENSCHUTZ
+Deine Käufe werden auf deinem Handy gespeichert. Die einzige Netzwerkanfrage der App geht an einen Wechselkursdienst (api.frankfurter.dev), mit Datum und Währungscode. Kein Tracking, keine Werbung. Exporte und Zusammenfassungen verlassen das Handy nur, wenn du sie selbst teilst.
+
+WARUM ZUGRIFF AUF BENACHRICHTIGUNGEN
+Androids Benachrichtigungszugriff gilt für alle Mitteilungen. SpendVice prüft, von welcher App eine Mitteilung stammt, und liest den Inhalt nur bei Apps, die du ausgewählt hast. Die letzten 100 davon bleiben auf dem Handy, damit du siehst, warum ein Kauf fehlt. Den Zugriff kannst du jederzeit abschalten.
+
+GUT ZU WISSEN
+• Erfasst werden nur Käufe, die eine Mitteilung auslösen. Bargeld und stille Kartenzahlungen trägst du selbst ein.
+• Banken formulieren Mitteilungen je nach Land anders. Nicht erkannte werden in der App angezeigt.
+• Umgerechnete Beträge sind Schätzungen, sofern die Bank den abgebuchten Betrag nicht nennt.
+• Für manche Währungen gibt es keinen Referenzkurs. Diese Beträge gibst du selbst ein.
+• Nur für Android.
+
+KOSTENLOS UND PRO
+Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine aktive Reise, Monatsbudget.
+Pro: unbegrenzte Reisen, Kostenteilung, Abos, Wochenrückblick, CSV-Export, Budgetwarnungen.
+Im Early Access sind alle Pro-Funktionen freigeschaltet und die App nimmt keine Zahlung an.
+
+Sprachen: Deutsch, Englisch, Dänisch, Schwedisch, Norwegisch, Spanisch, Französisch, vereinfachtes Chinesisch.

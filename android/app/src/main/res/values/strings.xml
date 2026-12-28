@@ -1,8 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SpendVice</string>
-    <string name="title_activity_main">SpendVice</string>
-    <string name="package_name">dk.baldissera.spendvice</string>
-    <string name="custom_url_scheme">dk.baldissera.spendvice</string>
-    <string name="listener_label">SpendVice: registrér køb</string>
+    <string name="app_name" translatable="false">SpendVice</string>
+    <string name="title_activity_main" translatable="false">SpendVice</string>
+    <string name="package_name" translatable="false">dk.baldissera.spendvice</string>
+    <string name="custom_url_scheme" translatable="false">dk.baldissera.spendvice</string>
+    <string name="listener_label">SpendVice: record purchases</string>
+    <string name="budget_channel">Budget warnings</string>
 </resources>

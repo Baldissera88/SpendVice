@@ -2,10 +2,12 @@
 // localStorage, and window.__spendFake lets the browser test post notifications.
 
 const KEY = 'spendvice-fake';
+// As in Inbox.java: how long a delivered item waits for its ack.
+const DELIVERED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 function fakePlugin() {
   const listeners = [];
-  const load = () => ({ access: false, alerts: false, watched: [], inbox: [], raw: [], shade: [], budget: null, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
+  const load = () => ({ access: false, alerts: false, watched: [], inbox: [], raw: [], shade: [], budget: null, home: null, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
   const change = (edit) => {
     const data = load();
     edit(data);
@@ -43,11 +45,16 @@ function fakePlugin() {
     listApps: async () => ({ apps }),
     getWatched: async () => ({ packages: load().watched }),
     setWatched: async ({ packages }) => { change((d) => { d.watched = packages; }); },
+    // The items stay until ack, as on the phone.
     drain: async () => {
-      const items = load().inbox;
-      change((d) => { d.inbox = []; });
-      return { items };
+      const now = Date.now();
+      const { inbox } = change((d) => {
+        d.inbox = d.inbox.filter((i) => !(now - i.deliveredAt > DELIVERED_KEEP_MS));
+        for (const item of d.inbox) item.deliveredAt ??= now;
+      });
+      return { items: inbox };
     },
+    ack: async ({ ids }) => { change((d) => { d.inbox = d.inbox.filter((i) => !ids.includes(i.id)); }); },
     scan: async () => {
       const before = load();
       if (!before.access) return { connected: false, found: 0 };
@@ -64,7 +71,10 @@ function fakePlugin() {
     },
     rawLog: async () => ({ items: load().raw }),
     clearRawLog: async () => { change((d) => { d.raw = []; }); },
+    // Access, the alerts permission and the notifications still showing belong to the phone.
+    clearAll: async () => { change((d) => { Object.assign(d, { watched: [], inbox: [], raw: [], budget: null, home: null }); }); },
     setBudget: async ({ budget }) => { change((d) => { d.budget = budget; }); },
+    setHome: async ({ currency }) => { change((d) => { d.home = currency; }); },
     addListener: (name, f) => { listeners.push(f); },
   };
 }

@@ -1,0 +1,42 @@
+SpendVice skriver ned, hvad du betaler, så du slipper. Når en betalingsapp eller bankapp, du har valgt, viser en notifikation om et køb, læser SpendVice butik og beløb og gemmer købet. Intet banklogin, ingen SpendVice-konto, ingen server.
+
+DIN VALUTA
+Vælg din hjemmevaluta. Køb i andre valutaer omregnes med Den Europæiske Centralbanks referencekurs for dagen plus et valgfrit valutagebyr. Oplyser banken, hvad den faktisk har trukket, bruges det beløb.
+
+REJSETILSTAND
+Giv rejsen datoer og budget. Se dagens forbrug, hvad der er tilbage pr. dag, den kurs banken reelt gav dig, og brug den hurtige omregner.
+
+ABONNEMENTER
+Find faste træk, se hvad de koster pr. måned og år, opdag prisstigninger og se næste forventede dato.
+
+DEL MED REJSEFÆLLER
+Tilføj navne, vælg hvem der har betalt, og hvordan der deles, og se hvem der skylder hvem. De andre behøver ikke appen. SpendVice flytter ingen penge.
+
+UGENS OVERBLIK
+Se sidste uge mod ugerne før, dit største køb, de største kategorier og dage uden forbrug.
+
+DU FÅR OGSÅ
+• Kategorier, der husker dit valg
+• Måneds- og rejsebudgetter med advarsler
+• Manuel indtastning af kontantkøb
+• CSV-eksport og backupfil
+
+PRIVATLIV
+Dine køb gemmes på din telefon. Appens eneste netværkskald går til en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Ingen sporing, ingen reklamer. Eksport og opsummeringer forlader kun telefonen, når du selv deler dem.
+
+HVORFOR ADGANG TIL NOTIFIKATIONER
+Androids notifikationsadgang gælder alle notifikationer. SpendVice tjekker, hvilken app der har sendt hver enkelt, og læser kun indholdet fra de apps, du har valgt. De seneste 100 af dem gemmes på telefonen, så du kan se, hvorfor et køb mangler. Du kan altid slå adgangen fra.
+
+GODT AT VIDE
+• Kun køb, der giver en notifikation, bliver registreret. Kontanter og kortkøb uden notifikation tilføjer du selv.
+• Banker formulerer notifikationer forskelligt fra land til land. Dem, SpendVice ikke genkender, kan du se i appen.
+• Omregnede beløb er skøn, medmindre banken oplyser det trukne beløb.
+• Nogle valutaer har ingen referencekurs. Dem indtaster du selv.
+• Kun til Android.
+
+GRATIS OG PRO
+Gratis: automatisk registrering, omregning, kategorier, én aktiv rejse og månedsbudget.
+Pro: ubegrænsede rejser, deling, abonnementer, ugens overblik, CSV-eksport og budgetadvarsler.
+I den tidlige adgang er alle Pro-funktioner låst op, og appen tager ikke imod betaling.
+
+Sprog: dansk, engelsk, svensk, norsk, tysk, spansk, fransk og forenklet kinesisk.

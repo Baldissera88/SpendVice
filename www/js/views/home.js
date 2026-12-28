@@ -1,50 +1,61 @@
-// Oversigt: today, this month, the active trip and the latest purchases.
+// Home: what has been spent today and this month, the trip in progress and the latest purchases.
 
-import { h } from '../ui.js';
-import { kr } from '../money.js';
+import { h, icon, emptyState } from '../ui.js';
 import { isoDate, monthOf, monthName } from '../dates.js';
-import { sum, onDay, inMonth, inTrip, newestFirst, monthStatus, tripStatus, tripPerDay, activeTrips } from '../totals.js';
-import { purchaseRow, budgetBar, pendingNote, addButton } from './common.js';
+import { sum, onDay, inMonth, newestFirst, monthStatus, activeTrips } from '../totals.js';
+import { t, fmtDate } from '../i18n/index.js';
+import { purchaseRow, budgetBar, pendingNote, addButton, markFresh } from './common.js';
+import { travelCard } from './travel.js';
+import { hasConsent } from './setup.js';
 
+const notice = (cls, href, iconName, title, text, action) => h('a', { class: `card notice ${cls}`, href },
+  icon(iconName),
+  h('div', {}, h('h2', {}, title), h('p', {}, text), h('span', { class: 'action' }, action)));
+
+/** Typing purchases by hand is a choice; only a recording that was asked for and fails is a warning. */
 function warning(ctx) {
-  const problem = !ctx.status.access ? ['Køb registreres ikke', 'SpendVice har ikke adgang til notifikationer.']
-    : !ctx.watched.length ? ['Ingen apps er valgt', 'Vælg de apps, du betaler med.'] : null;
-  return problem ? h('a', { class: 'card warning', href: '#settings' },
-    h('h2', {}, problem[0]), h('p', {}, problem[1]), h('p', { class: 'small' }, h('strong', {}, 'Åbn indstillinger ›'))) : null;
+  if (!hasConsent(ctx.state)) {
+    return notice('manual', '#settings/consent', 'hand', t('home.manualTitle'), t('home.manualText'), t('home.manualAction'));
+  }
+  const problem = !ctx.status.access ? [t('home.noAccessTitle'), t('home.noAccessText')]
+    : !ctx.watched.length ? [t('home.noAppsTitle'), t('home.noAppsText')] : null;
+  return problem ? notice('warning', '#settings', 'alert', problem[0], problem[1], t('home.openSettings')) : null;
+}
+
+function summary(ctx, compact) {
+  const { state } = ctx;
+  const month = monthOf(new Date());
+  const day = sum(onDay(state.purchases, isoDate()));
+  const inThisMonth = sum(inMonth(state.purchases, month));
+  const status = monthStatus(state, month);
+  return [
+    h('section', { class: `slip summary${compact ? ' compact' : ''}` },
+      h('div', { id: 'today-total' },
+        h('span', { class: 'label-line' }, t('home.today')), h('strong', { class: `hero-number${ctx.money(day.total).length > 11 ? ' wide' : ''}` }, ctx.money(day.total))),
+      h('div', { class: 'slip-row', id: 'month-total' },
+        h('span', { class: 'label-line' }, monthName(month, { month: 'long' })), h('strong', {}, ctx.money(inThisMonth.total))),
+      status ? h('div', { class: 'budget-section', id: 'month-budget' },
+        h('h2', {}, t('home.monthBudget')), budgetBar(ctx, status)) : null),
+    pendingNote(inThisMonth.pending),
+  ];
 }
 
 export function home(ctx) {
   const { state } = ctx;
-  const today = isoDate();
-  const month = monthOf(new Date());
-  const day = sum(onDay(state.purchases, today));
-  const inThisMonth = sum(inMonth(state.purchases, month));
-  const status = monthStatus(state, month);
+  markFresh(state.purchases);
   const latest = newestFirst(state.purchases).slice(0, 5);
-  const short = { day: 'numeric', month: 'short' };
+  const travelling = activeTrips(state).length > 0;
+  const trips = travelCard(ctx);
 
   return h('div', {},
-    h('h1', {}, 'Oversigt'),
+    h('h1', { class: 'sr-only' }, t('home.title')),
     warning(ctx),
-    h('div', { class: 'stats' },
-      h('div', { class: 'stat', id: 'today-total' }, h('span', {}, 'I dag'), h('strong', {}, kr(day.total))),
-      h('div', { class: 'stat', id: 'month-total' }, h('span', {}, monthName(month, { month: 'long' })), h('strong', {}, kr(inThisMonth.total)))),
-    pendingNote(inThisMonth.pending),
-    status ? h('section', { class: 'card', id: 'month-budget' }, h('h2', {}, 'Månedsbudget'), budgetBar(status)) : null,
-    activeTrips(state, today).map((trip) => {
-      const tripBudget = tripStatus(state, trip);
-      return h('section', { class: 'card trip-now' },
-        h('p', { class: 'eyebrow' }, 'Rejse i gang'),
-        h('h2', {}, trip.name),
-        h('p', { class: 'lead' }, `${kr(sum(inTrip(state.purchases, trip)).total)} · ${kr(tripPerDay(state, trip))} pr. dag`),
-        tripBudget ? budgetBar(tripBudget) : null);
-    }),
+    travelling ? [trips, summary(ctx, true)] : [summary(ctx, false), trips],
     addButton(ctx),
     h('section', { class: 'card' },
-      h('h2', {}, 'Seneste køb'),
+      h('h2', { class: 'head' }, t('home.latest')),
       latest.length
-        ? h('ul', { class: 'purchases' }, latest.map((p) => purchaseRow(ctx, p,
-          new Intl.DateTimeFormat('da-DK', short).format(new Date(p.at)))))
-        : h('p', { class: 'muted' }, 'Ingen køb endnu. De dukker op her, når en af dine apps viser en betaling.')),
+        ? h('ul', { class: 'purchases' }, latest.map((p) => purchaseRow(ctx, p, fmtDate(p.at, { day: 'numeric', month: 'short' }))))
+        : emptyState('receipt', t('home.empty'))),
   );
 }

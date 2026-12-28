@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SpendVice: dine køb skrevet ned af sig selv</title>
+<meta name="description" content="Registrerer køb fra betalingsnotifikationer på din Android-telefon.">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f2f5f4;--surface:#fff;--surface-2:#e7eeec;--line:#d2ddda;--text:#10231f;--muted:#4f6560;--accent:#1c7a6b;--amber:#e3a33b;--focus:#2a5bd7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1614;--surface:#12221f;--surface-2:#1a302b;--line:#29443e;--text:#e8f1ee;--muted:#98b0aa;--accent:#5cc9b4;--focus:#8fb0ff;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:900;letter-spacing:-.03em;font-size:1.2rem;color:var(--text);text-decoration:none;min-height:44px}
+.logo{width:36px;height:36px;border-radius:9px;flex:none}
+header nav{display:flex;gap:4px}
+header nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:700;font-size:.95rem;text-decoration:none}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.12;margin:0 0 12px}
+h1{font-size:clamp(2.1rem,7vw,3.6rem);font-weight:900}
+h2{font-size:clamp(1.5rem,4vw,2rem);font-weight:850}
+h3{font-size:1.15rem}
+p{margin:0 0 12px}
+section{padding:40px 0}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center;padding:36px 0 48px}
+.lead{font-size:1.2rem;color:var(--muted)}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 14px;font-size:.88rem;font-weight:700;margin-bottom:18px}
+.button{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--accent);color:var(--bg);font-weight:800;text-decoration:none;margin-top:8px}
+.receipt{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;transform:rotate(2deg);box-shadow:0 18px 40px rgb(0 0 0/.12);font-variant-numeric:tabular-nums}
+.receipt .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px dashed var(--line)}
+.receipt small{display:block;color:var(--muted)}
+.receipt .r:first-child{border-top:0}
+h1,h2{text-wrap:balance}
+.receipt .total{border-top:3px solid var(--amber);font-weight:900;font-size:1.2rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
+.card p:last-child,.card ul:last-child{margin-bottom:0}
+.card h3::before{content:"";display:block;width:28px;height:5px;border-radius:3px;background:var(--amber);margin-bottom:14px}
+ul{padding-left:20px;margin:0 0 12px}
+li{margin-bottom:6px}
+details{border-top:1px solid var(--line)}
+summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:750;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:1.5rem;color:var(--muted)}
+details[open] summary::after{content:"−"}
+details p{color:var(--muted)}
+.doc{max-width:720px;padding-top:24px;padding-bottom:40px}
+.doc h1{font-size:clamp(1.9rem,6vw,2.6rem)}
+.doc h2{font-size:1.35rem;margin-top:34px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:.9rem}
+@media (max-width:700px){.hero,.grid{grid-template-columns:1fr}.hero{gap:32px;padding-top:20px}.receipt{transform:none}section{padding:28px 0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" class="logo" aria-hidden="true" focusable="false" viewBox="0 0 108 108">
+    <rect width="108" height="108" fill="#0e3b36"/>
+  <circle cx="84" cy="20" r="46" fill="#1c7a6b" opacity="0.45"/>
+  <path fill="#f2f5f4" d="M34 24h40a4 4 0 0 1 4 4v57l-6-5-6 5-6-5-6 5-6-5-6 5-6-5-6 5V28a4 4 0 0 1 4-4z"/>
+  <path fill="#0e3b36" d="M40 35h28v5H40zM40 46h18v5H40z"/>
+  <rect x="40" y="59" width="28" height="11" rx="2.5" fill="#e3a33b"/>
+  <circle cx="76" cy="62" r="13" fill="#5cc9b4" stroke="#0e3b36" stroke-width="3"/>
+  <path fill="none" stroke="#06201b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M70 62.5l4 4 8-8.5"/>
+</svg>
+<span>SpendVice</span></a><nav><a href="privacy.html">Privatliv</a><a href="../index.html" lang="en" hreflang="en">English</a></nav></div></header>
+<main class="wrap">
+<div class="hero">
+<div><span class="pill">Til Android · Endnu ikke på Google Play</span><h1>Betal. Så er det skrevet ned.</h1><p class="lead">SpendVice læser betalingsnotifikationerne fra de apps, du vælger, og holder styr på dine køb i din egen valuta, på din telefon.</p><a class="button" href="#features">Se hvad appen kan</a></div>
+<div class="receipt" role="img" aria-label="Eksempel på en liste over køb med opdigtede butikker"><div class="r"><span>Hjørnecaféen<small>Restaurant og café</small></span><strong>89,00 kr.</strong></div><div class="r"><span>Hotel Eksempel<small>Rejse og hotel</small></span><strong>716,00 kr.</strong></div><div class="r"><span>Eksempelmarkedet<small>Dagligvarer</small></span><strong>174,50 kr.</strong></div><div class="r total"><span>I dag · eksempel</span><strong>979,50 kr.</strong></div></div>
+</div>
+<section id="features"><h2>Fire ting, den kan ud over en liste</h2><div class="grid"><article class="card"><h3>Rejsetilstand</h3><p>Giv rejsen datoer og budget. Se i dag mod dagsbudgettet, hvad der er tilbage pr. dag, den kurs banken reelt gav dig, og omregn en lokal pris på få sekunder.</p></article><article class="card"><h3>Abonnementer</h3><p>Faste træk findes blandt dine køb, med pris pr. måned og år, prisstigninger og næste forventede dato.</p></article><article class="card"><h3>Del med rejsefæller</h3><p>Tilføj navne, angiv hvem der har betalt, og hvordan der deles. En saldoside viser, hvem der skylder hvem med få overførsler. De andre behøver ikke appen, og SpendVice flytter ingen penge.</p></article><article class="card"><h3>Ugens overblik</h3><p>Sidste uge mod ugerne før: største køb, største kategorier, dage uden forbrug og én klar sætning, der samler op.</p></article></div></section>
+<section><h2>Appen har også</h2><ul><li>Valgfri hjemmevaluta, med Den Europæiske Centralbanks referencekurser for køb i fremmed valuta, hvor der findes en kurs</li><li>Kategorier, måneds- og rejsebudgetter og manuel indtastning af kontantkøb</li><li>CSV-eksport og backupfil</li><li>Dansk, engelsk, svensk, norsk, tysk, spansk, fransk og forenklet kinesisk</li><li>Gratis og Pro: i den tidlige adgang er alle Pro-funktioner låst op, og appen tager ikke imod betaling</li></ul></section>
+<section><div class="card"><h2>Dine køb bliver på telefonen</h2><p>Ingen SpendVice-konto, ingen server, ingen sporing, ingen reklamer. Appens eneste netværkskald går til valutakurstjenesten api.frankfurter.dev med en dato og en valutakode. Filer forlader kun telefonen, når du selv eksporterer eller deler dem.</p><p><a href="privacy.html">Læs privatlivspolitikken</a></p></div></section>
+<section><h2>Spørgsmål</h2><details><summary>Forbinder appen til min bank?</summary><p>Nej. Den beder aldrig om et banklogin. Den læser kun notifikationer fra de apps, du vælger.</p></details><details><summary>Hvorfor skal den have adgang til notifikationer?</summary><p>Det er sådan, den ser et køb. Androids adgang gælder alle notifikationer; SpendVice tjekker, hvilken app der har sendt hver enkelt, og læser kun indholdet fra de apps, du har valgt. Du kan altid slå adgangen fra.</p></details><details><summary>Bliver alle køb registreret?</summary><p>Nej. Kun køb, der giver en notifikation. Kontanter og kortkøb uden notifikation tilføjer du selv.</p></details><details><summary>Virker den med min bank?</summary><p>Banker formulerer notifikationer forskelligt fra land til land, og de ændrer ordlyden. Dem, der ikke genkendes, kan du se i appen, så du kan finde det manglende køb og tilføje det.</p></details><details><summary>Er de omregnede beløb præcise?</summary><p>Det er skøn ud fra Den Europæiske Centralbanks referencekurser, medmindre bankens notifikation oplyser det trukne beløb. Nogle valutaer har ingen referencekurs; dem indtaster du selv.</p></details><details><summary>Findes den til iPhone?</summary><p>Nej. iOS giver ikke en app lov til at læse andre appers notifikationer, så automatisk registrering kan ikke lade sig gøre.</p></details></section>
+</main>
+<footer><div class="wrap"><p>© 2026 Daniel L. Baldissera · <a href="privacy.html">Privatlivspolitik</a> · <a href="mailto:dbal.itx@gmail.com">dbal.itx@gmail.com</a></p><p>Dette websted sætter ingen cookies og henter intet fra andre sider. Udbyderen, der hoster det, kan logge besøgendes IP-adresser.</p></div></footer>
+</body>
+</html>

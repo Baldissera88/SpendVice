@@ -1,50 +1,84 @@
-// Rejser: trips with dates and an optional budget.
+// Trips with dates and an optional budget.
 
-import { h, bar, dialog, confirmDialog, toast, parseNum, field, dateText } from '../ui.js';
-import { kr, decimal } from '../money.js';
+import { h, bar, dialog, confirmDialog, toast, parseNum, field, select, dateText, amountText, emptyState } from '../ui.js';
+import { t, tn, currencyName } from '../i18n/index.js';
+import { can, canSaveTrip, requirePro } from '../pro.js';
 import { categoryName } from '../categories.js';
-import { isoDate } from '../dates.js';
+import { isoDate, daysBetween } from '../dates.js';
+import { CURRENCIES } from '../money.js';
+import { tripPhase } from '../travel.js';
+import { balances, transfers, peopleOf, removeTripData } from '../split.js';
+import { summaryDialog, suggestionCard } from './travel.js';
 import { uid } from '../ingest.js';
 import { sum, inTrip, byDay, byCategory, tripStatus, tripPerDay } from '../totals.js';
 import { exportCsv } from './settings.js';
-import { budgetBar, pendingNote } from './common.js';
+import { budgetBar, pendingNote, catGlyph } from './common.js';
 
-function editTrip(ctx, trip) {
+/** The trip form. `preset` fills a new trip: {name, from, to, currency}. */
+export function editTrip(ctx, trip, preset = {}) {
+  const start = trip ?? preset;
   return dialog({
-    title: trip ? 'Ret rejse' : 'Ny rejse',
-    actions: [{ label: 'Annuller', value: false }],
+    title: trip ? t('trips.editTitle') : t('trips.newTitle'),
+    actions: [{ label: t('common.cancel'), value: false }],
     body: (close) => {
-      const name = h('input', { type: 'text', name: 'name', autocomplete: 'off', maxlength: 40, value: trip?.name || '' });
-      const from = h('input', { type: 'date', name: 'from', value: trip?.from || isoDate() });
-      const to = h('input', { type: 'date', name: 'to', value: trip?.to || isoDate() });
-      const budget = h('input', { type: 'text', name: 'budget', inputmode: 'decimal', autocomplete: 'off', value: trip?.budget ? decimal(trip.budget) : '' });
+      const money = (name, value) => h('input', { type: 'text', name, inputmode: 'decimal', autocomplete: 'off', value: value ? amountText(value) : '' });
+      const name = h('input', { type: 'text', name: 'name', autocomplete: 'off', maxlength: 40, value: start.name || '' });
+      const from = h('input', { type: 'date', name: 'from', value: start.from || isoDate() });
+      const to = h('input', { type: 'date', name: 'to', value: start.to || isoDate() });
+      const budget = money('budget', trip?.budget);
+      const daily = money('dailyBudget', trip?.dailyBudget);
+      const codes = [...new Set([...(start.currency ? [start.currency] : []), ...CURRENCIES])].filter((c) => c !== ctx.home());
+      const currency = select({ name: 'tripCurrency', value: start.currency || '' },
+        [['', t('travel.form.auto')], ...codes.map((c) => [c, `${c} · ${currencyName(c)}`])]);
       return h('form', {
         novalidate: true,
         onsubmit: async (e) => {
           e.preventDefault();
           const limit = parseNum(budget.value);
-          if (!name.value.trim()) { toast('Giv rejsen et navn.'); return; }
-          if (!from.value || !to.value || to.value < from.value) { toast('Slutdatoen skal være efter startdatoen.'); return; }
-          if (budget.value.trim() && !(limit > 0)) { toast('Budgettet skal være et tal over 0.'); return; }
-          const saved = { id: trip?.id ?? uid(), name: name.value.trim(), from: from.value, to: to.value, budget: limit };
-          ctx.state.trips = [...ctx.state.trips.filter((t) => t.id !== saved.id), saved];
+          const perDay = parseNum(daily.value);
+          if (!name.value.trim()) { toast(t('trips.needName')); return; }
+          if (!from.value || !to.value || to.value < from.value) { toast(t('trips.badDates')); return; }
+          if ((budget.value.trim() && !(limit > 0)) || (daily.value.trim() && !(perDay > 0))) { toast(t('trips.badBudget')); return; }
+          const saved = {
+            ...trip, id: trip?.id ?? uid(), name: name.value.trim(), from: from.value, to: to.value,
+            budget: limit, dailyBudget: perDay, currency: currency.value || null,
+          };
+          if (!canSaveTrip(ctx.state, saved)) { requirePro(ctx, 'trips_unlimited'); return; }
+          ctx.state.trips = [...ctx.state.trips.filter((x) => x.id !== saved.id), saved];
           close(true);
           await ctx.changed();
         },
       },
-      field('Navn', name), field('Fra', from), field('Til', to), field('Budget i kr. (valgfrit)', budget),
-      h('button', { type: 'submit', class: 'btn primary big' }, 'Gem'),
+      field(t('trips.name'), name),
+      h('div', { class: 'tv-pair' }, field(t('trips.from'), from), field(t('trips.to'), to)),
+      field(t('trips.budget', { currency: ctx.home() }), budget),
+      field(t('travel.form.daily', { currency: ctx.home() }), daily, t('travel.form.dailyHint')),
+      field(t('travel.form.currency'), currency),
+      h('button', { type: 'submit', class: 'btn primary big' }, t('common.save')),
       trip ? h('button', {
         type: 'button', class: 'btn danger big gap',
         onclick: async () => {
-          if (!(await confirmDialog('Slet rejsen?', 'Købene bliver i appen.', 'Slet', 'danger'))) return;
-          ctx.state.trips = ctx.state.trips.filter((t) => t.id !== trip.id);
+          if (!(await confirmDialog(t('trips.deleteTitle'), t('trips.deleteText'), t('common.delete'), 'danger'))) return;
+          ctx.state.trips = ctx.state.trips.filter((x) => x.id !== trip.id);
+          removeTripData(ctx.state, trip.id);
           close(true);
           await ctx.changed();
         },
-      }, 'Slet rejse') : null);
+      }, t('trips.delete')) : null);
     },
   });
+}
+
+/** 'In progress', 'Starts in 3 days' or 'Ended'. */
+function phaseText(trip) {
+  const phase = tripPhase(trip);
+  if (phase === 'upcoming') {
+    // Not left to the plural rules: `one` covers 0 in some languages and is missing in others.
+    const days = daysBetween(isoDate(), trip.from);
+    if (days === 0) return t('travel.startsToday');
+    return days === 1 ? t('travel.startsTomorrow') : tn('travel.startsIn', days);
+  }
+  return t(phase === 'active' ? 'travel.active' : 'travel.over');
 }
 
 function tripCard(ctx, trip) {
@@ -53,34 +87,41 @@ function tripCard(ctx, trip) {
   const status = tripStatus(ctx.state, trip);
   const categories = byCategory(list);
   const short = { day: 'numeric', month: 'short' };
-  return h('section', { class: 'card trip' },
+  const phase = tripPhase(trip);
+  const open = can(ctx.state, 'split') && peopleOf(ctx.state, trip.id).length ? transfers(balances(ctx.state, trip).net).length : 0;
+  return h('section', { class: `card trip ${phase}` },
+    h('p', { class: `tv-phase ${phase}` }, phaseText(trip)),
     h('h2', {}, trip.name),
     h('p', { class: 'eyebrow' }, `${dateText(trip.from, short)} – ${dateText(trip.to)}`),
     h('dl', {},
-      h('div', { class: 'kv' }, h('dt', {}, 'I alt'), h('dd', { class: 'numbers' }, kr(total.total))),
-      h('div', { class: 'kv' }, h('dt', {}, 'Pr. dag'), h('dd', { class: 'numbers' }, kr(tripPerDay(ctx.state, trip))))),
-    status ? budgetBar(status) : null,
+      h('div', { class: 'kv' }, h('dt', {}, t('trips.total')), h('dd', { class: 'numbers' }, ctx.money(total.total))),
+      h('div', { class: 'kv' }, h('dt', {}, t('trips.perDay')), h('dd', { class: 'numbers' }, ctx.money(tripPerDay(ctx.state, trip))))),
+    status ? budgetBar(ctx, status) : null,
     pendingNote(total.pending),
-    list.length ? h('details', {}, h('summary', {}, 'Dage og kategorier'),
-      h('h3', {}, 'Pr. dag'),
+    open ? h('p', { class: 'small' }, h('strong', {}, tn('split.open.transfers', open))) : null,
+    phase === 'ended' ? h('button', { type: 'button', class: 'btn primary big gap-below', onclick: () => summaryDialog(ctx, trip) }, t('travel.summary')) : null,
+    list.length ? h('details', {}, h('summary', {}, t('trips.details')),
+      h('h3', {}, t('trips.byDay')),
       h('dl', {}, byDay(list).map((d) => h('div', { class: 'kv' },
-        h('dt', {}, dateText(d.date, short)), h('dd', { class: 'numbers' }, kr(d.total))))),
-      h('h3', {}, 'Pr. kategori'),
+        h('dt', {}, dateText(d.date, short)), h('dd', { class: 'numbers' }, ctx.money(d.total))))),
+      h('h3', {}, t('trips.byCategory')),
       h('ul', { class: 'breakdown' }, categories.map((c) => h('li', {},
-        h('p', { class: 'row between' }, h('span', {}, categoryName(c.id)), h('strong', { class: 'numbers' }, kr(c.total))),
+        h('p', { class: 'row between wrap' }, h('span', { class: 'name' }, catGlyph(c.id), categoryName(c.id)), h('strong', { class: 'numbers' }, ctx.money(c.total))),
         bar(c.total, categories[0].total))))) : null,
-    h('div', { class: 'row wrap' },
-      h('button', { type: 'button', class: 'btn', onclick: () => editTrip(ctx, trip) }, 'Ret'),
-      h('button', { type: 'button', class: 'btn', onclick: () => exportCsv(ctx, list, trip.name) }, 'Eksportér CSV')),
+    h('div', { class: 'row wrap trip-actions' },
+      h('button', { type: 'button', class: 'btn', onclick: () => editTrip(ctx, trip) }, t('common.edit')),
+      h('a', { class: 'btn', href: `#split/${encodeURIComponent(trip.id)}` }, t('split.open')),
+      h('button', { type: 'button', class: 'btn', onclick: () => exportCsv(ctx, list, trip.name) }, t('trips.export'))),
   );
 }
 
 export function trips(ctx) {
   const list = [...ctx.state.trips].sort((a, b) => b.from.localeCompare(a.from));
   return h('div', {},
-    h('h1', {}, 'Rejser'),
-    h('button', { type: 'button', class: 'btn primary big gap-below', onclick: () => editTrip(ctx, null) }, '+ Ny rejse'),
-    list.length ? list.map((t) => tripCard(ctx, t))
-      : h('p', { class: 'empty' }, 'Opret en rejse med datoer, så samles købene fra de dage her.'),
+    h('h1', {}, t('trips.title')),
+    suggestionCard(ctx),
+    h('button', { type: 'button', class: 'btn primary big gap-below', onclick: () => editTrip(ctx, null) }, t('trips.new')),
+    list.length ? list.map((x) => tripCard(ctx, x))
+      : emptyState('trip', t('trips.empty')),
   );
 }

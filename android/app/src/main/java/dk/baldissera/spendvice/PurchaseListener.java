@@ -90,7 +90,8 @@ public class PurchaseListener extends NotificationListenerService {
         if (big.length() > text.length()) text = big;
         if (title.isEmpty() && text.isEmpty()) return false;
 
-        PurchaseParser.Parsed parsed = PurchaseParser.parse(title, text);
+        String home = Inbox.home(this);
+        PurchaseParser.Parsed parsed = PurchaseParser.parse(title, text, home);
         JSONObject entry = new JSONObject();
         entry.put("pkg", pkg);
         entry.put("appLabel", label(pkg));
@@ -99,7 +100,11 @@ public class PurchaseListener extends NotificationListenerService {
         entry.put("postedAt", sbn.getPostTime());
         entry.put("when", notification.when);
         entry.put("parsed", parsed != null);
-        if (!Inbox.logRaw(this, entry) || parsed == null) return false;
+        String key = SamePayment.key(pkg, notification.when > 0 ? notification.when : sbn.getPostTime(), title, text);
+        if (parsed == null) {
+            Inbox.record(this, entry, null, key, false);
+            return false;
+        }
 
         JSONObject item = new JSONObject();
         item.put("id", UUID.randomUUID().toString());
@@ -113,10 +118,14 @@ public class PurchaseListener extends NotificationListenerService {
         item.put("amount", parsed.amount);
         item.put("currency", parsed.currency);
         item.put("merchant", parsed.merchant);
-        if (parsed.dkk > 0) item.put("dkk", parsed.dkk);
+        if (parsed.home > 0) {
+            item.put("home", parsed.home);
+            // The web app ignores the amount if the home currency has changed in the meantime.
+            item.put("homeCurrency", home);
+        }
         boolean canAlert = live && NotificationManagerCompat.from(this).areNotificationsEnabled();
-        List<String> alerts = Inbox.addPurchase(this, item, canAlert);
-        // The app has already told about this payment.
+        List<String> alerts = Inbox.record(this, entry, item, key, canAlert);
+        // Seen before, or the app has already told about this payment.
         if (alerts == null) return false;
         try {
             for (String message : alerts) alert(message);
@@ -142,12 +151,16 @@ public class PurchaseListener extends NotificationListenerService {
 
     private void alert(String message) {
         NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        String name = Inbox.channelName(this);
+        if (name == null) name = getString(R.string.budget_channel);
+        // Creating a channel that exists only updates its name.
         manager.createNotificationChannel(
-            new NotificationChannel(CHANNEL, "Budgetadvarsler", NotificationManager.IMPORTANCE_DEFAULT));
+            new NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_receipt)
+            .setColor(0xFF0F6553)
             .setContentTitle("SpendVice")
             .setContentText(message)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(message))

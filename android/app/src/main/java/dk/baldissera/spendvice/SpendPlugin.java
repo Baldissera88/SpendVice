@@ -142,7 +142,7 @@ public class SpendPlugin extends Plugin {
                 found.put(pkg, info.loadLabel(pm).toString());
             }
             List<Map.Entry<String, String>> sorted = new ArrayList<>(found.entrySet());
-            Collator collator = Collator.getInstance(Locale.forLanguageTag("da-DK"));
+            Collator collator = Collator.getInstance(Locale.getDefault());
             sorted.sort((a, b) -> collator.compare(a.getValue(), b.getValue()));
             JSArray apps = new JSArray();
             for (Map.Entry<String, String> app : sorted) {
@@ -193,6 +193,24 @@ public class SpendPlugin extends Plugin {
         }
     }
 
+    /** Removes the purchases from the inbox that the web app has saved. */
+    @PluginMethod
+    public void ack(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        if (ids == null) {
+            call.reject("ids is missing");
+            return;
+        }
+        Set<String> set = new HashSet<>();
+        for (int i = 0; i < ids.length(); i++) set.add(ids.optString(i, ""));
+        try {
+            Inbox.ack(getContext(), set);
+            call.resolve(new JSObject());
+        } catch (Exception error) {
+            call.reject("Could not empty the inbox", error);
+        }
+    }
+
     /** Records payments from the notifications still showing on the phone. */
     @PluginMethod
     public void scan(PluginCall call) {
@@ -226,6 +244,29 @@ public class SpendPlugin extends Plugin {
         } catch (Exception error) {
             call.reject("Could not clear the log", error);
         }
+    }
+
+    /** Deletes everything the native side has stored. Android's notification access is not touched. */
+    @PluginMethod
+    public void clearAll(PluginCall call) {
+        try {
+            Inbox.clearAll(getContext());
+            call.resolve(new JSObject());
+        } catch (Exception error) {
+            call.reject("Could not delete the data", error);
+        }
+    }
+
+    /** The currency the listener reads amounts in, chosen in the web app. */
+    @PluginMethod
+    public void setHome(PluginCall call) {
+        String currency = call.getString("currency");
+        if (currency == null || !currency.matches("[A-Z]{3}")) {
+            call.reject("currency is missing");
+            return;
+        }
+        Inbox.setHome(getContext(), currency);
+        call.resolve(new JSObject());
     }
 
     @PluginMethod

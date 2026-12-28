@@ -1,6 +1,6 @@
 node_modules/
 tests/shots/
-tests/__pycache__/
+__pycache__/
 *.apk
 SHA256SUMS.txt
 SPEC.md
@@ -9,3 +9,6 @@ SPEC.md
 *.keystore
 *.jks
 signing.properties
+SPEC2.md
+HANDOFF.md
+REVIEW.md

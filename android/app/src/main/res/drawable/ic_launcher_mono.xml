@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Themed icons use the alpha channel only, so the V is a hole. -->
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M39,28h30a4,4 0 0,1 4,4v48l-6.33,-5l-6.34,5l-6.33,-5l-6.33,5l-6.34,-5l-6.33,5v-48a4,4 0 0,1 4,-4zM40,50l6,-5l6,8l11,-16l7,4l-18,27z"/>
+</vector>

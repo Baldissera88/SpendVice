@@ -1,0 +1,42 @@
+SpendVice apunta lo que pagas para que no tengas que hacerlo. Cuando una app de pagos o de tu banco que hayas elegido muestra un aviso de pago, SpendVice lee el comercio y el importe y guarda la compra. Sin acceso a tu banco, sin cuenta de SpendVice y sin servidor.
+
+TU MONEDA
+Elige tu moneda principal. Las compras en otras divisas se convierten con el tipo de referencia del día del Banco Central Europeo, más una comisión opcional. Si tu banco indica el importe realmente cobrado, se usa esa cifra.
+
+MODO VIAJE
+Pon fechas y presupuesto a un viaje. Mira lo gastado hoy, lo que queda por día, el cambio que te aplicó de verdad el banco y usa el conversor rápido.
+
+SUSCRIPCIONES
+Detecta cargos periódicos, cuánto cuestan al mes y al año, las subidas de precio y la próxima fecha prevista.
+
+GASTOS COMPARTIDOS EN VIAJES
+Añade nombres, elige quién pagó y cómo se reparte, y consulta quién debe a quién. Los demás no necesitan la app. SpendVice no mueve dinero.
+
+RESUMEN SEMANAL
+La semana pasada frente a las anteriores, tu compra más grande, las categorías principales y los días sin gastos.
+
+ADEMÁS
+• Categorías que recuerdan tu elección
+• Presupuestos mensuales y de viaje con avisos
+• Anotación manual de pagos en efectivo
+• Exportación a CSV y copia de seguridad
+
+PRIVACIDAD
+Tus compras se guardan en el móvil. La única petición de red de la app va a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Sin analítica ni anuncios. Las exportaciones y los resúmenes solo salen del móvil cuando tú los compartes.
+
+POR QUÉ PIDE ACCESO A LAS NOTIFICACIONES
+El acceso a notificaciones de Android abarca todas. SpendVice comprueba qué app envió cada una y solo lee el contenido de las apps que hayas elegido. Las últimas 100 de ellas se guardan en el móvil para que veas por qué falta una compra. Puedes retirar el acceso cuando quieras.
+
+CONVIENE SABER
+• Solo se registran las compras que generan un aviso. El efectivo y los pagos sin aviso los añades tú.
+• Cada banco redacta sus avisos de forma distinta según el país. Los que no se reconocen aparecen en la app.
+• Los importes convertidos son estimaciones salvo que el banco indique el cargo.
+• Algunas monedas no tienen tipo de referencia; escribe tú esos importes.
+• Solo para Android.
+
+GRATIS Y PRO
+Gratis: registro automático, conversión, categorías, un viaje activo y presupuesto mensual.
+Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto.
+Durante el acceso anticipado todo Pro está desbloqueado y la app no cobra nada.
+
+Idiomas: español, inglés, danés, sueco, noruego, alemán, francés y chino simplificado.

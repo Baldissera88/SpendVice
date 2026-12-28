@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { toDkk, rateFor, latestRates, kr, money, convert } from '../www/js/money.js';
+import { toHome, rateFor, latestRates, convert } from '../www/js/money.js';
+import { setLocale } from '../www/js/i18n/index.js';
 import { fetchRates, ensureRates } from '../www/js/rates.js';
 import { categorize } from '../www/js/categories.js';
 import { ingest, retryPending, saveEdit, applyFee } from '../www/js/ingest.js';
@@ -14,19 +15,28 @@ const RATES = { SEK: 1.5, EUR: 0.134, THB: 4.7 };
 const AT = new Date(2026, 5, 10, 12, 0).getTime();
 const DAY = '2026-06-10';
 
-const withRates = () => Object.assign(defaultState(), { rates: { [DAY]: RATES } });
+setLocale('system', ['da-DK']);
+
+/** A state with the home currency DKK, whatever the machine's locale is. */
+const danish = () => {
+  const state = defaultState();
+  state.settings.home = 'DKK';
+  return state;
+};
+const withRates = () => Object.assign(danish(), { rates: { DKK: { [DAY]: structuredClone(RATES) } } });
 let n = 0;
 const item = (pkg, amount, currency, extra = {}) => ({
   id: `n${++n}`, pkg, appLabel: { wallet: 'Google Wallet', bank: 'Eksempel Bank', mp: 'MobilePay' }[pkg] || pkg,
   amount, currency, merchant: '', title: '', text: '', postedAt: AT, ...extra,
 });
 
-test('toDkk divides by the rate and adds the fee', () => {
-  assert.equal(toDkk(150, 'SEK', RATES), 100);
-  assert.equal(toDkk(150, 'SEK', RATES, 2), 102);
-  assert.equal(toDkk(99.999, 'DKK', RATES, 2), 100);
-  assert.equal(toDkk(10, 'AED', RATES), null);
-  assert.equal(toDkk(10, 'SEK', undefined), null);
+test('toHome divides by the rate and adds the fee', () => {
+  assert.equal(toHome(150, 'SEK', 'DKK', RATES), 100);
+  assert.equal(toHome(150, 'SEK', 'DKK', RATES, 2), 102);
+  assert.equal(toHome(99.999, 'DKK', 'DKK', RATES, 2), 100);
+  assert.equal(toHome(12, 'EUR', 'EUR', {}), 12);
+  assert.equal(toHome(10, 'AED', 'DKK', RATES), null);
+  assert.equal(toHome(10, 'SEK', 'DKK', undefined), null);
 });
 
 test('rate lookup falls back to the nearest earlier date', () => {
@@ -38,27 +48,26 @@ test('rate lookup falls back to the nearest earlier date', () => {
   assert.deepEqual(latestRates(cache, '2026-06-10'), { SEK: 1.5, NOK: 1.6 });
 });
 
-test('amounts are formatted the Danish way', () => {
-  assert.equal(kr(1234.5), '1.234,50 kr.');
-  assert.equal(kr(null), '– kr.');
-  assert.equal(money(12.5, 'EUR'), '12,50 EUR');
-});
-
-test('rates are fetched once per date and failures are skipped', async () => {
+test('rates are fetched once per date and home currency, and failures are skipped', async () => {
   const asked = [];
   const fetcher = async (url) => {
     asked.push(url);
-    return { ok: true, json: async () => ({ base: 'DKK', date: '2026-06-09', rates: RATES }) };
+    const base = new URL(url).searchParams.get('base');
+    return { ok: true, json: async () => ({ base, date: '2026-06-09', rates: RATES }) };
   };
-  assert.deepEqual(await fetchRates('2026-06-10', fetcher), RATES);
+  assert.deepEqual(await fetchRates('2026-06-10', 'DKK', fetcher), RATES);
   assert.equal(asked[0], 'https://api.frankfurter.dev/v1/2026-06-10?base=DKK');
-  await fetchRates('2999-01-01', fetcher);
-  assert.match(asked[1], /\/v1\/latest\?base=DKK$/);
+  await fetchRates('2999-01-01', 'SEK', fetcher);
+  assert.match(asked[1], /\/v1\/latest\?base=SEK$/);
   const cache = {};
-  assert.equal(await ensureRates(cache, [DAY, DAY], fetcher), true);
-  assert.equal(await ensureRates(cache, [DAY], fetcher), false);
+  assert.equal(await ensureRates(cache, 'DKK', [DAY, DAY], fetcher), true);
+  assert.equal(await ensureRates(cache, 'DKK', [DAY], fetcher), false);
   assert.equal(asked.length, 3);
-  assert.equal(await ensureRates({}, [DAY], async () => { throw new TypeError('offline'); }), false);
+  assert.equal(await ensureRates(cache, 'NOK', [DAY], fetcher), true);
+  assert.deepEqual(Object.keys(cache), ['DKK', 'NOK']);
+  assert.equal(await ensureRates({}, 'AED', [DAY], fetcher), false, 'no reference rates, so nothing is asked');
+  assert.equal(asked.length, 4);
+  assert.equal(await ensureRates({}, 'DKK', [DAY], async () => { throw new TypeError('offline'); }), false);
 });
 
 test('categories come from the merchant, and the user\'s choice wins', () => {
@@ -96,24 +105,24 @@ test('no merge for the same app, another amount or a later time', () => {
 
 test('an app that reports one payment twice gives one purchase with the bank\'s kroner amount', () => {
   const state = withRates();
-  const shop = { merchant: 'Hotel Eksempel', dkk: 530.75 };
+  const shop = { merchant: 'Hotel Eksempel', home: 530.75 };
   ingest(state, [item('bank', 790, 'SEK', shop), item('bank', 790, 'SEK', { ...shop, merchant: 'hotel eksempel', postedAt: AT + 2000 })]);
   assert.equal(state.purchases.length, 1);
   const [p] = state.purchases;
-  assert.deepEqual([p.amount, p.currency, p.dkk, p.dkkSource, p.pending], [790, 'SEK', 530.75, 'bank', false]);
+  assert.deepEqual([p.amount, p.currency, p.home, p.homeSource, p.pending], [790, 'SEK', 530.75, 'bank', false]);
   assert.equal(p.mergedFrom.length, 2);
   // Another shop, or the same shop later, is another purchase.
-  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Kiosken', dkk: 530.75 }), item('bank', 790, 'SEK', { ...shop, postedAt: AT + 5 * 60000 })]);
+  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Kiosken', home: 530.75 }), item('bank', 790, 'SEK', { ...shop, postedAt: AT + 5 * 60000 })]);
   assert.equal(state.purchases.length, 3);
 });
 
 test('the wallet\'s estimate takes the charged amount the bank reports', () => {
   const state = withRates();
   ingest(state, [item('wallet', 790, 'SEK', { merchant: 'Hotel Eksempel' })]);
-  assert.equal(state.purchases[0].dkkSource, 'rate');
-  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Hotel Eksempel', dkk: 530.75, postedAt: AT + 4000 })]);
+  assert.equal(state.purchases[0].homeSource, 'rate');
+  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Hotel Eksempel', home: 530.75, postedAt: AT + 4000 })]);
   assert.equal(state.purchases.length, 1);
-  assert.deepEqual([state.purchases[0].dkk, state.purchases[0].dkkSource], [530.75, 'bank']);
+  assert.deepEqual([state.purchases[0].home, state.purchases[0].homeSource], [530.75, 'bank']);
 });
 
 test('a wallet and a bank far apart in time are paired on the exact amount, with the bank\'s name and the earliest time', () => {
@@ -126,8 +135,8 @@ test('a wallet and a bank far apart in time are paired on the exact amount, with
   ]);
   assert.equal(state.purchases.length, 2);
   const [meal, shop] = state.purchases.toSorted((a, b) => b.amount - a.amount);
-  assert.deepEqual([meal.merchant, meal.dkk, meal.dkkSource, meal.at], ['Spisestedet', 1206.61, 'bank', new Date(AT).toISOString()]);
-  assert.deepEqual([shop.merchant, shop.dkk, shop.at], ['Supermarked Eksempel K', 25.2, new Date(AT + 60000).toISOString()]);
+  assert.deepEqual([meal.merchant, meal.home, meal.homeSource, meal.at], ['Spisestedet', 1206.61, 'bank', new Date(AT).toISOString()]);
+  assert.deepEqual([shop.merchant, shop.home, shop.at], ['Supermarked Eksempel K', 25.2, new Date(AT + 60000).toISOString()]);
   // An estimate against a kroner amount is still only paired within ten minutes.
   ingest(state, [item('wallet', 150, 'SEK', { postedAt: AT + 5 * 60 * 60000 }), item('bank', 101.4, 'DKK', { postedAt: AT + 5 * 60 * 60000 + 11 * 60000 })]);
   assert.equal(state.purchases.length, 4);
@@ -153,7 +162,7 @@ test('merge (b): the bank\'s kroner amount replaces the estimate, in either orde
     ingest(state, [{ ...parts[order[1]], postedAt: AT + 30000 }]);
     assert.equal(state.purchases.length, 1, order.join());
     const [p] = state.purchases;
-    assert.deepEqual([p.amount, p.currency, p.dkk, p.dkkSource, p.merchant], [150, 'SEK', 101.4, 'bank', 'Godisboden']);
+    assert.deepEqual([p.amount, p.currency, p.home, p.homeSource, p.merchant], [150, 'SEK', 101.4, 'bank', 'Godisboden']);
     ingest(state, [item('mp', 101.4, 'DKK', { postedAt: AT + 40000 })]);
     assert.equal(state.purchases.length, 1, 'a third notification joins too');
   }
@@ -174,37 +183,37 @@ test('draining the same item twice adds it once', () => {
 });
 
 test('without a rate a purchase waits, and is joined with the bank once converted', () => {
-  const state = defaultState();
+  const state = danish();
   ingest(state, [item('wallet', 150, 'SEK'), item('bank', 101, 'DKK')]);
   assert.equal(state.purchases.length, 2);
   const waiting = state.purchases.find((p) => p.currency === 'SEK');
-  assert.deepEqual([waiting.dkk, waiting.pending], [null, true]);
+  assert.deepEqual([waiting.home, waiting.pending], [null, true]);
   assert.deepEqual(sum(state.purchases), { total: 101, pending: 1, count: 2 });
   assert.equal(retryPending(state), 0);
-  state.rates[DAY] = RATES;
+  state.rates = { DKK: { [DAY]: RATES } };
   assert.equal(retryPending(state), 1);
   assert.equal(state.purchases.length, 1);
-  assert.deepEqual([state.purchases[0].dkk, state.purchases[0].dkkSource], [101, 'bank']);
+  assert.deepEqual([state.purchases[0].home, state.purchases[0].homeSource], [101, 'bank']);
 });
 
 test('editing: manual purchase, remembered category and manual kroner amount', () => {
   const state = withRates();
   const at = new Date(AT).toISOString();
-  const base = { at, merchant: 'Loppemarked', category: '', amount: 150, currency: 'SEK', note: '', dkk: undefined };
+  const base = { at, merchant: 'Loppemarked', category: '', amount: 150, currency: 'SEK', note: '', home: undefined };
   const p = saveEdit(state, null, base);
-  assert.deepEqual([p.dkk, p.dkkSource, p.source, p.category], [100, 'rate', null, 'other']);
+  assert.deepEqual([p.home, p.homeSource, p.source, p.category], [100, 'rate', null, 'other']);
   saveEdit(state, p.id, { ...base, category: 'shopping' });
   assert.equal(state.merchantCategory.loppemarked, 'shopping');
   assert.equal(saveEdit(state, null, base).category, 'shopping');
-  saveEdit(state, p.id, { ...base, category: 'shopping', dkk: 99 });
-  assert.deepEqual([p.dkk, p.dkkSource], [99, 'manual']);
+  saveEdit(state, p.id, { ...base, category: 'shopping', home: 99 });
+  assert.deepEqual([p.home, p.homeSource], [99, 'manual']);
   saveEdit(state, p.id, { ...base, category: 'shopping', note: 'gave' });
-  assert.equal(p.dkk, 99, 'an untouched manual amount stays');
+  assert.equal(p.home, 99, 'an untouched manual amount stays');
   state.settings.feePct = 2;
   applyFee(state);
-  assert.equal(p.dkk, 99);
-  saveEdit(state, p.id, { ...base, category: 'shopping', dkk: null });
-  assert.deepEqual([p.dkk, p.dkkSource], [102, 'rate']);
+  assert.equal(p.home, 99);
+  saveEdit(state, p.id, { ...base, category: 'shopping', home: null });
+  assert.deepEqual([p.home, p.homeSource], [102, 'rate']);
 });
 
 test('totals, budget levels and the budget for the listener', () => {
@@ -229,7 +238,7 @@ test('totals, budget levels and the budget for the listener', () => {
   const native = budgetForNative(state, new Date(AT));
   assert.deepEqual(native.rates, RATES);
   assert.deepEqual(native.periods.map((p) => [p.key, p.label, p.limit, p.spent]),
-    [['m:2026-06', 'juni', 1000, 670], ['t:t1', 'Malmö', 200, 170]]);
+    [['m:2026-06', 'juni', 1000, 670], ['m:2026-07', 'juli', 1000, 0], ['t:t1', 'Malmö', 200, 170]]);
   assert.equal(native.periods[0].from, new Date(2026, 5, 1).getTime());
   assert.equal(native.periods[0].to, new Date(2026, 5, 30, 23, 59, 59, 999).getTime());
   state.settings.alerts = false;
@@ -240,11 +249,11 @@ test('CSV has a BOM, quoting, decimal commas and no formulas', () => {
   const state = withRates();
   ingest(state, [item('wallet', 1500, 'SEK', { merchant: 'Kiosk; "Hjørnet"' }), item('bank', 45, 'DKK', { merchant: '=1+1', postedAt: AT + 3600000 })]);
   state.purchases[1].note = 'to\nlinjer';
-  const csv = toCsv(state.purchases, [{ name: 'Malmö', from: DAY, to: DAY }]);
-  assert.ok(csv.startsWith('\uFEFFDato;Tid;Butik;Kategori;Beløb;Valuta;Kurs;Beløb i kr;Kilde;Rejse;Note\r\n'));
+  const csv = toCsv(state.purchases, [{ name: 'Malmö', from: DAY, to: DAY }], 'DKK');
+  assert.ok(csv.startsWith('\uFEFFDato;Tid;Butik;Kategori;Beløb;Valuta;Kurs;Beløb i DKK;Kilde;Rejse;Note\r\n'));
   const rows = csv.split('\r\n');
-  assert.equal(rows[1], '10-06-2026;12:00;"Kiosk; ""Hjørnet""";Andet;1500,00;SEK;0,6667;1000,00;Google Wallet;Malmö;');
-  assert.equal(rows[2], '10-06-2026;13:00;\'=1+1;Andet;45,00;DKK;1,0000;45,00;Eksempel Bank;Malmö;"to\nlinjer"');
+  assert.equal(rows[1], '2026-06-10;12:00;"Kiosk; ""Hjørnet""";Andet;1500,00;SEK;0,6667;1000,00;Google Wallet;Malmö;');
+  assert.equal(rows[2], '2026-06-10;13:00;\'=1+1;Andet;45,00;DKK;1,0000;45,00;Eksempel Bank;Malmö;"to\nlinjer"');
 });
 
 test('stored data is repaired and backups are checked', () => {
@@ -252,8 +261,8 @@ test('stored data is repaired and backups are checked', () => {
   assert.equal(s.purchases.length, 1);
   assert.deepEqual([s.purchases[0].currency, s.purchases[0].pending, s.purchases[0].category], ['DKK', true, 'other']);
   assert.equal(s.trips.length, 0);
-  convert(s.purchases[0], {}, DAY);
-  assert.equal(s.purchases[0].dkk, 5);
+  convert(s.purchases[0], s, DAY);
+  assert.equal(s.purchases[0].home, 5);
   assert.equal(readBackup(JSON.stringify(buildBackup(s))).state.purchases.length, 1);
   assert.throws(() => readBackup('x'), /gyldig backup/);
   assert.throws(() => readBackup('{"app":"other","v":1,"state":{}}'), /SpendVice-backup/);

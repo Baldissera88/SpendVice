@@ -17,6 +17,7 @@ android {
     defaultConfig {
         applicationId "dk.baldissera.spendvice"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verParts[0] * 10000 + verParts[1] * 100 + verParts[2]
         versionName pkg.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

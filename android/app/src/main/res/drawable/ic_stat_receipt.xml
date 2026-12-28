@@ -2,7 +2,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <!-- Status bar icons are drawn from the alpha channel only, so the lines are holes. -->
+    <!-- Status bar icons are drawn from the alpha channel only, so the V is a hole. -->
     <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M5,3h14v18l-2.3,-1.7l-2.3,1.7l-2.4,-1.7l-2.4,1.7l-2.3,-1.7l-2.3,1.7zM8,7v2h8v-2zM8,11v2h8v-2zM8,15v2h5v-2z"/>
+        android:pathData="M6,2h12a1,1 0 0,1 1,1v19l-2.33,-1.8l-2.34,1.8l-2.33,-1.8l-2.33,1.8l-2.34,-1.8l-2.33,1.8v-19a1,1 0 0,1 1,-1zM7,10.5l2.200,-1.800l2.2,3l4.200,-6.200l2.4,1.500l-6.500,10z"/>
 </vector>

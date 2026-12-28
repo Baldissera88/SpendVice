@@ -43,7 +43,8 @@ jobs:
       - name: Copy the web app into the Android project
         run: npx cap sync android
 
-      - name: Build APK
+      - name: Build APK and app bundle
+        id: build
         working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.SPENDVICE_KEYSTORE_BASE64 }}
@@ -54,16 +55,18 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/spendvice.keystore"
             export SPENDVICE_KEYSTORE="$RUNNER_TEMP/spendvice.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::No signing key in the repository secrets. This APK is signed with a temporary key and cannot be installed over another build."
+            echo "::warning::No signing key in the repository secrets, so no release is published. The build artifact is signed with a temporary key: it cannot be installed over another build, and Google Play will not accept the app bundle."
           fi
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease
 
       - name: Collect files
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk SpendVice.apk
-          sha256sum SpendVice.apk > SHA256SUMS.txt
+          cp android/app/build/outputs/bundle/release/app-release.aab SpendVice.aab
+          sha256sum SpendVice.apk SpendVice.aab > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
@@ -71,9 +74,12 @@ jobs:
           name: SpendVice-${{ steps.ver.outputs.version }}
           path: |
             SpendVice.apk
+            SpendVice.aab
             SHA256SUMS.txt
 
+      # A build signed with a temporary key must never become a release.
       - name: Publish release when the version is new
+        if: steps.build.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}
@@ -82,6 +88,6 @@ jobs:
             echo "Release v$VERSION exists already, nothing to publish."
           else
             awk -v v="$VERSION" '$0 ~ "^## " v {p=1; next} /^## / {p=0} p' CHANGELOG.md > notes.md
-            gh release create "v$VERSION" SpendVice.apk SHA256SUMS.txt \
+            gh release create "v$VERSION" SpendVice.apk SpendVice.aab SHA256SUMS.txt \
               --target "$GITHUB_SHA" --title "SpendVice $VERSION" --notes-file notes.md
           fi

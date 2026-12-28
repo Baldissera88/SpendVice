@@ -1,13 +1,13 @@
 <h1 align="center">SpendVice</h1>
 
 <p align="center">
-  An Android app that records what you pay with your phone and shows it in Danish kroner. It reads the payment notifications of the apps you pick. No server, no account.
+  An Android app that records what you pay with your phone and shows it in your own currency. It reads the payment notifications of the apps you pick. No server, no account.
 </p>
 
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-1c7a6b">
+  <img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -16,15 +16,28 @@
 ## Set up on the phone
 
 1. Open **Releases** on the phone, download `SpendVice.apk` and open it. Android asks you to allow installs from the browser or file app the first time.
-2. Start SpendVice and follow the three steps.
-3. **Notification access.** Press **Åbn indstillinger** and turn SpendVice on in Android's list.
-4. **If the switch is greyed out** (Android 13 and later do this to apps installed from a file): try the switch once, go back, press **Åbn appinfo**, open the ⋮ menu, choose **Tillad begrænsede indstillinger**, and then grant the access. The wording differs a little between phones.
-5. **Pick the apps** you pay with, for example Google Wallet, MobilePay and your bank's app, and allow SpendVice to send notifications if you want budget warnings.
-6. In each of those apps, check that payment notifications are turned on.
+2. Start SpendVice. **Step 1 of 3:** check the home currency. It is suggested from the phone's region.
+3. **Step 2 of 3:** read what SpendVice does with notifications and press **I agree, continue**. **Not now** skips automatic logging: you add purchases yourself and can agree later in **Settings**.
+4. **Step 3 of 3:** press **Open settings** and turn SpendVice on in Android's list of notification access. Then tick the apps you pay with, for example Google Wallet and your bank's app, and press **Done**. Allow SpendVice to send notifications if you want budget warnings.
+5. **If the switch is greyed out** (Android 13 and later do this to apps installed from a file): try the switch once, go back, press **Open app info**, open the ⋮ menu, choose **Allow restricted settings**, and then grant the access. The wording differs a little between phones.
+6. In each of your payment apps, check that payment notifications are turned on.
 
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
-A new APK installs over the old one and keeps your data, as long as both are signed with the same key.
+A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
+
+## What's new in 2.0.0
+
+- **Any home currency,** with money, numbers and dates written the way your language does it.
+- **Eight languages:** English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese.
+- **Travel mode, splitting with companions, subscriptions and a weekly insight.**
+- **A new Home:** today and this month on one card, the month budget, the trip in progress and the latest purchases.
+- **Search and category chips** on **Purchases**, next to the filters for month and trip.
+- **A consent step** before notification access, and the privacy policy inside the app.
+- **Free and Pro** are prepared. Nothing is sold: in early access everything is unlocked.
+- Your data from 1.x is kept, with DKK as the home currency. Backups from 1.x can be imported.
+
+All changes are in the [changelog](CHANGELOG.md).
 
 ## What's new in 1.1.3
 
@@ -50,28 +63,45 @@ A new APK installs over the old one and keeps your data, as long as both are sig
 
 ## Features
 
-The app is in Danish. The page names below are the names in the app.
-
+- **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment, it is stored once: within three hours for exactly the same amount, within ten minutes when one of them is a home-currency amount close to the estimate.
 - **Earlier purchases.** Payment notifications that are still in the phone's notification list are fetched with their own time. Dismissed ones are added by hand, with shortcuts for today and the two days before.
-- **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment, it is stored once: within three hours for exactly the same amount, within ten minutes when one of them is a kroner amount close to the estimate.
-- **Kroner.** Purchases in other currencies are converted with the European Central Bank's rate of that day, plus an optional currency fee. When your bank's own kroner notification matches, that amount is used instead.
-- **Oversigt.** Today, this month, the month budget, the current trip and the latest purchases.
-- **Køb.** Every purchase by day, filtered by month, trip or category. Correct anything, or add cash purchases by hand.
-- **Rejser.** Trips with dates and a budget, with totals per day and per category.
-- **Kategorier.** The month split by category. Your choice for a shop is remembered.
+- **Your currency.** Purchases in other currencies are converted with the European Central Bank's reference rate of their day, plus an optional currency fee. A purchase made before that day's rate is published (about 16:00 Central European time) uses the latest one and is recalculated afterwards. When your bank's notification states the amount it charged in your home currency, that amount is used instead.
+- **Home.** Today and this month on one card with the month budget, travel mode and the five latest purchases. While a trip runs, its card comes first.
+- **Purchases.** Every purchase by day. Search for a shop, tap a category chip, or filter by month and trip. Correct anything, or add cash purchases by hand.
+- **Trips and travel mode.** A trip has dates, a total and/or daily budget and a local currency. While it runs, the home page shows what is left today, a converter, spending per day, and the rate your bank really gave you with its fee compared with the reference rate. SpendVice suggests a trip when purchases in a foreign currency appear on two different days. Afterwards there is a summary you can share.
+- **Split with companions.** Add names to a trip, choose who paid and split equally, by shares or by exact amounts. A balance page shows who owes whom with as few transfers as possible, and you can record settlements. Nobody else needs the app, and SpendVice moves no money.
+- **Subscriptions.** Recurring charges are found in your purchases, with their cadence, next expected date, monthly and yearly cost, price increases and ones that seem to have stopped. Mark one yourself, or say that something is not a subscription.
+- **Insights.** A summary of the last full week compared with the weeks before, and the month split by category with a trend. Your choice of category for a shop is remembered.
 - **Budget warnings.** A notification at 80 % and 100 % of a month or trip budget, also when the app is closed.
-- **Export.** CSV for Danish Excel (`;` and decimal comma), and a backup file with everything.
+- **Export.** CSV with the decimal mark and field separator of your language, dates as `yyyy-mm-dd`, and a backup file with everything, including the names used for splitting.
+
+SpendVice is an Android app only.
+
+### Free and Pro
+
+| Free | Pro |
+| --- | --- |
+| Automatic logging and conversion | Any number of trips |
+| One trip that has not ended, with travel mode | Splitting with companions |
+| Categories | Subscriptions |
+| Month budget without warnings | Weekly insight |
+| Backup | CSV export and budget warnings |
+
+Pro cannot be bought yet. During early access everyone has all of it.
 
 ## Limits
 
-- Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
 - Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash must be added by hand.
-- Banks and apps word their notifications differently, and they change the wording. Ones that are not recognised appear under **Indstillinger > Seneste notifikationer**.
+- Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
+- The notification formats of one Danish bank and Google Wallet come from real use. All others, in every language, are assumed and have not been captured from real devices. Banks also change their wording. Notifications that are not recognised appear under **Settings > Latest notifications**.
 - Notifications that mention money coming in, refunds, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount.
 - Two notifications from the same app with the same shop and amount within two minutes count as one purchase. Two real purchases that alike must be added by hand.
-- A plain `kr` is read as Danish kroner. A Swedish or Norwegian amount written as `kr` without `SEK` or `NOK` is therefore read as DKK. Correct the currency on the purchase.
-- Kroner amounts for foreign purchases are estimates from ECB reference rates unless the bank's own kroner notification was matched.
-- The rates cover about 30 currencies. For others (for example AED, VND, EGP and MAD) type the kroner amount yourself.
+- A symbol several currencies share is read in the light of your home currency. `kr` is your own krone or króna, otherwise DKK; `$` your own dollar or peso, otherwise USD; `¥` is read as JPY unless the home currency is CNY. Correct the currency on the purchase if it is wrong.
+- Amounts for foreign purchases are estimates from ECB reference rates unless the bank's own amount was matched. The fee shown by travel mode and the weekly insight can only be worked out for purchases where the bank's amount is known.
+- The ECB publishes rates for about 30 currencies. For other purchases (for example in AED, VND, EGP and MAD) type the amount in your home currency yourself. The same goes for every foreign purchase when one of these is your home currency.
+- Splitting does not change your own totals: a purchase a companion paid still counts in your spending, budgets and insights. The balance page shows your own share separately.
+- Subscriptions are recognised from their pattern, so some are found only after two or three charges (three for a shop in the category Other), and a regular habit can look like one.
+- Changing the home currency replaces amounts from the bank or typed by hand with estimates, after you confirm. Budgets are converted at the newest rate; without a network connection they keep their numbers and you are asked to check them.
 
 ## Privacy and data
 
@@ -79,7 +109,7 @@ See [Privacy and data](docs/PRIVACY.md).
 
 ## Build from source
 
-The app is a plain web app in `www/`, wrapped for Android with Capacitor, with a small native part in `android/app/src/main/java/`. Every push to `main` runs the tests and builds the APK in GitHub Actions. When the version in `package.json` has no release yet, the workflow publishes one with `SpendVice.apk` and `SHA256SUMS.txt`.
+The app is a plain web app in `www/`, wrapped for Android with Capacitor, with a small native part in `android/app/src/main/java/`. Every push to `main` runs the tests and builds the APK in GitHub Actions. When the version in `package.json` has no release yet, the workflow publishes one with `SpendVice.apk`, `SpendVice.aab` (for Google Play) and `SHA256SUMS.txt`.
 
 To build on your own PC you need Node.js 24, JDK 21 and the Android SDK:
 
@@ -89,10 +119,10 @@ npm test
 npm run test:java
 npx cap sync android
 cd android
-./gradlew assembleRelease
+./gradlew assembleRelease bundleRelease
 ```
 
-The APK is in `android/app/build/outputs/apk/release/`. `npm run test:java` needs only a JDK and a POSIX shell. `python3 tests/smoke.py` runs the web app in a browser with a stand-in for the phone and needs Python Playwright.
+The APK is in `android/app/build/outputs/apk/release/`. `npm run test:java` needs only a JDK and a POSIX shell. `python3 tests/smoke/run.py` runs the web app in a browser with a stand-in for the phone and needs Python Playwright.
 
 The signing key is not in the repository. The workflow reads it from two repository secrets: `SPENDVICE_KEYSTORE_BASE64` (the keystore file as base64) and `SPENDVICE_STORE_PASSWORD`. `SPENDVICE_KEY_ALIAS` (default `spendvice`) and `SPENDVICE_KEY_PASSWORD` (default: the store password) are only needed when they differ. A local build reads `SPENDVICE_KEYSTORE` (the path to the keystore) and the same variables. Without them the build is signed with a temporary key, and that APK cannot be installed over another build.
 

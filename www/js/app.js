@@ -4,22 +4,42 @@ import { h, toast } from './ui.js';
 import { loadState, saveState, defaultState } from './store.js';
 import { Spend } from './native.js';
 import { ensureRates } from './rates.js';
-import { ingest, retryPending } from './ingest.js';
+import { collect, retryPending, applyRates } from './ingest.js';
 import { budgetForNative } from './totals.js';
 import { isoDate } from './dates.js';
-import { setup } from './views/setup.js';
+import { t, setLocale, locale, fmtMoney } from './i18n/index.js';
+import { applySubscriptions } from './subscriptions.js';
+import { hasUnseenWeek } from './insights.js';
+import { setup, needsConsent } from './views/setup.js';
 import { home } from './views/home.js';
 import { purchases } from './views/purchases.js';
 import { trips } from './views/trips.js';
-import { categories } from './views/categories.js';
+import { insights } from './views/insights.js';
 import { settings } from './views/settings.js';
+import { subscriptions } from './views/subscriptions.js';
+import { split } from './views/split.js';
+import { pro } from './views/pro.js';
 
-export const APP_VERSION = '1.1.3';
+export const APP_VERSION = '2.0.0';
 
-const VIEWS = { home, purchases, trips, categories, settings };
+const VIEWS = { home, purchases, trips, insights, settings, subscriptions, split, pro };
+// The tab that stays lit on a page that is not a tab itself.
+const TAB_OF = { subscriptions: 'insights', split: 'trips' };
 const main = document.getElementById('main');
 
 let queue = Promise.resolve();
+
+/** 'split/abc' is the route 'split' with the parameter 'abc'. */
+function parseHash() {
+  const [name, ...rest] = location.hash.slice(1).split('/');
+  let param = rest.join('/');
+  try {
+    param = decodeURIComponent(param);
+  } catch {
+    param = '';
+  }
+  return { name: Object.hasOwn(VIEWS, name) ? name : 'home', param };
+}
 
 const ctx = {
   state: defaultState(),
@@ -29,8 +49,13 @@ const ctx = {
   filter: { month: '', trip: '', category: '' },
   categoryMonth: '',
   setupStep: 1,
-  route: () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'home'),
-  save: () => saveState(ctx.state).catch(() => toast('Kunne ikke gemme. Er der plads på telefonen?')),
+  route: () => parseHash().name,
+  param: () => parseHash().param,
+  /** The home currency code. */
+  home: () => ctx.state.settings.home,
+  /** An amount in the home currency, or in `currency`, formatted for the locale. */
+  money: (amount, currency = ctx.state.settings.home) => fmtMoney(amount, currency),
+  save: () => saveState(ctx.state).catch(() => toast(t('error.save'))),
   render: () => render(),
   go(route) {
     if (location.hash === `#${route}`) render();
@@ -41,8 +66,9 @@ const ctx = {
     if (theme === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   },
-  /** Call after every change to purchases, trips or budgets. */
+  /** Call after every change to purchases, trips, budgets or settings the listener uses. */
   async changed() {
+    applySubscriptions(ctx.state);
     await ctx.save();
     await ctx.render();
     await ctx.sync();
@@ -55,6 +81,7 @@ const ctx = {
 };
 
 async function pushBudget() {
+  await Spend.setHome({ currency: ctx.home() });
   await Spend.setBudget({ budget: budgetForNative(ctx.state) });
 }
 
@@ -70,19 +97,38 @@ async function refreshStatus() {
 
 async function sync() {
   let dirty = await refreshStatus();
-  const { items } = await Spend.drain();
-  if (items.length) {
-    // The native inbox is empty now, so save before waiting for the network.
-    ingest(ctx.state, items);
-    await ctx.save();
-    dirty = true;
+  // Saved before waiting for the network. ctx.save would hide a failure.
+  const { count, error } = await collect(ctx.state, Spend, () => {
+    applySubscriptions(ctx.state);
+    return saveState(ctx.state);
+  });
+  if (error) {
+    console.error(error);
+    toast(t('error.save'));
   }
-  const waiting = ctx.state.purchases.filter((p) => p.pending).map((p) => isoDate(p.at));
-  const fetched = await ensureRates(ctx.state.rates, [isoDate(), ...waiting]);
-  const converted = retryPending(ctx.state);
-  if (fetched || converted) await ctx.save();
+  if (count) dirty = true;
+  const { state } = ctx;
+  // Pending purchases need a rate; the bank's amounts are compared with the reference rate.
+  const waiting = state.purchases.filter((p) => p.pending || p.homeSource === 'bank').map((p) => isoDate(p.at));
+  const fetched = await ensureRates(state.rates, ctx.home(), [isoDate(), ...waiting]);
+  const converted = retryPending(ctx.state) + applyRates(ctx.state);
+  // Also covers an imported backup and a new day.
+  const marked = applySubscriptions(ctx.state);
+  if (fetched || converted || marked) await ctx.save();
   await pushBudget();
-  if (dirty || converted) await render();
+  if (dirty || converted || marked) await render();
+}
+
+/** The texts that are part of index.html, and the dot on the Insights tab. */
+function renderShell(tab) {
+  document.documentElement.lang = locale();
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', t(node.dataset.i18nLabel));
+  for (const link of document.querySelectorAll('.tabs a')) {
+    if (link.hash === `#${tab}`) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    link.toggleAttribute('data-dot', link.hash === '#insights' && hasUnseenWeek(ctx.state, isoDate()));
+  }
 }
 
 let renderCount = 0;
@@ -90,8 +136,10 @@ let shownRoute = null;
 
 async function render() {
   const turn = ++renderCount;
-  const first = !ctx.state.settings.watchedSetupDone;
+  // People who installed before the consent step existed are asked once too.
+  const first = !ctx.state.settings.watchedSetupDone || needsConsent(ctx.state, ctx.watched);
   const route = first ? 'setup' : ctx.route();
+  const page = first ? route : `${route}/${ctx.param()}`;
   const scroll = window.scrollY;
   const focus = document.activeElement?.getAttribute?.('aria-label');
 
@@ -100,32 +148,35 @@ async function render() {
     view = await (first ? setup(ctx) : VIEWS[route](ctx));
   } catch (error) {
     console.error(error);
-    view = h('section', { class: 'card' }, h('h2', {}, 'Noget gik galt'), h('p', {}, 'Luk appen og åbn den igen. Dine data er gemt.'));
+    view = h('section', { class: 'card' }, h('h2', {}, t('error.viewTitle')), h('p', {}, t('error.viewText')));
   }
   if (turn !== renderCount) return;
 
   document.body.dataset.route = route;
   main.replaceChildren(view);
-  for (const link of document.querySelectorAll('.tabs a')) {
-    if (link.hash === `#${route}`) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
-  if (route === shownRoute) {
+  renderShell(TAB_OF[route] ?? route);
+  if (page === shownRoute) {
     window.scrollTo(0, scroll);
     if (focus) main.querySelector(`[aria-label="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   } else {
     window.scrollTo(0, 0);
-    shownRoute = route;
+    shownRoute = page;
   }
 }
 
 async function boot() {
+  setLocale();
   try {
     ctx.state = await loadState();
+    setLocale(ctx.state.settings.language);
+    // Data from before subscriptions existed gets the category at once.
+    if (applySubscriptions(ctx.state)) await ctx.save();
     await refreshStatus();
+    // Before anything else: the listener reads amounts in the home currency.
+    await Spend.setHome({ currency: ctx.home() });
   } catch (error) {
     console.error(error);
-    main.replaceChildren(h('p', { class: 'empty' }, 'Appen kunne ikke åbne sit lager. Genstart appen.'));
+    main.replaceChildren(h('p', { class: 'empty' }, t('error.storage')));
     return;
   }
   ctx.applyTheme();
@@ -141,6 +192,11 @@ async function boot() {
     if (document.visibilityState === 'visible') ctx.sync();
   });
   window.addEventListener('online', () => ctx.sync());
+  window.addEventListener('languagechange', () => {
+    setLocale(ctx.state.settings.language);
+    render();
+    ctx.sync();
+  });
   await render();
   ctx.sync();
 }

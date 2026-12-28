@@ -1,0 +1,8 @@
+{
+  "appId": "dk.baldissera.spendvice",
+  "appName": "SpendVice",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

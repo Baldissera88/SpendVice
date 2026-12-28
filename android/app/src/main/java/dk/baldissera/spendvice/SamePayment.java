@@ -1,0 +1,30 @@
+package dk.baldissera.spendvice;
+
+import java.util.Set;
+
+/**
+ * Whether two notifications are about one payment, so that the budget counts it once.
+ * The same rules as ingest.js in the web app. Plain Java, tested with the parser.
+ */
+public final class SamePayment {
+
+    static final long WINDOW_MS = 10 * 60 * 1000;
+    private static final double TOLERANCE = 0.06;
+
+    private SamePayment() {}
+
+    /**
+     * @param seenFrom apps that have already reported the earlier payment
+     * @param dkk      kroner value of the earlier payment, NaN when there is no rate
+     * @param newDkk   the same for the new notification
+     */
+    public static boolean matches(Set<String> seenFrom, String currency, double amount, double dkk, long at,
+            String newPkg, String newCurrency, double newAmount, double newDkk, long newAt) {
+        if (seenFrom.contains(newPkg) || Math.abs(newAt - at) > WINDOW_MS) return false;
+        if (currency.equals(newCurrency)) return Math.abs(amount - newAmount) < 0.005;
+        if (!"DKK".equals(currency) && !"DKK".equals(newCurrency)) return false;
+        double estimate = "DKK".equals(currency) ? newDkk : dkk;
+        double charged = "DKK".equals(currency) ? amount : newAmount;
+        return estimate > 0 && Math.abs(charged - estimate) <= estimate * TOLERANCE;
+    }
+}

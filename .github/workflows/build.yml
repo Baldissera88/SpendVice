@@ -1,0 +1,87 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Test notification parser
+        run: npm run test:java
+
+      - name: Read version
+        id: ver
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Copy the web app into the Android project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SPENDVICE_KEYSTORE_BASE64 }}
+          SPENDVICE_STORE_PASSWORD: ${{ secrets.SPENDVICE_STORE_PASSWORD }}
+          SPENDVICE_KEY_ALIAS: ${{ secrets.SPENDVICE_KEY_ALIAS }}
+          SPENDVICE_KEY_PASSWORD: ${{ secrets.SPENDVICE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/spendvice.keystore"
+            export SPENDVICE_KEYSTORE="$RUNNER_TEMP/spendvice.keystore"
+          else
+            echo "::warning::No signing key in the repository secrets. This APK is signed with a temporary key and cannot be installed over another build."
+          fi
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Collect files
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk SpendVice.apk
+          sha256sum SpendVice.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpendVice-${{ steps.ver.outputs.version }}
+          path: |
+            SpendVice.apk
+            SHA256SUMS.txt
+
+      - name: Publish release when the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "Release v$VERSION exists already, nothing to publish."
+          else
+            awk -v v="$VERSION" '$0 ~ "^## " v {p=1; next} /^## / {p=0} p' CHANGELOG.md > notes.md
+            gh release create "v$VERSION" SpendVice.apk SHA256SUMS.txt \
+              --target "$GITHUB_SHA" --title "SpendVice $VERSION" --notes-file notes.md
+          fi

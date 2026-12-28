@@ -6,6 +6,7 @@ import { convert, rateFor, toDkk, round2 } from './money.js';
 import { isoDate } from './dates.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
+const REPEAT_MS = 2 * 60 * 1000;
 const TOLERANCE = 0.06;
 
 export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -23,7 +24,23 @@ export function fromItem(item, state) {
     merchant, category: categorize(merchant, source, state.merchantCategory), catManual: false,
     source, pkgs: [item.pkg], note: '', mergedFrom: [item.id], pending: true,
   };
+  // The bank's own text said what it charged in kroner.
+  if (item.dkk > 0 && p.currency !== 'DKK') {
+    const charged = round2(item.dkk);
+    return Object.assign(p, { dkk: charged, rate: p.amount / charged, rateDate: dayOf(p), dkkSource: 'bank', pending: false });
+  }
   return convert(p, state.rates, dayOf(p), state.settings.feePct);
+}
+
+/** The same app telling about the same payment again, as banks do when they add the exchange rate. */
+function repeatOf(candidate, state) {
+  const at = Date.parse(candidate.at);
+  const shop = merchantKey(candidate.merchant);
+  // Without a shop name there is too little to tell a repeat from a second purchase.
+  if (!shop) return undefined;
+  return state.purchases.find((p) => p.source && p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))
+    && p.currency === candidate.currency && same(p.amount, candidate.amount)
+    && merchantKey(p.merchant) === shop && Math.abs(Date.parse(p.at) - at) <= REPEAT_MS);
 }
 
 /** 'equal' for the same amount, 'bank' when a kroner amount matches a foreign one, else null. */
@@ -49,6 +66,11 @@ function merge(p, other, kind, state) {
     Object.assign(p, {
       amount, currency, dkk: charged, rate: amount / charged, rateDate: dayOf(p), dkkSource: 'bank', pending: false,
     });
+  }
+  // A foreign purchase estimated from the rate takes the charged amount the other app knew.
+  if (kind === 'equal' && other.dkkSource === 'bank' && p.dkkSource === 'rate') {
+    const { dkk, rate, rateDate } = other;
+    Object.assign(p, { dkk, rate, rateDate, dkkSource: 'bank', pending: false });
   }
   if (other.merchant && (!p.merchant || (isWallet(other.source) && !isWallet(p.source)))) p.merchant = other.merchant;
   if (!p.catManual) p.category = other.catManual ? other.category : categorize(p.merchant, p.source, state.merchantCategory);
@@ -80,6 +102,12 @@ export function ingest(state, items) {
     if (!item?.id || seen.has(item.id) || !(item.amount > 0) || !item.currency) continue;
     seen.add(item.id);
     const fresh = fromItem(item, state);
+    const repeat = repeatOf(fresh, state);
+    if (repeat) {
+      repeat.mergedFrom.push(item.id);
+      merged++;
+      continue;
+    }
     const twin = findTwin(fresh, state);
     if (twin) {
       merge(twin.p, fresh, twin.kind, state);

@@ -94,6 +94,28 @@ test('no merge for the same app, another amount or a later time', () => {
   assert.equal(state.purchases.length, 4);
 });
 
+test('an app that reports one payment twice gives one purchase with the bank\'s kroner amount', () => {
+  const state = withRates();
+  const shop = { merchant: 'Hotel Eksempel', dkk: 530.75 };
+  ingest(state, [item('bank', 790, 'SEK', shop), item('bank', 790, 'SEK', { ...shop, merchant: 'hotel eksempel', postedAt: AT + 2000 })]);
+  assert.equal(state.purchases.length, 1);
+  const [p] = state.purchases;
+  assert.deepEqual([p.amount, p.currency, p.dkk, p.dkkSource, p.pending], [790, 'SEK', 530.75, 'bank', false]);
+  assert.equal(p.mergedFrom.length, 2);
+  // Another shop, or the same shop later, is another purchase.
+  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Kiosken', dkk: 530.75 }), item('bank', 790, 'SEK', { ...shop, postedAt: AT + 5 * 60000 })]);
+  assert.equal(state.purchases.length, 3);
+});
+
+test('the wallet\'s estimate takes the charged amount the bank reports', () => {
+  const state = withRates();
+  ingest(state, [item('wallet', 790, 'SEK', { merchant: 'Hotel Eksempel' })]);
+  assert.equal(state.purchases[0].dkkSource, 'rate');
+  ingest(state, [item('bank', 790, 'SEK', { merchant: 'Hotel Eksempel', dkk: 530.75, postedAt: AT + 4000 })]);
+  assert.equal(state.purchases.length, 1);
+  assert.deepEqual([state.purchases[0].dkk, state.purchases[0].dkkSource], [530.75, 'bank']);
+});
+
 test('two equal purchases stay two when both apps report both', () => {
   const state = withRates();
   ingest(state, [

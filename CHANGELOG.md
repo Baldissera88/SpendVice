@@ -2,8 +2,15 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 1.1.1
+
+- Two notifications from the same app about one payment (same shop and amount within two minutes) are stored as one purchase.
+- A text with both amounts, such as `530,75 DKK (790,00 SEK)`, is read as the foreign purchase with the charged kroner amount.
+- Exchange rate and markup lines are kept out of the shop's name.
 
 ## 1.1.0
 

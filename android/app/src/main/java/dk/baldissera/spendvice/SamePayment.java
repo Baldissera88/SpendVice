@@ -11,7 +11,21 @@ public final class SamePayment {
     static final long WINDOW_MS = 10 * 60 * 1000;
     private static final double TOLERANCE = 0.06;
 
+    static final long REPEAT_MS = 2 * 60 * 1000;
+
     private SamePayment() {}
+
+    /**
+     * Whether an app is telling about the same payment a second time. Some banks post two
+     * notifications for one payment, a short one and one with the exchange rate.
+     */
+    public static boolean repeats(Set<String> seenFrom, String currency, double amount, String merchant, long at,
+            String newPkg, String newCurrency, double newAmount, String newMerchant, long newAt) {
+        // Without a shop name there is too little to tell a repeat from a second purchase.
+        return !newMerchant.trim().isEmpty() && seenFrom.contains(newPkg) && Math.abs(newAt - at) <= REPEAT_MS
+            && currency.equals(newCurrency) && Math.abs(amount - newAmount) < 0.005
+            && merchant.trim().equalsIgnoreCase(newMerchant.trim());
+    }
 
     /**
      * @param seenFrom apps that have already reported the earlier payment

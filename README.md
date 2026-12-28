@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-1c7a6b">
+  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -25,6 +25,12 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key.
+
+## What's new in 1.1.1
+
+- **No more double purchases from one app.** Some banks post two notifications for a payment, a short one and one with the exchange rate. They are now stored as one purchase.
+- **The bank's kroner amount.** A text such as `530,75 DKK (790,00 SEK)` is read as a purchase of 790,00 SEK that cost 530,75 kr., so the kroner amount is the charged one and not an estimate.
+- The exchange rate line is no longer part of the shop's name.
 
 ## What's new in 1.1.0
 
@@ -52,6 +58,7 @@ The app is in Danish. The page names below are the names in the app.
 - Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash must be added by hand.
 - Banks and apps word their notifications differently, and they change the wording. Ones that are not recognised appear under **Indstillinger > Seneste notifikationer**.
 - Notifications that mention money coming in, refunds, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount.
+- Two notifications from the same app with the same shop and amount within two minutes count as one purchase. Two real purchases that alike must be added by hand.
 - A plain `kr` is read as Danish kroner. A Swedish or Norwegian amount written as `kr` without `SEK` or `NOK` is therefore read as DKK. Correct the currency on the purchase.
 - Kroner amounts for foreign purchases are estimates from ECB reference rates unless the bank's own kroner notification was matched.
 - The rates cover about 30 currencies. For others (for example AED, VND, EGP and MAD) type the kroner amount yourself.

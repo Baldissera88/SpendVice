@@ -184,16 +184,23 @@ final class Inbox {
     }
 
     /**
-     * Remembers the payments of the last minutes. Returns true when another app has already
-     * reported this one, for example the bank after Google Wallet.
+     * Remembers the payments of the last minutes. Returns TWIN when another app has already
+     * reported this one, for example the bank after Google Wallet, and REPEAT when the same
+     * app has.
      */
-    private static boolean seenFromAnotherApp(Context context, JSONObject budget, JSONObject item)
+    private static final int NEW = 0;
+    private static final int TWIN = 1;
+    private static final int REPEAT = 2;
+
+    private static int seenBefore(Context context, JSONObject budget, JSONObject item)
             throws JSONException {
         String pkg = item.optString("pkg");
         String currency = item.optString("currency");
         double amount = item.optDouble("amount");
-        double dkk = kroner(budget, amount, currency);
+        double charged = item.optDouble("dkk", 0);
+        double dkk = charged > 0 ? charged : kroner(budget, amount, currency);
         long at = item.optLong("postedAt");
+        String merchant = item.optString("merchant");
 
         JSONArray old;
         try {
@@ -209,6 +216,10 @@ final class Inbox {
             JSONArray pkgs = seen.getJSONArray("pkgs");
             Set<String> from = new HashSet<>();
             for (int k = 0; k < pkgs.length(); k++) from.add(pkgs.getString(k));
+            if (SamePayment.repeats(from, seen.optString("currency"), seen.optDouble("amount"),
+                    seen.optString("merchant"), seen.optLong("at"), pkg, currency, amount, merchant, at)) {
+                return REPEAT;
+            }
             if (!twin && SamePayment.matches(from, seen.optString("currency"), seen.optDouble("amount"),
                     seen.optDouble("dkk", Double.NaN), seen.optLong("at"), pkg, currency, amount, dkk, at)) {
                 pkgs.put(pkg);
@@ -221,13 +232,14 @@ final class Inbox {
             seen.put("pkgs", new JSONArray().put(pkg));
             seen.put("currency", currency);
             seen.put("amount", amount);
+            seen.put("merchant", merchant);
             // JSON cannot hold NaN.
             if (!Double.isNaN(dkk)) seen.put("dkk", dkk);
             seen.put("at", at);
             keep.put(seen);
         }
         prefs(context).edit().putString(RECENT, keep.toString()).apply();
-        return twin;
+        return twin ? TWIN : NEW;
     }
 
     /** Adds a purchase to every period it falls in and returns those periods. */
@@ -248,12 +260,15 @@ final class Inbox {
 
     /**
      * Puts a new purchase in the inbox, counts it against the budget and returns the warnings
-     * to show. Each period warns once at 80 % and once at 100 %.
+     * to show. Each period warns once at 80 % and once at 100 %. Returns null, and stores
+     * nothing, when the same app has already reported this payment.
      */
     static synchronized List<String> addPurchase(Context context, JSONObject item, boolean canAlert)
             throws IOException, JSONException {
         JSONObject budget = budget(context);
-        boolean twin = seenFromAnotherApp(context, budget, item);
+        int before = seenBefore(context, budget, item);
+        if (before == REPEAT) return null;
+        boolean twin = before == TWIN;
         // The web app still gets both notifications and joins them.
         item.put("twin", twin);
         List<JSONObject> items = read(context, INBOX);
@@ -262,8 +277,10 @@ final class Inbox {
 
         List<String> alerts = new ArrayList<>();
         if (twin) return alerts;
-        List<JSONObject> periods = addSpend(budget, item.optDouble("amount"), item.optString("currency"),
-            item.optLong("postedAt"));
+        double charged = item.optDouble("dkk", 0);
+        List<JSONObject> periods = charged > 0
+            ? addSpend(budget, charged, "DKK", item.optLong("postedAt"))
+            : addSpend(budget, item.optDouble("amount"), item.optString("currency"), item.optLong("postedAt"));
         if (periods.isEmpty()) return alerts;
         SharedPreferences prefs = prefs(context);
         SharedPreferences.Editor editor = prefs.edit();

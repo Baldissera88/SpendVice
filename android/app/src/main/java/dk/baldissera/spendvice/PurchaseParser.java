@@ -17,16 +17,19 @@ public final class PurchaseParser {
         public final double amount;
         public final String currency;
         public final String merchant;
+        /** What the bank charged in kroner for a purchase in another currency, or 0 when the text does not say. */
+        public final double dkk;
 
-        Parsed(double amount, String currency, String merchant) {
+        Parsed(double amount, String currency, String merchant, double dkk) {
             this.amount = amount;
             this.currency = currency;
             this.merchant = merchant;
+            this.dkk = dkk;
         }
 
         @Override
         public String toString() {
-            return amount + " " + currency + " '" + merchant + "'";
+            return amount + " " + currency + " '" + merchant + "'" + (dkk > 0 ? " = " + dkk + " DKK" : "");
         }
     }
 
@@ -44,6 +47,8 @@ public final class PurchaseParser {
 
     private static final Pattern BEFORE = Pattern.compile("(" + CURRENCY + ") ?([-−+]?) ?(" + NUMBER + ")");
     private static final Pattern AFTER = Pattern.compile("(" + NUMBER + ")(?:,-| ?\\.-)? ?(" + CURRENCY + ")");
+    private static final Pattern SECOND = Pattern.compile(
+        "^ ?\\((?:(" + CURRENCY + ") ?(" + NUMBER + ")|(" + NUMBER + ") ?(" + CURRENCY + "))\\)");
     private static final Pattern DECIMALS = Pattern.compile("[.,]\\d{1,2}$");
     private static final Pattern NEXT_AMOUNT = Pattern.compile("^ ?\\d[\\d .']*[.,]\\d{1,2}(?!\\d)");
 
@@ -104,7 +109,24 @@ public final class PurchaseParser {
             Matcher other = Pattern.compile("(?<!\\p{L})(SEK|NOK|ISK)(?!\\p{L})").matcher(around);
             if (other.find()) currency = other.group(1);
         }
-        return new Parsed(amount, currency, merchant(head, body));
+        // "530,75 DKK (790,00 SEK)": the bank shows what it charged and the price in the shop's currency.
+        double charged = 0;
+        Matcher second = SECOND.matcher(all.substring(found.end));
+        if (second.find()) {
+            boolean codeFirst = second.group(1) != null;
+            double other = toNumber(codeFirst ? second.group(2) : second.group(3));
+            String otherCurrency = currencyOf(codeFirst ? second.group(1) : second.group(4));
+            if (other > 0 && !otherCurrency.equals(currency)) {
+                if (currency.equals("DKK")) {
+                    charged = amount;
+                    amount = other;
+                    currency = otherCurrency;
+                } else if (otherCurrency.equals("DKK")) {
+                    charged = other;
+                }
+            }
+        }
+        return new Parsed(amount, currency, merchant(head, body), charged);
     }
 
     private static String clean(String value) {
@@ -202,7 +224,7 @@ public final class PurchaseParser {
 
     // A full stop ends the name, except inside it as in "Booking.com".
     private static final Pattern END = Pattern.compile(
-        "\\.(?= |$)|,| med | with | for | den | on | på (?=\\d|kr|[A-Z]{3} )| kl\\. | - | \\(|[!;:|•*]{1}(?= |$)| ?•", Pattern.CASE_INSENSITIVE);
+        "\\.(?= |$)|,| exchange rate| valutakurs| vekselkurs| markup | med | with | for | den | on | på (?=\\d|kr|[A-Z]{3} )| kl\\. | - | \\(|[!;:|•*]{1}(?= |$)| ?•", Pattern.CASE_INSENSITIVE);
 
     private static String cut(String value) {
         Matcher m = END.matcher(value);

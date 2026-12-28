@@ -13,6 +13,7 @@ public final class ParserCases {
     private static final class Case {
         final String title, text, currency, merchant;
         final double amount;
+        double dkk;
 
         Case(String title, String text, double amount, String currency, String merchant) {
             this.title = title;
@@ -27,6 +28,12 @@ public final class ParserCases {
 
     private static void buy(String title, String text, double amount, String currency, String merchant) {
         CASES.add(new Case(title, text, amount, currency, merchant));
+    }
+
+    /** A purchase where the text also says what was charged in kroner. */
+    private static void bank(String title, String text, double amount, String currency, String merchant, double dkk) {
+        buy(title, text, amount, currency, merchant);
+        CASES.get(CASES.size() - 1).dkk = dkk;
     }
 
     private static void skip(String title, String text) {
@@ -55,7 +62,7 @@ public final class ParserCases {
         buy("Kort", "Visa 4242 DKK 89,95 hos Fløng Pizza", 89.95, "DKK", "Fløng Pizza");
         buy("Wallet", "129 kr SEK hos Godisboden", 129, "SEK", "Godisboden");
         buy("Wallet", "NOK 89,00 hos Fjellkiosken", 89, "NOK", "Fjellkiosken");
-        buy("Wallet", "SEK 200,00 (129,50 kr.)", 200, "SEK", "");
+        bank("Wallet", "SEK 200,00 (129,50 kr.)", 200, "SEK", "", 129.5);
         buy("Kiosk", "49,- kr", 49, "DKK", "Kiosk");
         buy("MobilePay", "Betaling på 25 kr. til Loppemarkedet med MobilePay", 25, "DKK", "Loppemarkedet");
         buy("Netto: 45,50 kr.", "Visa •••• 1234", 45.5, "DKK", "");
@@ -65,6 +72,14 @@ public final class ParserCases {
         buy("Wallet", "50 kr. hos " + "A".repeat(80), 50, "DKK", "A".repeat(60));
 
         buy("MobilePay", "Betaling til Streamingtjenesten på 129,00 kr.", 129, "DKK", "Streamingtjenesten");
+
+        bank("Card payment", "You paid 530,75 DKK (790,00 SEK) at Hotel Eksempel", 790, "SEK", "Hotel Eksempel", 530.75);
+        bank("Card payment", "You paid 530,75 DKK (790,00 SEK) at Hotel Eksempel\nExchange rate: 0,6718 DKK/SEK\nMarkup over ECB reference rate: 1,01 %",
+            790, "SEK", "Hotel Eksempel", 530.75);
+        bank("Card payment", "You paid 1 206,61 DKK (1 796,00 SEK) at Spisestedet", 1796, "SEK", "Spisestedet", 1206.61);
+        bank("Kortbetaling", "Du har betalt 25,20 DKK (37,50 SEK) hos Supermarked Eksempel K Valutakurs: 0,6718", 37.5, "SEK", "Supermarked Eksempel K", 25.2);
+        bank("Payment", "EUR 12,50 (93,30 kr.) at Gelato Roma", 12.5, "EUR", "Gelato Roma", 93.3);
+        bank("Card payment", "You paid 45,00 DKK at Kiosken", 45, "DKK", "Kiosken", 0);
 
         skip("MobilePay", "Du har modtaget 100 kr. fra Alex");
         skip("MobilePay", "Alex har sendt dig 100 kr.");
@@ -98,6 +113,11 @@ public final class ParserCases {
         check(out, "foreign after bank", true, SamePayment.matches(wallet, "DKK", 101.4, 101.4, 0, "bank", "SEK", 150, 100, 1));
         check(out, "outside 6 %", false, SamePayment.matches(wallet, "SEK", 150, 100, 0, "bank", "DKK", 107, 107, 1));
         check(out, "no rate", false, SamePayment.matches(wallet, "SEK", 150, none, 0, "bank", "DKK", 101, 101, 1));
+        check(out, "repeat", true, SamePayment.repeats(wallet, "SEK", 790, "Hotel Eksempel", 0, "wallet", "SEK", 790, "hotel eksempel", 1000));
+        check(out, "repeat, other shop", false, SamePayment.repeats(wallet, "SEK", 790, "Hotel Eksempel", 0, "wallet", "SEK", 790, "Kiosken", 1000));
+        check(out, "repeat, other app", false, SamePayment.repeats(wallet, "SEK", 790, "Hotel Eksempel", 0, "bank", "SEK", 790, "Hotel Eksempel", 1000));
+        check(out, "repeat, later", false, SamePayment.repeats(wallet, "SEK", 790, "Hotel Eksempel", 0, "wallet", "SEK", 790, "Hotel Eksempel", 200_000));
+        check(out, "repeat, no shop", false, SamePayment.repeats(wallet, "SEK", 790, "", 0, "wallet", "SEK", 790, "", 1000));
         check(out, "two foreign", false, SamePayment.matches(wallet, "SEK", 10, 7, 0, "bank", "NOK", 10, 7, 1));
         return out;
     }
@@ -117,7 +137,8 @@ public final class ParserCases {
             PurchaseParser.Parsed p = PurchaseParser.parse(c.title, c.text);
             boolean ok = c.currency == null
                 ? p == null
-                : p != null && Math.abs(p.amount - c.amount) < 0.0001 && p.currency.equals(c.currency) && p.merchant.equals(c.merchant);
+                : p != null && Math.abs(p.amount - c.amount) < 0.0001 && p.currency.equals(c.currency) && p.merchant.equals(c.merchant)
+                    && Math.abs(p.dkk - c.dkk) < 0.0001;
             if (!ok) {
                 out.add(c.title + " | " + c.text + " -> " + p + " (expected "
                     + (c.currency == null ? "null" : c.amount + " " + c.currency + " '" + c.merchant + "'") + ")");

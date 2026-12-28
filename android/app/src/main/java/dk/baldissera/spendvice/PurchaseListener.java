@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import java.util.List;
 import java.util.UUID;
 import org.json.JSONObject;
 
@@ -110,9 +111,13 @@ public class PurchaseListener extends NotificationListenerService {
         item.put("amount", parsed.amount);
         item.put("currency", parsed.currency);
         item.put("merchant", parsed.merchant);
+        if (parsed.dkk > 0) item.put("dkk", parsed.dkk);
+        boolean canAlert = live && NotificationManagerCompat.from(this).areNotificationsEnabled();
+        List<String> alerts = Inbox.addPurchase(this, item, canAlert);
+        // The app has already told about this payment.
+        if (alerts == null) return false;
         try {
-            boolean canAlert = live && NotificationManagerCompat.from(this).areNotificationsEnabled();
-            for (String message : Inbox.addPurchase(this, item, canAlert)) alert(message);
+            for (String message : alerts) alert(message);
         } finally {
             if (live) SpendPlugin.purchaseRecorded(item);
         }

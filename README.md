@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-1c7a6b">
+  <img alt="Version 1.1.2" src="https://img.shields.io/badge/version-1.1.2-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -26,6 +26,12 @@ If purchases stop appearing, open the phone's battery settings for SpendVice and
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key.
 
+## What's new in 1.1.2
+
+- **Wallet and bank are paired on the amount.** The two apps can be far apart in time about one payment. With exactly the same amount and currency they are now joined within three hours, not ten minutes.
+- **The bank's shop name wins.** It comes from the card terminal. The time is the earliest of the notifications.
+- A payment from an account called "Lønkonto" is no longer skipped as salary.
+
 ## What's new in 1.1.1
 
 - **No more double purchases from one app.** Some banks post two notifications for a payment, a short one and one with the exchange rate. They are now stored as one purchase.
@@ -43,7 +49,7 @@ A new APK installs over the old one and keeps your data, as long as both are sig
 The app is in Danish. The page names below are the names in the app.
 
 - **Earlier purchases.** Payment notifications that are still in the phone's notification list are fetched with their own time. Dismissed ones are added by hand, with shortcuts for today and the two days before.
-- **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment within ten minutes, it is stored once.
+- **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment, it is stored once: within three hours for exactly the same amount, within ten minutes when one of them is a kroner amount close to the estimate.
 - **Kroner.** Purchases in other currencies are converted with the European Central Bank's rate of that day, plus an optional currency fee. When your bank's own kroner notification matches, that amount is used instead.
 - **Oversigt.** Today, this month, the month budget, the current trip and the latest purchases.
 - **Køb.** Every purchase by day, filtered by month, trip or category. Correct anything, or add cash purchases by hand.

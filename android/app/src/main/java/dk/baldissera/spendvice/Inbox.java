@@ -36,6 +36,7 @@ final class Inbox {
     private static final String RECENT = "recent";
     private static final String FLAG = "flag:";
     private static final int RAW_LIMIT = 100;
+    private static final int RECENT_LIMIT = 80;
     private static final long DUPLICATE_MS = 60_000;
 
     private Inbox() {}
@@ -212,7 +213,8 @@ final class Inbox {
         boolean twin = false;
         for (int i = 0; i < old.length(); i++) {
             JSONObject seen = old.getJSONObject(i);
-            if (Math.abs(at - seen.optLong("at")) > SamePayment.WINDOW_MS) continue;
+            // Old notifications are read in any order, so the list is cut by length and not by time.
+            if (old.length() - i > RECENT_LIMIT) continue;
             JSONArray pkgs = seen.getJSONArray("pkgs");
             Set<String> from = new HashSet<>();
             for (int k = 0; k < pkgs.length(); k++) from.add(pkgs.getString(k));

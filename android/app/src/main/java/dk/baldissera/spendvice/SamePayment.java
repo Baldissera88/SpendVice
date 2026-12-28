@@ -9,6 +9,9 @@ import java.util.Set;
 public final class SamePayment {
 
     static final long WINDOW_MS = 10 * 60 * 1000;
+    // Apps can be far apart in time about one payment: a wallet posts its notification again
+    // when the next payment comes. An exact amount is enough to pair them within this window.
+    static final long EQUAL_MS = 3 * 60 * 60 * 1000;
     private static final double TOLERANCE = 0.06;
 
     static final long REPEAT_MS = 2 * 60 * 1000;
@@ -34,8 +37,10 @@ public final class SamePayment {
      */
     public static boolean matches(Set<String> seenFrom, String currency, double amount, double dkk, long at,
             String newPkg, String newCurrency, double newAmount, double newDkk, long newAt) {
-        if (seenFrom.contains(newPkg) || Math.abs(newAt - at) > WINDOW_MS) return false;
+        long gap = Math.abs(newAt - at);
+        if (seenFrom.contains(newPkg) || gap > EQUAL_MS) return false;
         if (currency.equals(newCurrency)) return Math.abs(amount - newAmount) < 0.005;
+        if (gap > WINDOW_MS) return false;
         if (!"DKK".equals(currency) && !"DKK".equals(newCurrency)) return false;
         double estimate = "DKK".equals(currency) ? newDkk : dkk;
         double charged = "DKK".equals(currency) ? amount : newAmount;

@@ -2,9 +2,17 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 1.1.2 | 2026-12-28 | Wallet and bank paired on the amount |
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 1.1.2
+
+- Notifications from two apps with exactly the same amount and currency are joined within three hours. An estimate against a kroner amount is still joined within ten minutes.
+- The joined purchase takes the bank's shop name and the earliest time.
+- A notification that names the account "Lønkonto" is no longer skipped as salary.
+- Fetching old notifications no longer counts a payment twice in the budget.
 
 ## 1.1.1
 

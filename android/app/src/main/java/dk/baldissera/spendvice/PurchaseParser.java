@@ -56,7 +56,7 @@ public final class PurchaseParser {
     // "løn" and "saldo" must start a word, so that names such as Fløng still count.
     private static final Pattern IGNORE = Pattern.compile(
         "modtaget|modtog|received|refunder|refund|tilbagef|anmod|request|afvist|declined|mislykk|failed"
-            + "|har sendt dig|sent you|indbetal|(?<!\\p{L})løn|påmind|reminder",
+            + "|har sendt dig|sent you|indbetal|(?<!\\p{L})løn(?!konto)|påmind|reminder",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Set<String> GENERIC_TITLES = new HashSet<>(Arrays.asList(

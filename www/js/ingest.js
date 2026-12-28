@@ -7,6 +7,8 @@ import { isoDate } from './dates.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const REPEAT_MS = 2 * 60 * 1000;
+// Apps can be hours apart about one payment, so an exact amount pairs them within this window.
+const EQUAL_MS = 3 * 60 * 60 * 1000;
 const TOLERANCE = 0.06;
 
 export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -72,7 +74,13 @@ function merge(p, other, kind, state) {
     const { dkk, rate, rateDate } = other;
     Object.assign(p, { dkk, rate, rateDate, dkkSource: 'bank', pending: false });
   }
-  if (other.merchant && (!p.merchant || (isWallet(other.source) && !isWallet(p.source)))) p.merchant = other.merchant;
+  // The bank has the name from the card terminal. A wallet's own guess at the shop can be wrong.
+  if (other.merchant && (!p.merchant || (!isWallet(other.source) && isWallet(p.nameFrom ?? p.source)))) {
+    p.merchant = other.merchant;
+    p.nameFrom = other.source;
+  }
+  // The earliest notification is closest to the payment.
+  if (Date.parse(other.at) < Date.parse(p.at)) p.at = other.at;
   if (!p.catManual) p.category = other.catManual ? other.category : categorize(p.merchant, p.source, state.merchantCategory);
   p.catManual ||= other.catManual;
   p.note ||= other.note;
@@ -80,16 +88,16 @@ function merge(p, other, kind, state) {
   p.mergedFrom = [...new Set([...p.mergedFrom, ...other.mergedFrom])];
 }
 
-/** The closest purchase from another app within ten minutes that is the same payment. */
+/** The closest purchase from another app that is the same payment: within three hours for an exact amount, ten minutes for an estimate. */
 function findTwin(candidate, state) {
   const at = Date.parse(candidate.at);
   let best = null;
   for (const p of state.purchases) {
     if (p === candidate || !p.source || p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))) continue;
     const gap = Math.abs(Date.parse(p.at) - at);
-    if (gap > WINDOW_MS || (best && gap >= best.gap)) continue;
+    if (gap > EQUAL_MS || (best && gap >= best.gap)) continue;
     const kind = match(p, candidate, state);
-    if (kind) best = { p, kind, gap };
+    if (kind && (kind === 'equal' || gap <= WINDOW_MS)) best = { p, kind, gap };
   }
   return best;
 }

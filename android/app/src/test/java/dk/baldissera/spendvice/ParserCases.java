@@ -81,6 +81,10 @@ public final class ParserCases {
         bank("Payment", "EUR 12,50 (93,30 kr.) at Gelato Roma", 12.5, "EUR", "Gelato Roma", 93.3);
         bank("Card payment", "You paid 45,00 DKK at Kiosken", 45, "DKK", "Kiosken", 0);
 
+        buy("Isboden Eksempel", "92,00 SEK with Lønkonto", 92, "SEK", "Isboden Eksempel");
+        buy("ISBODEN - EKSEMPEL AB", "105,00 SEK with Lønkonto", 105, "SEK", "ISBODEN - EKSEMPEL AB");
+        skip("Google Wallet", "Verify that it's you to pay");
+
         skip("MobilePay", "Du har modtaget 100 kr. fra Alex");
         skip("MobilePay", "Alex har sendt dig 100 kr.");
         skip("MobilePay", "Alex anmoder om 75 kr.");
@@ -108,7 +112,9 @@ public final class ParserCases {
         double none = Double.NaN;
         check(out, "equal amount", true, SamePayment.matches(wallet, "DKK", 45, 45, 0, "bank", "DKK", 45, 45, 60_000));
         check(out, "same app", false, SamePayment.matches(wallet, "DKK", 45, 45, 0, "wallet", "DKK", 45, 45, 60_000));
-        check(out, "too late", false, SamePayment.matches(wallet, "DKK", 45, 45, 0, "bank", "DKK", 45, 45, 660_000));
+        check(out, "too late", false, SamePayment.matches(wallet, "DKK", 45, 45, 0, "bank", "DKK", 45, 45, 4 * 3_600_000));
+        check(out, "far apart, exact amount", true, SamePayment.matches(wallet, "SEK", 1796, 1206, 0, "bank", "SEK", 1796, 1206, 45 * 60_000));
+        check(out, "far apart, estimate", false, SamePayment.matches(wallet, "SEK", 150, 100, 0, "bank", "DKK", 101.4, 101.4, 11 * 60_000));
         check(out, "bank after foreign", true, SamePayment.matches(wallet, "SEK", 150, 100, 0, "bank", "DKK", 101.4, 101.4, 1));
         check(out, "foreign after bank", true, SamePayment.matches(wallet, "DKK", 101.4, 101.4, 0, "bank", "SEK", 150, 100, 1));
         check(out, "outside 6 %", false, SamePayment.matches(wallet, "SEK", 150, 100, 0, "bank", "DKK", 107, 107, 1));

@@ -79,7 +79,7 @@ test('merge (a): the same amount from another app within ten minutes is one purc
     item('wallet', 45, 'DKK', { merchant: 'Netto', postedAt: AT + 60000 }),
   ]);
   assert.equal(state.purchases.length, 1);
-  assert.equal(state.purchases[0].merchant, 'Netto', "Wallet's name is preferred");
+  assert.equal(state.purchases[0].merchant, 'NETTO 1234', "The bank's name is preferred");
   assert.equal(state.purchases[0].mergedFrom.length, 2);
 });
 
@@ -89,7 +89,7 @@ test('no merge for the same app, another amount or a later time', () => {
     item('wallet', 45, 'DKK'),
     item('wallet', 45, 'DKK', { postedAt: AT + 60000 }),
     item('bank', 46, 'DKK', { postedAt: AT + 60000 }),
-    item('mp', 45, 'DKK', { postedAt: AT + 12 * 60000 }),
+    item('mp', 45, 'DKK', { postedAt: AT + 4 * 60 * 60000 }),
   ]);
   assert.equal(state.purchases.length, 4);
 });
@@ -114,6 +114,23 @@ test('the wallet\'s estimate takes the charged amount the bank reports', () => {
   ingest(state, [item('bank', 790, 'SEK', { merchant: 'Hotel Eksempel', dkk: 530.75, postedAt: AT + 4000 })]);
   assert.equal(state.purchases.length, 1);
   assert.deepEqual([state.purchases[0].dkk, state.purchases[0].dkkSource], [530.75, 'bank']);
+});
+
+test('a wallet and a bank far apart in time are paired on the exact amount, with the bank\'s name and the earliest time', () => {
+  const state = withRates();
+  ingest(state, [
+    item('bank', 1796, 'SEK', { merchant: 'Spisestedet', dkk: 1206.61 }),
+    item('wallet', 1796, 'SEK', { merchant: 'Et helt andet sted', postedAt: AT + 45 * 60000 }),
+    item('wallet', 37.5, 'SEK', { merchant: 'MARKED', postedAt: AT + 40 * 60000 }),
+    item('bank', 37.5, 'SEK', { merchant: 'Supermarked Eksempel K', dkk: 25.2, postedAt: AT + 60000 }),
+  ]);
+  assert.equal(state.purchases.length, 2);
+  const [meal, shop] = state.purchases.toSorted((a, b) => b.amount - a.amount);
+  assert.deepEqual([meal.merchant, meal.dkk, meal.dkkSource, meal.at], ['Spisestedet', 1206.61, 'bank', new Date(AT).toISOString()]);
+  assert.deepEqual([shop.merchant, shop.dkk, shop.at], ['Supermarked Eksempel K', 25.2, new Date(AT + 60000).toISOString()]);
+  // An estimate against a kroner amount is still only paired within ten minutes.
+  ingest(state, [item('wallet', 150, 'SEK', { postedAt: AT + 5 * 60 * 60000 }), item('bank', 101.4, 'DKK', { postedAt: AT + 5 * 60 * 60000 + 11 * 60000 })]);
+  assert.equal(state.purchases.length, 4);
 });
 
 test('two equal purchases stay two when both apps report both', () => {

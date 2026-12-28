@@ -107,7 +107,9 @@ public class PurchaseListener extends NotificationListenerService {
         item.put("appLabel", entry.getString("appLabel"));
         item.put("title", title);
         item.put("text", text);
-        item.put("postedAt", sbn.getPostTime());
+        // An app that posts a notification again keeps the time of the payment in "when".
+        long when = notification.when;
+        item.put("postedAt", when > 0 && when < sbn.getPostTime() ? when : sbn.getPostTime());
         item.put("amount", parsed.amount);
         item.put("currency", parsed.currency);
         item.put("merchant", parsed.merchant);

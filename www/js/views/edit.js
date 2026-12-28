@@ -4,7 +4,7 @@ import { h, dialog, confirmDialog, toast, parseNum, field, select } from '../ui.
 import { CATEGORIES } from '../categories.js';
 import { CURRENCIES, decimal, money } from '../money.js';
 import { saveEdit } from '../ingest.js';
-import { isoDate, timeOfDay } from '../dates.js';
+import { isoDate, timeOfDay, daysAgo } from '../dates.js';
 
 const SOURCE_TEXT = {
   same: '', rate: 'Anslået med Den Europæiske Centralbanks kurs.', bank: 'Beløbet i kr. kommer fra bankens notifikation.',
@@ -27,6 +27,12 @@ export function editPurchase(ctx, p) {
         [...(p ? [] : [['', 'Automatisk']]), ...CATEGORIES]);
       const dkk = h('input', { type: 'text', name: 'dkk', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Beregnes selv', value: shownDkk });
       const when = h('input', { type: 'datetime-local', name: 'at', value: localTime(at) });
+      // Shortcuts for entering a purchase from the last few days.
+      const days = p ? null : h('div', { class: 'row wrap days' },
+        [['I dag', 0], ['I går', 1], ['I forgårs', 2]].map(([label, back]) => h('button', {
+          type: 'button', class: 'btn small',
+          onclick: () => { when.value = `${daysAgo(back)}T${(when.value || localTime(at)).slice(11, 16)}`; },
+        }, label)));
       const note = h('input', { type: 'text', name: 'note', autocomplete: 'off', maxlength: 200, value: p?.note || '' });
 
       async function save(e) {
@@ -61,6 +67,7 @@ export function editPurchase(ctx, p) {
           : 'Lad stå tomt for at beregne beløbet.'),
         field('Kategori', category),
         field('Dato og tid', when),
+        days,
         field('Note', note),
         p?.source ? h('p', { class: 'muted small' }, `Registreret fra ${p.source.label}.`) : null,
         h('button', { type: 'submit', class: 'btn primary big' }, 'Gem'),

@@ -120,10 +120,47 @@ def notifications(page):
     assert (bank["dkk"], bank["dkkSource"]) == (101.4, "bank"), bank
 
 
+def earlier(page):
+    """Payments whose notifications are still on the phone, and the day shortcuts."""
+    two_days = int((time.time() - 2 * 86400) * 1000)
+    page.evaluate("item => window.__spendFake.park(item)", {
+        "pkg": "com.example.wallet", "title": "Bogcaféen Eksempel", "text": "89,00 kr. med Visa •••• 0000",
+        "amount": 89, "currency": "DKK", "merchant": "Bogcaféen Eksempel", "postedAt": two_days})
+    page.locator("a.gear").click()
+    page.get_by_role("button", name="Hent fra notifikationer").click()
+    expect(page.locator("#toast")).to_have_text("1 køb hentet.")
+    page.get_by_role("button", name="Hent fra notifikationer").click()
+    expect(page.locator("#toast")).to_have_text("Ingen nye køb i notifikationerne.")
+    state = stored(page)
+    old = next(p for p in state["purchases"] if p["merchant"] == "Bogcaféen Eksempel")
+    assert abs(page.evaluate("at => Date.parse(at)", old["at"]) - two_days) < 5000, old
+    no_overflow(page, "settings earlier")
+    # Remove it again so the totals in the later steps stay as they were.
+    page.evaluate("""async () => {
+      const open = indexedDB.open('spendvice');
+      const db = await new Promise((r) => { open.onsuccess = () => r(open.result); });
+      const tx = db.transaction('kv', 'readwrite');
+      const get = tx.objectStore('kv').get('state');
+      await new Promise((r) => { get.onsuccess = r; });
+      const state = get.result;
+      state.purchases = state.purchases.filter((p) => p.merchant !== 'Bogcaféen Eksempel');
+      tx.objectStore('kv').put(state, 'state');
+      await new Promise((r) => { tx.oncomplete = r; });
+    }""")
+    page.reload()
+    tab(page, "home")
+
+
 def manual_and_edit(page):
     page.get_by_role("button", name="+ Tilføj køb").click()
     page.get_by_role("button", name="Gem").click()
     expect(page.locator("#toast")).to_have_text("Skriv et beløb, fx 49,95.")
+    before = page.get_by_label("Dato og tid").input_value()
+    page.get_by_role("button", name="I går", exact=True).click()
+    yesterday = page.get_by_label("Dato og tid").input_value()
+    assert yesterday[11:] == before[11:] and yesterday[:10] < before[:10], (before, yesterday)
+    page.get_by_role("button", name="I dag", exact=True).click()
+    assert page.get_by_label("Dato og tid").input_value() == before
     page.get_by_label("Butik").fill("Loppemarkedet Eksempel")
     page.get_by_label("Beløb", exact=True).fill("1.250,50")
     shot(page, "edit-new", full=False)
@@ -176,9 +213,9 @@ def views(page):
     expect(page.locator(".total")).to_contain_text("3 køb")
 
     tab(page, "settings")
-    page.get_by_text("Vis notifikationer (4)").click()
-    expect(page.locator(".log li")).to_have_count(4)
-    expect(page.locator(".log li").first).to_contain_text("Ikke genkendt")
+    page.get_by_text("Vis notifikationer (5)").click()
+    expect(page.locator(".log li")).to_have_count(5)
+    expect(page.locator(".log li").nth(1)).to_contain_text("Ikke genkendt")
     shot(page, "settings-log")
 
 
@@ -241,6 +278,7 @@ def main():
             page.goto(url)
             setup(page)
             notifications(page)
+            earlier(page)
             manual_and_edit(page)
             budget_and_trip(page)
             views(page)

@@ -56,7 +56,9 @@ export async function setup(ctx) {
       if (ctx.state.settings.alerts) {
         ctx.status.alerts = (await Spend.requestAlerts()).alerts;
       }
-      toast('Klar. Næste køb registreres automatisk.');
+      // Payments whose notifications are still on the phone come along from the start.
+      const { found } = await Spend.scan().catch(() => ({ found: 0 }));
+      toast(found ? `Klar. ${found} køb hentet fra dine notifikationer.` : 'Klar. Næste køb registreres automatisk.');
       ctx.go('home');
       ctx.sync();
     }),

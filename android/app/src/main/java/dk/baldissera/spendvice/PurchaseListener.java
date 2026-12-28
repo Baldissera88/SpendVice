@@ -22,31 +22,72 @@ public class PurchaseListener extends NotificationListenerService {
     private static final String TAG = "SpendVice";
     private static final String CHANNEL = "budget";
 
+    // Set while Android has the listener connected, so the plugin can ask for a scan.
+    private static volatile PurchaseListener connected;
+
+    @Override
+    public void onListenerConnected() {
+        connected = this;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        if (connected == this) connected = null;
+    }
+
+    /**
+     * Goes through the notifications that are still showing on the phone and records the
+     * payments not seen before. Returns how many were recorded, or -1 when the listener
+     * is not connected. Android does not hand out notifications that were dismissed.
+     */
+    static int scanActive() {
+        PurchaseListener listener = connected;
+        if (listener == null) return -1;
+        StatusBarNotification[] active;
+        try {
+            active = listener.getActiveNotifications();
+        } catch (Exception error) {
+            Log.w(TAG, "Could not read the active notifications", error);
+            return -1;
+        }
+        int recorded = 0;
+        if (active == null) return 0;
+        for (StatusBarNotification sbn : active) {
+            try {
+                if (listener.handle(sbn, false)) recorded++;
+            } catch (Exception error) {
+                Log.e(TAG, "Could not handle a notification", error);
+            }
+        }
+        return recorded;
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
-            handle(sbn);
+            handle(sbn, true);
         } catch (Exception error) {
             // The service must survive anything another app puts in a notification.
             Log.e(TAG, "Could not handle a notification", error);
         }
     }
 
-    private void handle(StatusBarNotification sbn) throws Exception {
-        if (sbn == null) return;
+    /** Returns true when a new purchase was recorded. Old notifications (live = false) raise no budget warning. */
+    private boolean handle(StatusBarNotification sbn, boolean live) throws Exception {
+        if (sbn == null) return false;
         String pkg = sbn.getPackageName();
-        if (pkg == null || pkg.equals(getPackageName()) || !Inbox.watched(this).contains(pkg)) return;
+        if (pkg == null || pkg.equals(getPackageName()) || !Inbox.watched(this).contains(pkg)) return false;
         Notification notification = sbn.getNotification();
-        if (notification == null || sbn.isOngoing()) return;
-        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        if (notification == null || sbn.isOngoing()) return false;
+        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return false;
         Bundle extras = notification.extras;
-        if (extras == null) return;
+        if (extras == null) return false;
 
         String title = string(extras, Notification.EXTRA_TITLE);
         String text = string(extras, Notification.EXTRA_TEXT);
         String big = string(extras, Notification.EXTRA_BIG_TEXT);
         if (big.length() > text.length()) text = big;
-        if (title.isEmpty() && text.isEmpty()) return;
+        if (title.isEmpty() && text.isEmpty()) return false;
 
         PurchaseParser.Parsed parsed = PurchaseParser.parse(title, text);
         JSONObject entry = new JSONObject();
@@ -57,7 +98,7 @@ public class PurchaseListener extends NotificationListenerService {
         entry.put("postedAt", sbn.getPostTime());
         entry.put("when", notification.when);
         entry.put("parsed", parsed != null);
-        if (!Inbox.logRaw(this, entry) || parsed == null) return;
+        if (!Inbox.logRaw(this, entry) || parsed == null) return false;
 
         JSONObject item = new JSONObject();
         item.put("id", UUID.randomUUID().toString());
@@ -70,11 +111,12 @@ public class PurchaseListener extends NotificationListenerService {
         item.put("currency", parsed.currency);
         item.put("merchant", parsed.merchant);
         try {
-            boolean canAlert = NotificationManagerCompat.from(this).areNotificationsEnabled();
+            boolean canAlert = live && NotificationManagerCompat.from(this).areNotificationsEnabled();
             for (String message : Inbox.addPurchase(this, item, canAlert)) alert(message);
         } finally {
-            SpendPlugin.purchaseRecorded(item);
+            if (live) SpendPlugin.purchaseRecorded(item);
         }
+        return true;
     }
 
     private static String string(Bundle extras, String key) {

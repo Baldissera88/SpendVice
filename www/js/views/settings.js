@@ -10,6 +10,7 @@ import { toCsv, shareFile } from '../export.js';
 import { exportBackup, readBackup } from '../backup.js';
 import { clearAll, defaultState, saveState } from '../store.js';
 import { appPicker, installedApps, restrictedHelp } from './common.js';
+import { editPurchase } from './edit.js';
 
 export async function exportCsv(ctx, purchases, what) {
   if (!purchases.length) { toast('Der er ingen køb at eksportere.'); return; }
@@ -94,6 +95,24 @@ function budgetCard(ctx) {
       h('button', { type: 'submit', class: 'btn primary' }, 'Gem')),
     h('label', { class: 'choice gap' }, alerts, h('span', {},
       h('strong', {}, 'Advar om budget'), h('small', {}, 'Ved 80 % og 100 % af måneds- og rejsebudgetter'))),
+  );
+}
+
+function earlierCard(ctx) {
+  return h('section', { class: 'card' },
+    h('h2', {}, 'Køb fra de seneste dage'),
+    h('p', { class: 'muted small' }, 'Henter køb fra de betalingsnotifikationer, der stadig ligger i telefonens notifikationsliste. Notifikationer, du har fjernet, kan Android ikke give videre. Dem tilføjer du selv med dato.'),
+    h('button', {
+      type: 'button', class: 'btn',
+      onclick: async () => {
+        const { connected, found } = await Spend.scan();
+        if (!connected) { toast('Notifikationsadgangen er ikke aktiv endnu. Slå den til, og prøv igen.'); return; }
+        await ctx.sync();
+        toast(found ? `${found} køb hentet.` : 'Ingen nye køb i notifikationerne.');
+        ctx.render();
+      },
+    }, 'Hent fra notifikationer'),
+    h('button', { type: 'button', class: 'btn gap', onclick: () => editPurchase(ctx, null) }, 'Tilføj køb med dato'),
   );
 }
 
@@ -222,6 +241,7 @@ export async function settings(ctx) {
     accessCard(ctx),
     await appsCard(ctx),
     budgetCard(ctx),
+    earlierCard(ctx),
     await logCard(ctx),
     exportCard(ctx),
     h('section', { class: 'card' },

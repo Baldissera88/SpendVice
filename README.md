@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-1c7a6b">
+  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -26,10 +26,17 @@ If purchases stop appearing, open the phone's battery settings for SpendVice and
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key.
 
+## What's new in 1.1.0
+
+- **Purchases from the last few days.** SpendVice picks up the payment notifications that are still in the phone's notification list, at the end of setup and with **Indstillinger > Køb fra de seneste dage > Hent fra notifikationer**.
+- **Day shortcuts.** **I dag**, **I går** and **I forgårs** when you add a purchase by hand.
+- A purchase notification that also shows the balance is now recorded.
+
 ## Features
 
 The app is in Danish. The page names below are the names in the app.
 
+- **Earlier purchases.** Payment notifications that are still in the phone's notification list are fetched with their own time. Dismissed ones are added by hand, with shortcuts for today and the two days before.
 - **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment within ten minutes, it is stored once.
 - **Kroner.** Purchases in other currencies are converted with the European Central Bank's rate of that day, plus an optional currency fee. When your bank's own kroner notification matches, that amount is used instead.
 - **Oversigt.** Today, this month, the month budget, the current trip and the latest purchases.
@@ -41,6 +48,7 @@ The app is in Danish. The page names below are the names in the app.
 
 ## Limits
 
+- Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
 - Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash must be added by hand.
 - Banks and apps word their notifications differently, and they change the wording. Ones that are not recognised appear under **Indstillinger > Seneste notifikationer**.
 - Notifications that mention money coming in, refunds, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount.

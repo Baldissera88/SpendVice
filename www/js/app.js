@@ -14,7 +14,7 @@ import { trips } from './views/trips.js';
 import { categories } from './views/categories.js';
 import { settings } from './views/settings.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 const VIEWS = { home, purchases, trips, categories, settings };
 const main = document.getElementById('main');

@@ -193,6 +193,16 @@ public class SpendPlugin extends Plugin {
         }
     }
 
+    /** Records payments from the notifications still showing on the phone. */
+    @PluginMethod
+    public void scan(PluginCall call) {
+        int found = PurchaseListener.scanActive();
+        JSObject result = new JSObject();
+        result.put("connected", found >= 0);
+        result.put("found", Math.max(found, 0));
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void rawLog(PluginCall call) {
         try {

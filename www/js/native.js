@@ -5,7 +5,7 @@ const KEY = 'spendvice-fake';
 
 function fakePlugin() {
   const listeners = [];
-  const load = () => ({ access: false, alerts: false, watched: [], inbox: [], raw: [], budget: null, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
+  const load = () => ({ access: false, alerts: false, watched: [], inbox: [], raw: [], shade: [], budget: null, ...JSON.parse(localStorage.getItem(KEY) || '{}') });
   const change = (edit) => {
     const data = load();
     edit(data);
@@ -29,6 +29,8 @@ function fakePlugin() {
       });
       if (parsed) listeners.forEach((f) => f(full));
     },
+    /** A notification that was posted before the app watched its sender and is still showing. */
+    park(item) { change((d) => { d.shade.push({ title: '', text: '', merchant: '', ...item }); }); },
     setAccess(value) { change((d) => { d.access = value; }); },
     data: load,
   };
@@ -45,6 +47,20 @@ function fakePlugin() {
       const items = load().inbox;
       change((d) => { d.inbox = []; });
       return { items };
+    },
+    scan: async () => {
+      const before = load();
+      if (!before.access) return { connected: false, found: 0 };
+      const fresh = before.shade.filter((n) => before.watched.includes(n.pkg));
+      change((d) => {
+        d.shade = d.shade.filter((n) => !d.watched.includes(n.pkg));
+        for (const n of fresh) {
+          const full = { ...n, appLabel: apps.find((a) => a.pkg === n.pkg)?.label ?? n.pkg };
+          d.raw.unshift({ ...full, parsed: true });
+          d.inbox.push({ id: `fake-${Math.random().toString(36).slice(2)}`, ...full });
+        }
+      });
+      return { connected: true, found: fresh.length };
     },
     rawLog: async () => ({ items: load().raw }),
     clearRawLog: async () => { change((d) => { d.raw = []; }); },

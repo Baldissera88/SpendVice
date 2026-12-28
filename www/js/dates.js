@@ -27,3 +27,10 @@ export function monthRange(month) {
 
 export const monthName = (month, opts = { month: 'long', year: 'numeric' }) =>
   new Intl.DateTimeFormat('da-DK', opts).format(new Date(`${month}-15T12:00:00`));
+
+/** The date 'yyyy-mm-dd' a number of days before today. */
+export function daysAgo(days, now = new Date()) {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return isoDate(d);
+}

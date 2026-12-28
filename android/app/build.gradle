@@ -34,8 +34,8 @@ android {
             if (keystorePath) {
                 storeFile file(keystorePath)
                 storePassword System.getenv('SPENDVICE_STORE_PASSWORD')
-                keyAlias System.getenv('SPENDVICE_KEY_ALIAS')
-                keyPassword System.getenv('SPENDVICE_KEY_PASSWORD')
+                keyAlias System.getenv('SPENDVICE_KEY_ALIAS') ?: 'spendvice'
+                keyPassword System.getenv('SPENDVICE_KEY_PASSWORD') ?: System.getenv('SPENDVICE_STORE_PASSWORD')
             }
         }
     }

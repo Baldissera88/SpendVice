@@ -90,7 +90,7 @@ cd android
 
 The APK is in `android/app/build/outputs/apk/release/`. `npm run test:java` needs only a JDK and a POSIX shell. `python3 tests/smoke.py` runs the web app in a browser with a stand-in for the phone and needs Python Playwright.
 
-The signing key is not in the repository. The workflow reads it from four repository secrets: `SPENDVICE_KEYSTORE_BASE64` (the keystore file as base64), `SPENDVICE_STORE_PASSWORD`, `SPENDVICE_KEY_ALIAS` and `SPENDVICE_KEY_PASSWORD`. A local build reads `SPENDVICE_KEYSTORE` (the path to the keystore) and the last three. Without them the build is signed with a temporary key, and that APK cannot be installed over another build.
+The signing key is not in the repository. The workflow reads it from two repository secrets: `SPENDVICE_KEYSTORE_BASE64` (the keystore file as base64) and `SPENDVICE_STORE_PASSWORD`. `SPENDVICE_KEY_ALIAS` (default `spendvice`) and `SPENDVICE_KEY_PASSWORD` (default: the store password) are only needed when they differ. A local build reads `SPENDVICE_KEYSTORE` (the path to the keystore) and the same variables. Without them the build is signed with a temporary key, and that APK cannot be installed over another build.
 
 ## License
 

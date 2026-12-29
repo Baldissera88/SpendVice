@@ -113,7 +113,8 @@ jobs:
 
           echo "=== Results ==="
           python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
+          import glob, re, xml.etree.ElementTree as ET
+          failed = []
           for name in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
               for case in ET.parse(name).getroot().iter('testcase'):
                   bad = case.find('failure')
@@ -125,6 +126,20 @@ jobs:
                   print('RESULT', state, case.get('classname').split('.')[-1], case.get('name'), case.get('time'))
                   if bad is not None:
                       print('\n'.join((bad.text or '').splitlines()[:25]))
+                      failed.append(case.get('name'))
+
+          # What the system logged while a failed test ran: a killed process leaves nothing else.
+          log = open('../emulator-out/logcat.txt', errors='replace').read().splitlines()
+          telling = re.compile('TestRunner|ActivityManager|AndroidRuntime| DEBUG |libc |Zygote|lowmemorykiller|lmkd'
+                               '|SVTEST|System.exit|chromium|cr_|spendvice', re.I)
+          for name in failed:
+              start = next((i for i, line in enumerate(log) if 'TestRunner: started: %s(' % name in line), None)
+              if start is None:
+                  continue
+              end = next((i for i in range(start + 1, len(log)) if 'TestRunner: started: ' in log[i]), start + 4000)
+              lines = [line[:300] for line in log[start:end + 1] if telling.search(line) and ' Capacitor' not in line]
+              print('=== During', name, '===')
+              print('\n'.join(lines[-90:]))
           PY
 
           echo "=== Crashes ==="

@@ -141,7 +141,7 @@ public class SystemSurfacesTest {
         App.waitForElement("dialog[open] input[name=amount]");
         assertEquals("home", App.text("document.body.dataset.route"));
         App.waitForElement("dialog[open] button[data-category]");
-        Log.i("SVTEST", "quick sheet (cash " + cash + "): " + App.text("document.querySelector('dialog[open]').innerText"));
+        Log.i("SVTEST", "quick sheet (cash " + cash + "): " + App.text("document.querySelector('dialog[open]').innerText").replace('\n', '|'));
     }
 
     @Test

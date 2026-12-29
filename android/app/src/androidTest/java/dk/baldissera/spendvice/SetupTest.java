@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Process;
+import android.os.SystemClock;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
@@ -63,6 +64,10 @@ public class SetupTest {
         assertTrue("Android's settings did not open",
             device.wait(Until.hasObject(By.pkg("com.android.settings")), 30_000));
         Device.allowListener();
+        // As a person who spends a moment there. Going back before Android has hidden SpendVice
+        // may give the page no visibility change, which is what makes it look at the access again.
+        Device.waitFor("SpendVice to be behind the settings", 20_000, () -> App.resumed() == null);
+        SystemClock.sleep(3_000);
         device.pressBack();
         App.waitForPage();
         App.waitForElement(".onboarding .state.on");

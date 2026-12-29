@@ -128,7 +128,7 @@ jobs:
           PY
 
           echo "=== Crashes ==="
-          grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|has died: fg|Force stopping dk.baldissera|Killing [0-9]+:dk.baldissera.spendvice/.*(crash|anr)|ANR in dk.baldissera" "$out/logcat.txt" \
+          grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|Process dk\.baldissera\.spendvice.* has died|Killing [0-9]+:dk\.baldissera\.spendvice.*(crash|anr)|ANR in dk\.baldissera" "$out/logcat.txt" \
             | cut -c1-500 | head -150
           echo "=== Log lines ==="
           # The plugin results Capacitor echoes in debug builds are left out.

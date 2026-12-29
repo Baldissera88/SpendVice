@@ -17,9 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Images older than these carry a WebView too old for the web app (docs/TESTING.md).
+        # API 26 and 31 images carry a WebView too old for the web app (docs/TESTING.md).
         include:
-          - { api: '31', target: google_apis }
           - { api: '33', target: google_apis }
           - { api: '34', target: google_apis }
           - { api: '36', target: google_apis }
@@ -128,12 +127,16 @@ jobs:
                       print('\n'.join((bad.text or '').splitlines()[:25]))
           PY
 
+          echo "=== Crashes ==="
+          grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|has died: fg|Force stopping dk.baldissera|Killing [0-9]+:dk.baldissera.spendvice/.*(crash|anr)|ANR in dk.baldissera" "$out/logcat.txt" \
+            | cut -c1-500 | head -150
           echo "=== Log lines ==="
+          # The plugin results Capacitor echoes in debug builds are left out.
           if [ "$status" != 0 ]; then
-            grep -E "SVTEST|FATAL EXCEPTION|AndroidRuntime|E SpendVice|W SpendVice|Capacitor/Console|Content Security|Fatal signal" "$out/logcat.txt" \
-              | grep -v " I SVTEST  : Start" | cut -c1-1800 | head -400
+            grep -E "SVTEST|E SpendVice|W SpendVice|Capacitor/Console|Content Security" "$out/logcat.txt" \
+              | grep -vE " I SVTEST  : Start|Line (323|339) " | cut -c1-1800 | head -300
           else
-            grep -E "FATAL EXCEPTION|E SpendVice|W SpendVice|Content Security|quick sheet" "$out/logcat.txt" | cut -c1-600 | head -80
+            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet" "$out/logcat.txt" | cut -c1-600 | head -80
           fi
           cp -r app/build/reports/androidTests "$out/report" || true
           exit $status

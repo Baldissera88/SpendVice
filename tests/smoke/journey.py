@@ -1,5 +1,6 @@
 """One phone from the first start to a restore: a wallet purchase and the bank's twin, a refund,
-a taught format, a statement import, automatic backup with a passphrase, delete all data and the
+a taught format, a statement import, a cash withdrawal and cash purchase, a goal, a renewal
+reminder and the year in review, automatic backup with a passphrase, delete all data and the
 restore. Then the free tier. All data is made up."""
 import json
 import tempfile
@@ -106,6 +107,9 @@ def journey(browser, url, folder):
         total = net_total(page)
         assert total == 86 - 20 + 79 + 349 + 125.5, total
 
+        total = new_in_22(page)
+        assert round(total, 2) == round(86 - 20 + 79 + 349 + 125.5 + 2 * 99 + 40, 2), total
+
         # Automatic backup, protected.
         tab(page, "settings/backup")
         page.get_by_role("button", name="Vælg en mappe").click()
@@ -137,6 +141,8 @@ def journey(browser, url, folder):
         kept = page.evaluate("""() => ({ rules: window.__spendFake.rules.data().rules,
             folder: window.__spendFake.backup.data().folder, widget: window.__spendFake.widget.data().corrections,
             files: window.__spendFake.backup.files().length })""")
+        said = page.evaluate("window.__spendFake.reminders.data().items.length + window.__spendFake.quick.data().keyboard")
+        assert said == 0, "planned reminders are gone"
         assert kept["rules"] == [] and kept["folder"] is None and kept["widget"] == [] and kept["files"] >= 1, (kept, left)
         keys = page.evaluate("""() => new Promise((res) => { const r = indexedDB.open('spendvice'); r.onsuccess = () => {
             const g = r.result.transaction('kv').objectStore('kv').getAllKeys(); g.onsuccess = () => res(g.result); }; })""")
@@ -144,6 +150,8 @@ def journey(browser, url, folder):
         empty = stored(page)
         if empty:
             assert not empty["purchases"] and not empty["rules"] and not empty["imports"]["files"], empty
+            assert not empty["cash"]["entries"] and not empty["goals"] and not empty["reminders"]["sent"], empty
+            assert empty["review"]["seenYear"] is None, empty
 
         # Restore from the first screen with the passphrase.
         page.locator("input[name=import]").set_input_files(str(backup))
@@ -156,7 +164,7 @@ def journey(browser, url, folder):
         page.get_by_role("button", name="Færdig").click()
         page.wait_for_function("document.body.dataset.route === 'home'")
         after = stored(page)
-        for key in ("purchases", "rules", "imports", "trips", "merchantCategory"):
+        for key in ("purchases", "rules", "imports", "trips", "merchantCategory", "cash", "goals", "reminders", "review"):
             assert after[key] == before[key], (key, before[key], after[key])
         assert net_total(page) == total
         page.wait_for_function("window.__spendFake.rules.data().rules.length === 1")
@@ -167,7 +175,8 @@ def journey(browser, url, folder):
 
 
 def free_tier(page):
-    """Import and the widget are Pro; receipts, taught formats, backup and refunds are not."""
+    """Import, the widget, goals, the year and reminders are Pro; cash, quick add, receipts, taught
+    formats, backup and refunds are not."""
     state = stored(page)
     state["settings"].update(pro=False, proSource=None)
     seed(page, state)
@@ -181,6 +190,26 @@ def free_tier(page):
     expect(page.locator(".card.locked")).to_be_visible()
     expect(page.locator("input[name=widgetHide]")).to_have_count(0)
     assert page.evaluate("window.__spendFake.widget.data().data.pro") is False
+
+    tab(page, "goals")
+    expect(page.locator(".card.locked")).to_be_visible()
+    expect(page.locator(".card.goal")).to_have_count(0)
+    tab(page, f"year/{date.today().year}")
+    expect(page.locator(".card.locked")).to_be_visible()
+    expect(page.locator("#year-total")).to_have_count(0)
+    tab(page, "subscriptions")
+    expect(page.locator(".card.locked").first).to_be_visible()
+    expect(page.locator("input[name=reminders]")).to_have_count(0)
+    page.wait_for_function("(d => !d.on && d.items.length === 0)(window.__spendFake.reminders.data())")
+    tab(page, "home")
+    expect(page.locator(".goal-home")).to_have_count(0)
+    expect(page.locator("section.cash-home")).to_be_visible()
+    tab(page, "cash")
+    expect(page.locator(".cash-wallet")).to_be_visible()
+    expect(page.locator(".card.locked")).to_have_count(0)
+    page.goto(page.url.split("#")[0] + "#add")
+    expect(page.locator("dialog input[name=amount]")).to_be_focused()
+    close_dialog(page)
 
     tab(page, "settings/teach")
     expect(page.locator(".teach-rule")).to_have_count(1)
@@ -196,6 +225,69 @@ def free_tier(page):
     page.locator("button.refund-save").click()
     expect(page.locator("dialog")).to_have_count(0)
     expect(page.locator(".refund-badge.full")).to_have_count(1)
+
+
+def close_dialog(page):
+    page.locator("dialog .dialog-actions .btn").first.click()
+    expect(page.locator("dialog")).to_have_count(0)
+
+
+def new_in_22(page):
+    """Cash, a goal, a reminder and the year. Returns the total afterwards."""
+    state = stored(page)
+    for days in (35, 5):
+        day = date.today() - timedelta(days=days)
+        state["purchases"].append({
+            "id": f"sub-{days}", "at": f"{day.isoformat()}T12:00:00.000Z", "amount": 99, "currency": "DKK", "home": 99,
+            "rate": 1, "rateDate": day.isoformat(), "homeSource": "same", "merchant": "Streamly Abonnement",
+            "category": "subs", "catManual": False, "source": None, "pkgs": [], "note": "", "mergedFrom": [],
+            "pending": False})
+    seed(page, state)
+    count = len(stored(page)["purchases"])
+
+    # A withdrawal goes into the wallet, not among the purchases.
+    page.evaluate("item => window.__spendFake.notify(item)", {
+        "kind": "cash", "pkg": BANK, "title": "Eksempel Bank", "text": "Kontanthævning 500,00 kr.",
+        "amount": 500, "currency": "DKK", "fee": 0, "place": "Torvet"})
+    page.wait_for_function("window.__spendFake.data().inbox.length === 0")
+    tab(page, "cash")
+    expect(page.locator(".cash-wallet .hero-number")).to_contain_text("500,00")
+    assert len(stored(page)["purchases"]) == count
+
+    page.goto(page.url.split("#")[0] + "#add/cash")
+    page.locator("dialog input[name=amount]").fill("40")
+    page.locator("dialog button[type=submit]").click()
+    expect(page.locator("dialog .quick-done")).to_be_visible()
+    close_dialog(page)
+    tab(page, "cash")
+    expect(page.locator(".cash-wallet .hero-number")).to_contain_text("460,00")
+    look(page, "cash")
+
+    tab(page, "goals")
+    page.locator(".goals > button.btn.primary").click()
+    page.locator("dialog input[name=limit]").fill("5000")
+    page.locator("dialog button[type=submit]").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    expect(page.locator(".card.goal")).to_have_count(1)
+    look(page, "goals")
+
+    tab(page, "subscriptions")
+    page.locator(".reminder-card [data-turn-on]").click()
+    page.wait_for_function("window.__spendFake.reminders.data().items.some((i) => i.title.includes('Streamly'))")
+    expect(page.locator(".reminder-card")).to_be_visible()
+    look(page, "reminders")
+
+    year = date.today().year
+    tab(page, f"year/{year}")
+    expect(page.locator("#year-total")).to_be_visible()
+    look(page, "year")
+    page.wait_for_load_state("networkidle")
+
+    tab(page, "home")
+    expect(page.locator(".goal-home")).to_be_visible()
+    expect(page.locator("section.cash-home")).to_contain_text("460,00")
+    look(page, "home")
+    return net_total(page)
 
 
 def refund_looks(browser, url):

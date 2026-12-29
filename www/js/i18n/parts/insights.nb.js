@@ -31,6 +31,7 @@ export default {
   'insights.cat.travel': 'reiser og hotell',
   'insights.cat.subs': 'abonnementer',
   'insights.cat.transfer': 'overføringer',
+  'insights.cat.fees': 'gebyrer',
   'insights.cat.other': 'andre ting',
   'insights.before': 'Uken før',
   'insights.average.one': 'Snitt for {n} uke',

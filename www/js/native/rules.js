@@ -21,10 +21,12 @@ function fakePlugin() {
         const home = phone.data().home || 'DKK';
         const hit = match(store.load().rules, item.pkg, item.title ?? '', item.text ?? '', home);
         if (!hit) return notify(item);
-        if (!hit.purchase) return notify({ ...item, amount: null });
+        // Taught formats come before the withdrawal reader, so what they claim or skip is no cash.
+        const { kind, ...rest } = item;
+        if (!hit.purchase) return notify({ ...rest, amount: null });
         const { amount, currency, merchant, home: charged } = hit.purchase;
         return notify({
-          ...item, amount, currency, merchant, rule: hit.ruleId, home: charged || undefined,
+          ...rest, amount, currency, merchant, rule: hit.ruleId, home: charged || undefined,
           homeCurrency: charged ? home : undefined,
         });
       };

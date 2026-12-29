@@ -7,12 +7,17 @@ import { t, fmtMoney } from '../i18n/index.js';
 import { subscriptionControls } from './subscriptions.js';
 import { splitControls } from './split.js';
 import { refundLines } from './refund-parts.js';
+import { paidWithControl } from './cash.js';
 import { saveEdit } from '../ingest.js';
 import { isoDate, timeOfDay, daysAgo } from '../dates.js';
 
-const sourceText = (source) => ({ rate: t('edit.sourceRate'), bank: t('edit.sourceBank'), manual: t('edit.sourceManual') }[source] || '');
+const sourceText = (source) => ({ rate: t('edit.sourceRate'), bank: t('edit.sourceBank'), manual: t('edit.sourceManual'), cash: t('edit.sourceCash') }[source] || '');
 
-export function editPurchase(ctx, p) {
+/**
+ * The sheet of purchase `p`, or of a new one when p is null. `defaults` are for a new one:
+ * {currency, category, paidWith: 'cash', focus: 'amount'}. Resolves true when saved.
+ */
+export function editPurchase(ctx, p, defaults = {}) {
   const localTime = (at) => `${isoDate(at)}T${timeOfDay(at)}`;
   const at = p ? p.at : new Date().toISOString();
   const home = ctx.home();
@@ -23,12 +28,14 @@ export function editPurchase(ctx, p) {
   return dialog({
     title: p ? t('edit.titleEdit') : t('edit.titleNew'),
     actions: [{ label: t('common.cancel'), value: false }],
+    onOpen: (node) => { if (defaults.focus === 'amount') node.querySelector('input[name=amount]').focus(); },
     body: (close) => {
       const merchant = h('input', { type: 'text', name: 'merchant', autocomplete: 'off', maxlength: 60, value: p?.merchant || '' });
       const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? amountText(Math.abs(p.amount)) : '' });
-      const codes = [...new Set([home, ...(p ? [p.currency] : []), ...CURRENCIES])];
-      const currency = select({ name: 'currency', value: p?.currency || home }, codes.map((c) => [c, c]));
-      const category = select({ name: 'category', value: p?.category || '' },
+      const initial = p?.currency || defaults.currency || home;
+      const codes = [...new Set([home, initial, ...CURRENCIES])];
+      const currency = select({ name: 'currency', value: initial }, codes.map((c) => [c, c]));
+      const category = select({ name: 'category', value: p?.category || defaults.category || '' },
         [...(p ? [] : [['', t('edit.automatic')]]), ...categoryOptions()]);
       const inHome = h('input', { type: 'text', name: 'home', inputmode: 'decimal', autocomplete: 'off', placeholder: t('edit.homeAuto'), value: shownHome });
       const when = h('input', { type: 'datetime-local', name: 'at', value: localTime(at) });
@@ -48,6 +55,9 @@ export function editPurchase(ctx, p) {
         const typed = changedHome && inHome.value.trim() ? parseNum(inHome.value) : null;
         if (changedHome && inHome.value.trim() && !(typed >= 0)) { toast(t('edit.badHome', { currency: home })); return; }
         if (!when.value) { toast(t('edit.needDate')); return; }
+        // Without the control, how it was paid is left as it is.
+        const paid = e.target.elements.namedItem('paidWith');
+        const paidWith = paid ? (paid.type === 'checkbox' && !paid.checked ? '' : paid.value) : undefined;
         // A new notification may have been joined with this purchase while the sheet was open.
         if (p && !ctx.state.purchases.some((x) => x.id === p.id)) {
           toast(t('edit.changed'));
@@ -58,7 +68,7 @@ export function editPurchase(ctx, p) {
           // An untouched time keeps its seconds.
           at: when.value === localTime(at) ? at : new Date(when.value).toISOString(),
           merchant: merchant.value, category: category.value, amount: value, currency: currency.value, note: note.value,
-          home: changedHome ? typed : undefined,
+          home: changedHome ? typed : undefined, paidWith,
         });
         close(true);
         await ctx.changed();
@@ -71,6 +81,7 @@ export function editPurchase(ctx, p) {
           ? `${fmtMoney(Math.abs(p.amount), p.currency)}. ${p.pending ? t('edit.pendingHint') : sourceText(p.homeSource)}`
           : t('edit.homeHint')),
         field(t('edit.category'), category),
+        loose ? null : paidWithControl(ctx, p, { paidWith: p ? p.paidWith : defaults.paidWith }),
         field(t('edit.when'), when),
         days,
         field(t('edit.note'), note),

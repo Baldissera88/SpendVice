@@ -164,6 +164,8 @@ function byShop(state, today) {
   for (const p of [...state.purchases].sort((a, b) => a.at.localeCompare(b.at))) {
     const date = isoDate(p.at);
     if (!p.merchant.trim() || !(p.amount > 0) || net(p) === 0 || date > today) continue;
+    // What "Count my cash" wrote down is an estimate under the app's own name, not a shop.
+    if (p.id.startsWith('untracked-')) continue;
     const key = normalizeMerchant(p.merchant);
     const base = p.catManual ? p.category : categorize(p.merchant, p.source, state.merchantCategory);
     if (!shops.has(key)) shops.set(key, []);
@@ -215,7 +217,8 @@ export function findSubscriptions(state, today = isoDate()) {
           out.push(describe(key, group, mine.cadence, true, today));
           continue;
         }
-        if (group.length < 2 || last(group).base === 'transfer') continue;
+        // ATM fees come back, but nobody subscribes to them.
+        if (group.length < 2 || ['transfer', 'fees'].includes(last(group).base)) continue;
         const hit = detect(group, same);
         if (hit) out.push(describe(key, hit.run, hit.cadence, false, today));
       }

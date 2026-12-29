@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Trykk på beløpet for å se hva som blir registrert.',
   'teach.previewWords': 'Trykk på minst ett ord som viser hva slags melding det er.',
   'teach.previewFail': 'Dette valget kan ikke bli til et format. Prøv å trykke på andre ord.',
+  'teach.isWithdrawal': 'Denne leses som et kontantuttak: den går til kontantlommeboken og teller ikke som forbruk. Lær inn et format bare hvis det er feil, og slett da posten under Kontanter.',
   'teach.looksFor': 'Ser etter',
   'teach.slotAmount': 'beløp',
   'teach.slotShop': 'butikk',

@@ -18,7 +18,10 @@ Forrige uke sammenlignet med ukene før, det største kjøpet, de største kateg
 DU FÅR OGSÅ
 • Kategorier som husker valget ditt
 • Måneds- og reisebudsjetter med varsler
-• Manuell registrering av kontantkjøp
+• Kontantlommebok: uttak holdes utenfor forbruket, og du kan telle opp det som er igjen
+• Legg til et kjøp fra Hurtiginnstillinger eller ved å holde på appikonet
+• Påminnelse før et abonnement trekkes på nytt (Pro)
+• Forbruksmål og året som gikk (Pro)
 • CSV-eksport og sikkerhetskopi
 • Lær appen en bank den ikke kjenner: trykk på beløpet og butikken én gang
 • Refusjoner trekkes fra kjøpet de hører til
@@ -40,8 +43,8 @@ GREIT Å VITE
 • Kun for Android.
 
 GRATIS OG PRO
-Gratis: automatisk logging, omregning, kategorier, én aktiv reise og månedsbudsjett.
-Pro: ubegrenset antall reiser, deling, abonnementer, ukens oversikt, CSV-eksport og budsjettvarsler. Pro har også import av kontoutskrift og widgeten på startskjermen.
+Gratis: automatisk logging, omregning, kategorier, én aktiv reise, månedsbudsjett, kontantlommeboken og hurtigregistrering.
+Pro: ubegrenset antall reiser, deling, abonnementer, ukens oversikt, CSV-eksport og budsjettvarsler. Pro har også import av kontoutskrift og widgeten på startskjermen, påminnelser om fornyelse, forbruksmål og året som gikk.
 I tidlig tilgang er alle Pro-funksjoner låst opp, og appen tar ikke imot betaling.
 
 Språk: norsk, engelsk, dansk, svensk, tysk, spansk, fransk og forenklet kinesisk.

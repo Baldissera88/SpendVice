@@ -257,6 +257,8 @@ public class SpendPlugin extends Plugin {
             ReceiptNotifier.clear(getContext());
             SpendWidgetProvider.clear(getContext());
             BillingPlugin.clear(getContext());
+            ReminderPlugin.clear(getContext());
+            QuickPlugin.clear(getContext());
             call.resolve(new JSObject());
         } catch (Exception error) {
             call.reject("Could not delete the data", error);

@@ -18,7 +18,10 @@ Förra veckan jämfört med veckorna före, ditt största köp, de största kate
 DU FÅR OCKSÅ
 • Kategorier som minns dina val
 • Månads- och resebudgetar med varningar
-• Manuell inmatning av kontantköp
+• Kontantplånbok: uttag räknas inte som utgifter, och du kan räkna det som finns kvar
+• Lägg till ett köp från snabbinställningarna eller genom att hålla på appikonen
+• Påminnelse innan en prenumeration dras igen (Pro)
+• Utgiftsmål och året i backspegeln (Pro)
 • CSV-export och säkerhetskopia
 • Lär appen en bank den inte känner till: tryck på beloppet och butiken en gång
 • Återbetalningar dras av från köpet de hör till
@@ -40,8 +43,8 @@ BRA ATT VETA
 • Endast för Android.
 
 GRATIS OCH PRO
-Gratis: automatisk loggning, omräkning, kategorier, en aktiv resa och månadsbudget.
-Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar. I Pro ingår även import av kontoutdrag och widgeten på hemskärmen.
+Gratis: automatisk loggning, omräkning, kategorier, en aktiv resa, månadsbudget, kontantplånboken och snabbtillägg.
+Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar. I Pro ingår även import av kontoutdrag och widgeten på hemskärmen, påminnelser om förnyelse, utgiftsmål och året i backspegeln.
 Under tidig åtkomst är alla Pro-funktioner upplåsta och appen tar inte emot någon betalning.
 
 Språk: svenska, engelska, danska, norska, tyska, spanska, franska och förenklad kinesiska.

@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-1c7a6b">
+  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -25,6 +25,14 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
+
+## What's new in 2.2.0
+
+- **Cash:** withdrawals the app recognises go into a wallet per currency, not into spending. Add cash purchases in two taps, count your wallet, and see what your trip cash really cost. Foreign cash you spend is valued at what it cost you.
+- **Renewal reminders (Pro, off until you turn them on on the Subscriptions page):** a notification 1, 3 or 7 days before a subscription is charged again (yearly ones also 14 days before) and when a price has gone up. Dates are estimates from earlier charges.
+- **Spending goals (Pro):** a monthly limit for a category or for everything, suggested from your recent months, with pace, a card on Home and a kept/missed history.
+- **Year in review (Pro):** your year at a glance (months, categories, shops, trips, subscriptions, currency fees and money back), with a text summary you can share.
+- **Quick add:** an "Add purchase" tile in Quick Settings, and "Add purchase" and "Add cash purchase" when you hold the app icon. Both open a short sheet with the amount first.
 
 ## What's new in 2.1.0
 
@@ -77,11 +85,14 @@ All changes are in the [changelog](CHANGELOG.md).
 - **Earlier purchases.** Payment notifications that are still in the phone's notification list are fetched with their own time. Dismissed ones are added by hand, with shortcuts for today and the two days before.
 - **Your currency.** Purchases in other currencies are converted with the European Central Bank's reference rate of their day, plus an optional currency fee. A purchase made before that day's rate is published (about 16:00 Central European time) uses the latest one and is recalculated afterwards. When your bank's notification states the amount it charged in your home currency, that amount is used instead.
 - **Home.** Today and this month on one card with the month budget, travel mode and the five latest purchases. While a trip runs, its card comes first.
-- **Purchases.** Every purchase by day. Search for a shop, tap a category chip, or filter by month and trip. Correct anything, or add cash purchases by hand.
+- **Purchases.** Every purchase by day. Search for a shop, tap a category chip, or filter by month and trip. Correct anything, or add purchases by hand.
 - **Trips and travel mode.** A trip has dates, a total and/or daily budget and a local currency. While it runs, the home page shows what is left today, a converter, spending per day, and the rate your bank really gave you with its fee compared with the reference rate. SpendVice suggests a trip when purchases in a foreign currency appear on two different days. Afterwards there is a summary you can share.
 - **Split with companions.** Add names to a trip, choose who paid and split equally, by shares or by exact amounts. A balance page shows who owes whom with as few transfers as possible, and you can record settlements. Nobody else needs the app, and SpendVice moves no money.
 - **Subscriptions.** Recurring charges are found in your purchases, with their cadence, next expected date, monthly and yearly cost, price increases and ones that seem to have stopped. Mark one yourself, or say that something is not a subscription.
 - **Insights.** A summary of the last full week compared with the weeks before, and the month split by category with a trend. Your choice of category for a shop is remembered.
+- **Cash.** A wallet per currency, filled by recognised withdrawals and by hand. ATM fees become purchases in the category Fees. A withdrawal seen in a notification and again in a bank statement (on the day or up to four days later, with or without the fee) is counted once. A foreign cash purchase costs what the notes it used cost, oldest first; cash the app never saw come in is valued at the day's rate without the card fee.
+- **Renewal reminders, goals and the year in review.** Planned and worked out on the phone.
+- **Quick add.** A Quick Settings tile and app icon shortcuts.
 - **Budget warnings.** A notification at 80 % and 100 % of a month or trip budget, also when the app is closed.
 - **Refunds.** Money back is taken off the purchase it belongs to, or listed on its own until you link it.
 - **Teach a format.** Show SpendVice where the amount and the shop are in a message it did not recognise. Taught formats are listed under **Settings**. A shared or restored "Not a purchase" format is only accepted if it looks for words of its own.
@@ -101,16 +112,26 @@ SpendVice is an Android app only.
 | Month budget without warnings | Weekly insight |
 | Backup, by hand and automatic | CSV export and budget warnings |
 | Refunds, taught formats and receipts | Statement import |
-| | Home screen widget |
+| Cash wallet | Home screen widget |
+| Quick add (tile and shortcuts) | Renewal reminders |
+| | Spending goals |
+| | Year in review |
 
 Pro cannot be bought yet. During early access everyone has all of it.
 
 ## Limits
 
-- Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash must be added by hand.
+- Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash purchases must be added by hand.
 - Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
 - The notification formats of one Danish bank and Google Wallet come from real use. All others, in every language, are assumed and have not been captured from real devices. Banks also change their wording. Notifications that are not recognised appear under **Settings > Latest notifications**.
 - Notifications that mention money coming in, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount. Refunds are taken off a purchase.
+- Cash withdrawal texts, in every language, are assumed formats. The wallet is only as right as what has been added to it.
+- A statement row in your home currency for a withdrawal of foreign notes is matched on an estimate (within 6 %). If the bank adds a fee the notification did not mention, it may be counted twice: untick the row in the import review.
+- Statement rows with a shop-like name, such as a machine called "ATM Café", are read as purchases.
+- Withdrawals in a statement that are more than 30 days old are left out of the wallet unless you tick them.
+- An ATM fee in another currency than the cash is only recorded when the text also gives the home amount. If two apps report one withdrawal differently, both may be kept.
+- Only the next charge of each subscription is planned as a reminder, so the app has to be opened now and then. Force-stopping the app cancels reminders until it is opened again. Android may deliver them late.
+- The tile, a shortcut or a tapped reminder is ignored while the app has a sheet open with unsaved input.
 - A refund does not lower the budget warnings or the widget figures until the app is next opened.
 - A taught format anchors on the words as taught. If a bank puts a changing word before the amount, later messages fall back to the built-in parser.
 - No real bank export has been tried yet. A statement with an unknown layout opens a screen where you choose the columns.

@@ -258,3 +258,24 @@ test('what a reload keeps still adds up', () => {
   assert.equal(net({ home: 100, refunded: 30, amount: 100 }), 70);
   assert.equal(remaining({ home: 100, refunded: 30, amount: 100 }), 70);
 });
+
+test('a card refund never attaches itself to a cash purchase; by hand it can', () => {
+  const s = danish();
+  const p = buy(s, 100);
+  p.paidWith = 'cash';
+  assert.equal(applyRefund(s, back(100)).purchase, null);
+  assert.deepEqual([p.refunds, unmatchedRefunds(s).length], [undefined, 1]);
+  const [entry] = unmatchedRefunds(s);
+  assert.deepEqual(candidatesFor(s, entry.id).map((x) => x.id), [p.id]);
+  assert.equal(attachRefund(s, entry.id, p.id), true);
+  assert.equal(remaining(p), 0);
+});
+
+test('money handed back over the counter is not confirmed by a card refund', () => {
+  const s = danish();
+  const p = buy(s, 100);
+  p.paidWith = 'cash';
+  addRefund(s, p.id, 100, AT + DAY);
+  applyRefund(s, back(100));
+  assert.deepEqual([p.refunds.map((r) => r.source), unmatchedRefunds(s).length], [['manual'], 1]);
+});

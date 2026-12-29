@@ -18,7 +18,10 @@ Die letzte Woche im Vergleich zu den Wochen davor, größter Einkauf, wichtigste
 AUSSERDEM
 • Kategorien, die sich deine Wahl merken
 • Monats- und Reisebudgets mit Warnungen
-• Barzahlungen von Hand erfassen
+• Bargeld-Portemonnaie: Abhebungen zählen nicht als Ausgaben, und du kannst nachzählen
+• Käufe über eine Schnelleinstellungs-Kachel oder durch langes Drücken aufs App-Symbol erfassen
+• Erinnerung, bevor ein Abo erneut abgebucht wird (Pro)
+• Ausgabenziele und Jahresrückblick (Pro)
 • CSV-Export und Sicherungsdatei
 • Bring ihr eine unbekannte Bank bei: einmal auf Betrag und Geschäft tippen
 • Erstattungen werden vom zugehörigen Kauf abgezogen
@@ -40,8 +43,8 @@ GUT ZU WISSEN
 • Nur für Android.
 
 KOSTENLOS UND PRO
-Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine aktive Reise, Monatsbudget.
-Pro: unbegrenzte Reisen, Kostenteilung, Abos, Wochenrückblick, CSV-Export, Budgetwarnungen. Pro enthält außerdem den Kontoauszugsimport und das Widget.
+Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine aktive Reise, Monatsbudget, Bargeld-Portemonnaie und schnelles Erfassen.
+Pro: unbegrenzte Reisen, Kostenteilung, Abos, Wochenrückblick, CSV-Export, Budgetwarnungen. Pro enthält außerdem den Kontoauszugsimport und das Widget, Erinnerungen an Verlängerungen, Ausgabenziele und den Jahresrückblick.
 Im Early Access sind alle Pro-Funktionen freigeschaltet und die App nimmt keine Zahlung an.
 
 Sprachen: Deutsch, Englisch, Dänisch, Schwedisch, Norwegisch, Spanisch, Französisch, vereinfachtes Chinesisch.

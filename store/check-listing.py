@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Checks the Play listing texts against the length limits. Run: python3 store/check-listing.py"""
+"""Checks the Play listing texts against the length limits. Run: python3 store/check-listing.py [folder]"""
 import pathlib
 import sys
 
 LIMITS = {'title': 30, 'short_description': 80, 'full_description': 4000}
-root = pathlib.Path(__file__).parent / 'listing'
+root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).parent / 'listing'
 failed = False
 for lang in sorted(p for p in root.iterdir() if p.is_dir()):
     counts = []

@@ -4,9 +4,11 @@ import { convert, latestRates, ratesFor } from './money.js';
 import { isoDate } from './dates.js';
 import { convertSplits } from './split.js';
 import { settle } from './refunds.js';
+import { convertCash, priceCash } from './cash.js';
 
 /** True when amounts from the bank or typed by hand would be lost. */
-export const losesAmounts = (state) => state.purchases.some((p) => p.homeSource === 'bank' || p.homeSource === 'manual');
+export const losesAmounts = (state) => [...state.purchases, ...state.cash.entries]
+  .some((p) => p.homeSource === 'bank' || p.homeSource === 'manual');
 
 /**
  * Switches `state` to the home currency `code`. Purchases are recalculated with reference
@@ -34,11 +36,19 @@ export function changeHome(state, code, today = isoDate()) {
     trip.budget = scale(trip.budget);
     trip.dailyBudget = scale(trip.dailyBudget);
   }
+  for (const goal of state.goals) goal.limit = scale(goal.limit);
+  // Cash in the new currency is exact; the rest waits for convertCash.
+  for (const entry of state.cash.entries) {
+    entry.home = entry.currency === code ? entry.amount : null;
+    delete entry.homeSource;
+  }
+  convertCash(state);
   for (const p of state.purchases) {
     Object.assign(p, { home: null, homeSource: 'rate' });
     convert(p, state, isoDate(p.at));
     settle(p);
   }
+  priceCash(state);
   convertSplits(state, factor);
   return { budgetsKept };
 }

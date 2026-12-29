@@ -130,12 +130,13 @@ function history(ctx) {
 function doneCard(ctx) {
   const record = ctx.state.imports.files.find((f) => f.id === done);
   if (!record) return null;
-  const { added = 0, matched, refunds } = record.counts ?? {};
+  const { added = 0, matched, refunds, cash } = record.counts ?? {};
   return h('section', { class: 'card imp-done' },
     h('h2', {}, t('import.doneTitle')),
     h('p', {}, tn('import.doneAdded', added)),
     matched ? h('p', {}, t('import.doneMatched', { n: fmtNumber(matched) })) : null,
     refunds ? h('p', {}, t('import.doneRefunds', { n: fmtNumber(refunds) })) : null,
+    cash ? h('p', {}, t('import.doneCash', { n: fmtNumber(cash) })) : null,
     h('a', { class: 'btn primary big', href: '#purchases' }, t('import.see')),
     h('button', { type: 'button', class: 'btn quiet big', onclick: () => undo(ctx, record) }, t('import.undo')));
 }
@@ -292,6 +293,7 @@ function why(item) {
   if (reason === 'refund' && from) return t('import.why.refundOf', { shop: shop(from) });
   // A plain new purchase needs no explanation; one the user left out does.
   if (reason === 'purchase' && item.action !== 'skip') return '';
+  if (reason === 'withdrawal' && item.action === 'new') return t('import.why.asPurchase');
   if (reason === 'transfer' && item.action === 'new') return '';
   return t(`import.why.${reason}`);
 }
@@ -312,7 +314,17 @@ function itemRow(ctx, item) {
       await ctx.render();
     },
   });
-  return h('li', {}, h('label', {}, box, what, sum));
+  const line = h('label', {}, box, what, sum);
+  if (!row.withdrawal || item.action === 'new') return h('li', {}, line);
+  // The way out when a shop was taken for a cash machine.
+  return h('li', { class: 'imp-withdrawal' }, line, h('button', {
+    type: 'button', class: 'btn small quiet', 'data-purchase': row.id,
+    'aria-label': `${t('import.asPurchase')}: ${name}, ${row.date}, ${row.amount} (${row.line})`,
+    onclick: async () => {
+      session.overrides[row.id] = 'purchase';
+      await ctx.render();
+    },
+  }, t('import.asPurchase')));
 }
 
 function section(ctx, key, items, open = false) {
@@ -363,8 +375,10 @@ function reviewStep(ctx) {
     t('import.sumMatched', { n: fmtNumber(counts.matched) }),
     t('import.sumSkipped', { n: fmtNumber(counts.skipped) }),
     counts.refunds ? t('import.sumRefunds', { n: fmtNumber(counts.refunds) }) : null,
+    counts.cash ? t('import.sumCash', { n: fmtNumber(counts.cash) }) : null,
   ].filter(Boolean);
-  const changes = counts.added + counts.matched + counts.refunds;
+  const changes = counts.added + counts.matched + counts.refunds + (counts.cash ?? 0);
+  const old = of((i) => i.reason === 'withdrawalOld').length;
   // Money in other currencies gets its home amount once saved, so no total is shown then.
   const foreign = of((i) => i.action === 'new' && i.row.currency !== ctx.home()).length;
   let label = tn('import.save', counts.added);
@@ -376,6 +390,7 @@ function reviewStep(ctx) {
       h('strong', { class: 'hero-number wide' }, foreign ? tn('common.purchases', counts.added) : ctx.money(total)),
       h('p', { class: 'imp-counts' }, summary.map((text, i) => [i ? ' · ' : '', h('span', {}, text)])),
       h('p', { class: 'imp-file small' }, session.name)),
+    old ? h('p', { class: 'card imp-old small', role: 'status' }, tn('import.oldWithdrawals', old)) : null,
     h('button', { type: 'button', class: 'btn primary big', name: 'save', disabled: !changes, onclick: () => save(ctx) }, label),
     h('div', { class: 'imp-actions' },
       h('button', {
@@ -387,7 +402,8 @@ function reviewStep(ctx) {
     section(ctx, 'new', of((i) => i.action === 'new' && !i.maybe), counts.added <= 8),
     section(ctx, 'refunds', of((i) => i.action === 'refund' || (i.reason === 'refund' && i.action === 'skip')), true),
     section(ctx, 'matched', of((i) => i.action === 'matched')),
-    section(ctx, 'skipped', of((i) => i.action === 'skip' && !i.maybe && i.reason !== 'refund'), counts.skipped <= 8),
+    section(ctx, 'cash', of((i) => i.action === 'skip' && !i.maybe && i.row.withdrawal), true),
+    section(ctx, 'skipped', of((i) => i.action === 'skip' && !i.maybe && !i.row.withdrawal && i.reason !== 'refund'), counts.skipped <= 8),
   ];
 }
 

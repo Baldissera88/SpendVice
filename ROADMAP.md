@@ -21,6 +21,22 @@ Plans, not promises. No dates.
 - Receipt notifications and a home screen widget.
 - Google Play Billing for Pro, built and switched off (see [store/billing-setup.md](store/billing-setup.md)).
 
+## 2.2
+
+- A cash wallet with withdrawal recognition.
+- Renewal reminders, spending goals and a year in review.
+- A Quick Settings tile and app icon shortcuts.
+- Google Play icon, feature graphic and screenshots.
+
+## Left out of 2.2 on purpose
+
+- **Receipt photos (OCR):** needs Google's ML library.
+- **Wear OS:** a separate app.
+- **iPhone:** needs an Apple developer account and a Mac build, and could only offer manual entry and file import.
+- **A shared household:** needs a server.
+- **Automatic bank access:** needs a server and is regulated.
+- **A community library of notification formats:** needs hosting and moderation.
+
 ## Before the Play release
 
 - Set the signing secrets and settle the signing plan for Play.

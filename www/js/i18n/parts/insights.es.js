@@ -30,6 +30,7 @@ export default {
   'insights.cat.travel': 'viajes y hoteles',
   'insights.cat.subs': 'suscripciones',
   'insights.cat.transfer': 'transferencias',
+  'insights.cat.fees': 'comisiones',
   'insights.cat.other': 'otras cosas',
   'insights.before': 'Semana anterior',
   'insights.average.one': 'Media de {n} sem.',

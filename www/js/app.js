@@ -20,6 +20,9 @@ import { subscriptions } from './views/subscriptions.js';
 import { split } from './views/split.js';
 import { pro } from './views/pro.js';
 import { editPurchase } from './views/edit.js';
+import { cashView } from './views/cash.js';
+import { goalsView } from './views/goals.js';
+import { yearView } from './views/year.js';
 import { onBoot, onSync, onChanged, runHooks } from './hooks.js';
 // The feature modules register their hooks when they are imported.
 import './rules.js';
@@ -28,12 +31,22 @@ import './backup-auto.js';
 import './refunds.js';
 import './receipts.js';
 import './billing.js';
+import { convertCash, cashRateDates, priceCash } from './cash.js';
+import './reminders.js';
+import './goals.js';
+import './year.js';
+import { openQuickAdd } from './quickadd.js';
 
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
-const VIEWS = { home, purchases, trips, insights, settings, subscriptions, split, pro };
+const VIEWS = {
+  home, purchases, trips, insights, settings, subscriptions, split, pro,
+  cash: cashView, goals: goalsView, year: yearView,
+  // '#add' is Home with the sheet of a new purchase on top (openLinked).
+  add: home,
+};
 // The tab that stays lit on a page that is not a tab itself.
-const TAB_OF = { subscriptions: 'insights', split: 'trips' };
+const TAB_OF = { subscriptions: 'insights', split: 'trips', cash: 'home', goals: 'insights', year: 'insights', add: 'home' };
 const main = document.getElementById('main');
 
 let queue = Promise.resolve();
@@ -77,6 +90,7 @@ const ctx = {
   },
   /** Call after every change to purchases, trips, budgets or settings the listener uses. */
   async changed() {
+    priceCash(ctx.state);
     applySubscriptions(ctx.state);
     await ctx.save();
     await ctx.render();
@@ -124,8 +138,8 @@ async function sync() {
   const { state } = ctx;
   // Pending purchases need a rate; the bank's amounts are compared with the reference rate.
   const waiting = state.purchases.filter((p) => p.pending || p.homeSource === 'bank').map((p) => isoDate(p.at));
-  const fetched = await ensureRates(state.rates, ctx.home(), [isoDate(), ...waiting]);
-  const converted = retryPending(ctx.state) + applyRates(ctx.state);
+  const fetched = await ensureRates(state.rates, ctx.home(), [isoDate(), ...waiting, ...cashRateDates(state)]);
+  const converted = retryPending(ctx.state) + applyRates(ctx.state) + convertCash(ctx.state) + priceCash(ctx.state);
   // Also covers an imported backup and a new day.
   const marked = applySubscriptions(ctx.state);
   if (fetched || converted || marked) await ctx.save();
@@ -182,9 +196,17 @@ async function render() {
 /**
  * '#purchases/<id>' opens the edit sheet of that purchase, once. The id is the purchase's own
  * or that of a notification it came from (item.id in the listener's inbox).
+ * '#add' and '#add/cash' open a new purchase, once; the address becomes '#home'.
  */
 async function openLinked() {
   const id = ctx.param();
+  if (document.body.dataset.route === 'add' && ctx.route() === 'add') {
+    history.replaceState(null, '', '#home');
+    shownRoute = 'home/';
+    document.body.dataset.route = 'home';
+    openQuickAdd(ctx, { cash: id === 'cash' });
+    return;
+  }
   // Nothing is linked to while the first run is showing.
   if (document.body.dataset.route !== 'purchases' || ctx.route() !== 'purchases' || !id) return;
   history.replaceState(null, '', '#purchases');

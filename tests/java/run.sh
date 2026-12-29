@@ -11,15 +11,22 @@ javac -encoding UTF-8 -d "$out" \
   "$main/SamePayment.java" \
   "$main/UserRules.java" \
   "$main/Refunds.java" \
+  "$main/Withdrawals.java" \
   "$test/ParserCases.java" \
   "$test/UserRulesCases.java" \
   "$test/RefundCases.java" \
+  "$test/WithdrawalCases.java" \
+  "$test/NotWithdrawalCases.java" \
   "$test/Baseline20Cases.java" \
   "$root/tests/java/RunParserTests.java" \
   "$root/tests/java/RunUserRulesTests.java" \
   "$root/tests/java/RunRefundTests.java" \
+  "$root/tests/java/RunWithdrawalTests.java" \
+  "$root/tests/java/RunNotWithdrawalTests.java" \
   "$root/tests/java/RunBaselineTests.java"
 java -cp "$out" RunParserTests
 java -cp "$out" RunUserRulesTests "$root/tests"
 java -cp "$out" RunRefundTests
+java -cp "$out" RunWithdrawalTests
+java -cp "$out" RunNotWithdrawalTests
 java -cp "$out" RunBaselineTests

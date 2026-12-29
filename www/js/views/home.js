@@ -8,6 +8,8 @@ import { purchaseRow, budgetBar, pendingNote, addButton, markFresh } from './com
 import { travelCard } from './travel.js';
 import { hasConsent } from './setup.js';
 import { backupWarning } from './backup.js';
+import { cashCard } from './cash.js';
+import { goalsCard } from './goals.js';
 
 const notice = (cls, href, iconName, title, text, action) => h('a', { class: `card notice ${cls}`, href },
   icon(iconName),
@@ -54,6 +56,8 @@ export function home(ctx) {
     backupWarning(ctx),
     travelling ? [trips, summary(ctx, true)] : [summary(ctx, false), trips],
     addButton(ctx),
+    cashCard(ctx),
+    goalsCard(ctx),
     h('section', { class: 'card' },
       h('h2', { class: 'head' }, t('home.latest')),
       latest.length

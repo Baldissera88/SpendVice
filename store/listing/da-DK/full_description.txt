@@ -18,7 +18,10 @@ Se sidste uge mod ugerne før, dit største køb, de største kategorier og dage
 DU FÅR OGSÅ
 • Kategorier, der husker dit valg
 • Måneds- og rejsebudgetter med advarsler
-• Manuel indtastning af kontantkøb
+• Kontantpung: hævninger holdes ude af forbruget, og du kan tælle, hvad der er tilbage
+• Tilføj et køb fra et felt i Kvikindstillinger eller ved at holde på appikonet
+• Påmindelse, før et abonnement trækkes igen (Pro)
+• Forbrugsmål og året der gik (Pro)
 • CSV-eksport og backupfil
 • Lær den en bank, den ikke kender: tryk på beløb og butik én gang
 • Refusioner trækkes fra det køb, de hører til
@@ -40,8 +43,8 @@ GODT AT VIDE
 • Kun til Android.
 
 GRATIS OG PRO
-Gratis: automatisk registrering, omregning, kategorier, én aktiv rejse og månedsbudget.
-Pro: ubegrænsede rejser, deling, abonnementer, ugens overblik, CSV-eksport og budgetadvarsler. Pro har også import af kontoudtog og widgetten til startskærmen.
+Gratis: automatisk registrering, omregning, kategorier, én aktiv rejse, månedsbudget, kontantpungen og hurtig tilføjelse.
+Pro: ubegrænsede rejser, deling, abonnementer, ugens overblik, CSV-eksport og budgetadvarsler. Pro har også import af kontoudtog og widgetten til startskærmen, påmindelser om fornyelse, forbrugsmål og året der gik.
 I den tidlige adgang er alle Pro-funktioner låst op, og appen tager ikke imod betaling.
 
 Sprog: dansk, engelsk, svensk, norsk, tysk, spansk, fransk og forenklet kinesisk.

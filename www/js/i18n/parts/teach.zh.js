@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': '点按金额，查看将记录的内容。',
   'teach.previewWords': '请至少点按一个能表明消息类型的词语。',
   'teach.previewFail': '无法根据当前选择生成格式。请试着点按其他词语。',
+  'teach.isWithdrawal': '这条通知按取现处理：金额计入现金钱包，不算消费。只有识别错误时才需要教应用一种格式，之后请在“现金”中删除该记录。',
   'teach.looksFor': '匹配内容',
   'teach.slotAmount': '金额',
   'teach.slotShop': '商家',

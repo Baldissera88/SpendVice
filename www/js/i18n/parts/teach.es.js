@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Toca el importe para ver qué se registrará.',
   'teach.previewWords': 'Toca al menos una palabra que indique qué tipo de mensaje es.',
   'teach.previewFail': 'Con esta selección no se puede crear un formato. Prueba a tocar otras palabras.',
+  'teach.isWithdrawal': 'Esto se lee como una retirada de efectivo: va a tu cartera de efectivo y no cuenta como gasto. Enseña un formato solo si es un error y, en ese caso, elimina la anotación en Efectivo.',
   'teach.looksFor': 'Busca',
   'teach.slotAmount': 'importe',
   'teach.slotShop': 'comercio',

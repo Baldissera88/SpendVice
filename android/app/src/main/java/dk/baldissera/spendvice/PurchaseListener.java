@@ -75,7 +75,7 @@ public class PurchaseListener extends NotificationListenerService {
     }
 
     /**
-     * Returns true when a new purchase was recorded (a refund is not one). Old notifications
+     * Returns true when a new purchase was recorded (a refund or a cash withdrawal is not one). Old notifications
      * (live = false) raise no budget warning and no receipt.
      */
     private boolean handle(StatusBarNotification sbn, boolean live) throws Exception {
@@ -99,14 +99,19 @@ public class PurchaseListener extends NotificationListenerService {
         // notifications themselves, also when the rule says "this is not a purchase".
         PurchaseParser.Parsed parsed = null;
         Refunds.Refund refund = null;
+        Withdrawals.Withdrawal cash = null;
         String rule = null;
         UserRules.Match match = taught(pkg, title, text, home);
         if (match != null) {
             parsed = match.parsed;
             rule = match.ruleId;
         } else {
-            parsed = PurchaseParser.parse(title, text, home);
-            if (parsed == null) refund = refund(title, text, home);
+            // Before the purchases: cash out of a machine reads like one.
+            cash = withdrawal(title, text, home);
+            if (cash == null) {
+                parsed = PurchaseParser.parse(title, text, home);
+                if (parsed == null) refund = refund(title, text, home);
+            }
         }
         JSONObject entry = new JSONObject();
         entry.put("pkg", pkg);
@@ -115,13 +120,14 @@ public class PurchaseListener extends NotificationListenerService {
         entry.put("text", text);
         entry.put("postedAt", sbn.getPostTime());
         entry.put("when", notification.when);
-        entry.put("parsed", parsed != null || refund != null);
-        // The log says which of the two it was.
+        entry.put("parsed", parsed != null || refund != null || cash != null);
+        // The log says which of them it was.
         if (refund != null) entry.put("kind", "refund");
+        if (cash != null) entry.put("kind", "cash");
         String key = SamePayment.key(pkg, notification.when > 0 ? notification.when : sbn.getPostTime(), title, text);
         // Names the entry in the log, for example for teaching its format.
         entry.put("id", key);
-        if (parsed == null && refund == null) {
+        if (parsed == null && refund == null && cash == null) {
             Inbox.record(this, entry, null, key, false);
             return false;
         }
@@ -135,6 +141,17 @@ public class PurchaseListener extends NotificationListenerService {
         // An app that posts a notification again keeps the time of the payment in "when".
         long when = notification.when;
         item.put("postedAt", when > 0 && when < sbn.getPostTime() ? when : sbn.getPostTime());
+        if (cash != null) {
+            item.put("kind", "cash");
+            putMoney(item, cash.amount, cash.currency, "", cash.home, home);
+            item.put("fee", cash.fee);
+            item.put("place", cash.place);
+            // No budget, receipt or widget: nothing has been spent yet.
+            if (Inbox.record(this, entry, item, "cash:" + key, false) != null && live) {
+                SpendPlugin.purchaseRecorded(item);
+            }
+            return false;
+        }
         if (refund != null) {
             item.put("kind", "refund");
             putMoney(item, refund.amount, refund.currency, refund.merchant, refund.home, home);
@@ -181,6 +198,15 @@ public class PurchaseListener extends NotificationListenerService {
             return Refunds.parse(title, text, home);
         } catch (RuntimeException error) {
             Log.e(TAG, "Could not look for a refund", error);
+            return null;
+        }
+    }
+
+    private static Withdrawals.Withdrawal withdrawal(String title, String text, String home) {
+        try {
+            return Withdrawals.parse(title, text, home);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not look for a cash withdrawal", error);
             return null;
         }
     }

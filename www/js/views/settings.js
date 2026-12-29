@@ -187,7 +187,7 @@ async function logCard(ctx) {
     h('summary', {}, t('settings.logShow', { n: items.length })),
     items.length
       ? h('ul', { class: 'log' }, items.map((n) => h('li', {},
-        h('span', { class: `state ${n.parsed ? 'on' : 'off'}` }, n.parsed ? t(n.kind === 'refund' ? 'settings.logRefund' : 'settings.logParsed') : t('settings.logUnparsed')),
+        h('span', { class: `state ${n.parsed ? 'on' : 'off'}` }, n.parsed ? n.kind === 'cash' ? t('cash.log') : t(n.kind === 'refund' ? 'settings.logRefund' : 'settings.logParsed') : t('settings.logUnparsed')),
         h('small', {}, `${n.appLabel} · ${when(n.postedAt)}`),
         h('strong', {}, n.title || t('settings.logNoTitle')),
         h('span', {}, n.text || ''),

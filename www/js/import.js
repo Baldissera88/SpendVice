@@ -7,6 +7,7 @@ import { categorize } from './categories.js';
 import { CURRENCIES, convert, round2 } from './money.js';
 import { isoDate } from './dates.js';
 import { applyRefund, refundIndex, settle } from './refunds.js';
+import { looksLikeWithdrawal, knownStatementRows, oldRow, priceCash, takeStatementWithdrawals, undoStatementWithdrawals } from './cash.js';
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 20000;
@@ -707,11 +708,14 @@ export function parseRows(table, m, { home = 'DKK', today = isoDate() } = {}) {
     const used = dateInText(`${at(row, m.text)} ${at(row, m.text2)}`, date);
     let kind = 'purchase';
     if (TRANSFER_WORDS.test(everything)) kind = 'transfer';
+    // Cash out of a machine is not spent yet: it goes to the cash wallet, not among the purchases.
+    const withdrawal = out && looksLikeWithdrawal(text);
+    if (withdrawal) kind = 'transfer';
     if (!out) kind = REFUND_WORDS.test(everything) ? 'refund' : kind === 'transfer' ? 'transfer' : CARD_WORDS.test(everything) ? 'refund' : 'incoming';
     // The shop of money back is the shop, not "Shop refund".
     const shop = kind === 'refund' ? merchant.replace(new RegExp(REFUND_WORDS.source, 'giu'), ' ').replace(/\s+/g, ' ').trim() || merchant : merchant;
     return {
-      id: `stmt-${hash(key)}-${occurrence}`, line, date, bought: used ?? date, amount: value, out, currency, orig, merchant: shop, text, kind,
+      id: `stmt-${hash(key)}-${occurrence}`, line, date, bought: used ?? date, amount: value, out, currency, orig, merchant: shop, text, kind, ...(withdrawal ? { withdrawal } : {}),
     };
   });
 }
@@ -916,7 +920,9 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
     } else if (row.out) open.push(item);
   });
 
-  const list = open.map((item) => candidates(item.row, index, home).filter((c) => !taken.has(c.p)));
+  // A withdrawal only matches a purchase of the same name: a shop that took the same amount is not it.
+  const list = open.map(({ row }) => candidates(row, index, home).filter((c) => !taken.has(c.p) && c.p.paidWith !== 'cash'
+    && (!row.withdrawal || similarity(row.merchant, c.p.merchant) >= 0.5)));
   const pairs = assign(open.map((item) => item.row), list);
   pairs.forEach((p, i) => {
     taken.add(p);
@@ -926,7 +932,7 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
   // Purchases a few days away that look alike: imported, but pointed out.
   const byShop = new Map();
   for (const p of state.purchases) {
-    if (p.kind === 'refund' || !Number.isFinite(p.home) || taken.has(p)) continue;
+    if (p.kind === 'refund' || p.paidWith === 'cash' || !Number.isFinite(p.home) || taken.has(p)) continue;
     const key = cents(p.home);
     if (!byShop.has(key)) byShop.set(key, []);
     if (byShop.get(key).length < MAX_SAME * 4) byShop.get(key).push(p);
@@ -943,6 +949,9 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
   for (const p of state.purchases) if (p.kind !== 'refund') pay(p.merchant, p.home, isoDate(p.at));
   for (const r of rows) if (!r.problem && r.out) pay(r.merchant, r.amount, r.date);
 
+  // Withdrawals the phone told of are not new money, however old the row is.
+  const known = knownStatementRows(state, open.filter((item) => item.action !== 'matched' && item.row.withdrawal).map((item) => item.row));
+
   for (const item of items) {
     const { row } = item;
     if (row.problem || item.action === 'matched') continue;
@@ -950,12 +959,25 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
     // Money back from a shop that was paid before is a refund, whatever the bank calls it.
     if (kind === 'incoming' && paid.get(tokens(row.merchant).join(' '))?.some((b) => b.amount >= row.amount - 0.005
       && dayNumber(row.date) >= b.day && dayNumber(row.date) - b.day <= 90)) kind = 'refund';
-    if (row.out) {
+    if (row.withdrawal) {
+      // true: to the wallet. false: left out. 'purchase': it was a shop after all.
+      const choice = overrides[row.id];
+      if (choice === 'purchase') Object.assign(item, { action: 'new', include: true, choice: true, reason: 'withdrawal' });
+      else {
+        const inWallet = known.has(row.id);
+        const old = !inWallet && oldRow(row, now);
+        const include = choice ?? !old;
+        const reason = !include ? (choice === false ? 'withdrawalIgnored' : 'withdrawalOld') : inWallet ? 'withdrawalKnown' : 'withdrawal';
+        Object.assign(item, { include, choice: true, reason });
+      }
+    } else if (row.out) {
       const wanted = kind !== 'transfer';
       const include = overrides[row.id] ?? wanted;
       const maybe = byShop.get(cents(row.amount))?.find((p) => Math.abs(dayNumber(isoDate(p.at)) - dayNumber(row.date)) <= 4
         && similarity(p.merchant, row.merchant) >= 0.5);
-      Object.assign(item, { action: include ? 'new' : 'skip', include, choice: true, reason: kind, ...(maybe ? { maybe } : {}) });
+      Object.assign(item, {
+        action: include ? 'new' : 'skip', include, choice: true, reason: row.withdrawal ? 'withdrawal' : kind, ...(maybe ? { maybe } : {}),
+      });
     } else if (kind === 'refund') {
       const include = overrides[row.id] ?? true;
       Object.assign(item, { action: include ? 'refund' : 'skip', include, choice: true, reason: 'refund' });
@@ -965,10 +987,15 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
   previewRefunds(state, items, now);
 
   const count = (action) => items.filter((i) => i.action === action).length;
+  // Withdrawals that are left as they are go into the cash wallet and are not "skipped".
+  const cash = items.filter((i) => i.action === 'skip' && i.row.withdrawal && i.include).length;
   const added = items.filter((i) => i.action === 'new');
   return {
     items,
-    counts: { added: count('new'), matched: count('matched'), refunds: count('refund'), skipped: count('skip') },
+    counts: {
+      added: count('new'), matched: count('matched'), refunds: count('refund'), skipped: count('skip') - cash,
+      ...(cash ? { cash } : {}),
+    },
     // In the home currency; rows of a foreign account wait for a rate.
     total: round2(added.reduce((sum, i) => sum + (i.row.currency === home ? i.row.amount : 0), 0)),
   };
@@ -1048,6 +1075,14 @@ export function commitImport(state, plan, { name, label, signature, mapping, now
   // Only what was really taken as money back is counted.
   record.counts.refunds = taken;
 
+  const cashMatched = [];
+  const cashIds = takeStatementWithdrawals(state, plan, cashMatched);
+  if (cashIds.length) record.cashIds = cashIds;
+  if (cashMatched.length) record.cashMatched = cashMatched;
+  priceCash(state);
+  // Only what was really new to the wallet is counted: the phone may have told of some already.
+  if (record.counts.cash) record.counts.cash = cashIds.length;
+
   state.imports.files = [record, ...state.imports.files].slice(0, KEPT_FILES);
   if (signature && mapping) {
     const rest = Object.entries(state.imports.mappings).filter(([key]) => key !== signature);
@@ -1088,6 +1123,7 @@ export function undoImport(state, fileId) {
     }
   }
   state.purchases = state.purchases.filter((p) => !added.has(p.id));
+  undoStatementWithdrawals(state, record.cashIds, record.cashMatched);
 
   const byId = new Map(state.purchases.map((p) => [p.id, p]));
   for (const change of array(record.matched)) {
@@ -1101,5 +1137,6 @@ export function undoImport(state, fileId) {
     if (!change.before.verified) delete p.verified;
   }
   state.imports.files = state.imports.files.filter((f) => f !== record);
+  priceCash(state);
   return true;
 }

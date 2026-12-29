@@ -45,6 +45,9 @@ const EPS = 0.005;
 const newId = () => `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 const isEntry = (p) => p.kind === 'refund';
 const entries = (p) => p.refunds ?? [];
+// Money from a shop goes back the way it came: a card or bank refund is never put on a cash
+// purchase by itself. The user can still link one by hand (candidatesFor, attachRefund).
+const inCash = (p) => p.paidWith === 'cash';
 
 /** The part of the purchase that one refund covers, in the purchase's currency. */
 function partOf(purchase, r) {
@@ -183,13 +186,14 @@ const bucketOf = (map, key) => map.get(key) ?? map.set(key, []).get(key);
 const reports = (p) => (isEntry(p) ? [null] : entries(p));
 
 function noteReport(index, p, seq, x) {
+  for (const id of x ? [x.id, ...(x.also ?? [])] : p.mergedFrom) index.known.set(id, p);
+  if (inCash(p)) return;
   const amount = x ? x.amount : -p.amount;
   const key = `${x ? x.currency : p.currency}|${cents(amount)}`;
   bucketOf(index.told, key).push({ p, x, seq });
   // A statement line is never a second report of what another statement line told.
   const source = x ? x.source : p.source ? 'notification' : 'bank';
   if (source !== 'bank' && !x?.banked) bucketOf(index.bankable, key).push({ p, x, seq });
-  for (const id of x ? [x.id, ...(x.also ?? [])] : p.mergedFrom) index.known.set(id, p);
 }
 
 /**
@@ -201,7 +205,7 @@ export function refundIndex(state) {
   state.purchases.forEach((p, seq) => {
     index.seq.set(p, seq);
     for (const x of reports(p)) noteReport(index, p, seq, x);
-    if (isEntry(p)) return;
+    if (isEntry(p) || inCash(p)) return;
     const name = shopName(p.merchant);
     let shop = index.shops.get(name);
     if (!shop) index.shops.set(name, shop = { all: [], amounts: new Map(), currencies: new Set() });
@@ -258,7 +262,7 @@ function sameMoney(told, r) {
 
 function* allReports(state) {
   for (const p of state.purchases) {
-    if (!isEntry(p) && !p.refunds) continue;
+    if (inCash(p) || (!isEntry(p) && !p.refunds)) continue;
     for (const x of reports(p)) yield { p, x, seq: 0 };
   }
 }
@@ -344,7 +348,7 @@ function* inWindow(list, r) {
 
 function findPurchase(state, r, index) {
   if (!index) {
-    return bestOf(state, r, state.purchases.map((p, seq) => ({ p, seq, at: Date.parse(p.at) })).filter((one) => !isEntry(one.p)));
+    return bestOf(state, r, state.purchases.map((p, seq) => ({ p, seq, at: Date.parse(p.at) })).filter((one) => !isEntry(one.p) && !inCash(one.p)));
   }
   if (!r.merchant) return null;
   const name = shopName(r.merchant);

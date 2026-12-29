@@ -253,7 +253,7 @@ function preview(ctx, made, log) {
     ];
     const matching = others.filter((n) => matchRules([rule], n.pkg, n.title, n.text, ctx.home()));
     count = matching.length ? tn('teach.skips', matching.length) : null;
-    const recorded = matching.filter((n) => (n.parsed && n.kind !== 'refund')
+    const recorded = matching.filter((n) => (n.parsed && n.kind !== 'refund' && n.kind !== 'cash')
       || ctx.state.purchases.some((p) => p.mergedFrom.includes(itemId(n)))).length;
     if (recorded) warning = tn('teach.skipsBought', recorded);
   }
@@ -315,7 +315,7 @@ async function teachPage(ctx, rawId) {
       if (entry) {
         draft = startDraft(rawId, {
           title: entry.title ?? '', text: entry.text ?? '', pkg: entry.pkg, appLabel: entry.appLabel || entry.pkg,
-          entry: rawId, parsed: !!entry.parsed,
+          entry: rawId, parsed: !!entry.parsed, cash: entry.kind === 'cash',
         });
       }
     }
@@ -339,6 +339,7 @@ async function teachPage(ctx, rawId) {
       backLink(draft.ruleId ? 'settings/teach' : 'settings', draft.ruleId ? t('teach.title') : t('nav.settings')),
       h('h1', {}, t('teach.page')),
       h('p', { class: 'muted small' }, t('teach.from', { app: draft.appLabel })),
+      draft.cash ? h('p', { class: 'small teach-cash' }, t('teach.isWithdrawal')) : '',
       h('div', { class: 'segments', role: 'group', 'aria-label': t('teach.mode') },
         [['purchase', t('teach.modeBuy')], ['ignore', t('teach.modeIgnore')]].map(([value, label]) => h('label', {},
           h('input', {

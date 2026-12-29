@@ -41,12 +41,40 @@ def scenarios(browser, url):
         page.goto(f"{url}#purchases/{purchase['id']}")
         expect(page.locator("dialog input[name=merchant]")).to_have_value("Corner Deli")
 
+        # The pages of 2.2.
+        for route in ("cash", "goals", "year/2026"):
+            tab(page, route)
+            expect(page.locator("main h1")).to_be_visible()
+            expect(page.locator("main a.back")).to_be_visible()
+
+        # A cash withdrawal is acknowledged and does not become a purchase.
+        page.evaluate("""() => window.__spendFake.notify({ kind: 'cash', pkg: 'com.example.bank', title: 'Eksempel Bank',
+            text: 'ATM 500 kr', amount: 500, currency: 'DKK', fee: 0, place: '' })""")
+        page.wait_for_function("window.__spendFake.data().inbox.length === 0")
+        assert len(stored(page)["purchases"]) == 1
+
+        # '#add' and '#add/cash' open a new purchase on Home, once; so do the tile and the shortcuts.
+        for link in ("add", "add/cash", "tile", "cold"):
+            tab(page, "settings")
+            if link == "tile":
+                page.evaluate("window.__spendFake.quick.open('add')")
+            elif link == "cold":
+                page.goto("about:blank")
+                page.goto(f"{url}#add")
+            else:
+                page.goto(page.url.split("#")[0] + f"#{link}")
+            expect(page.locator("dialog input[name=amount]")).to_be_focused()
+            expect(page.locator("dialog")).to_have_count(1)
+            assert page.url.endswith("#home"), page.url
+            page.locator("dialog .dialog-actions .btn").first.click()
+            expect(page.locator("dialog")).to_have_count(0)
+
         # Delete all data also empties the other stand-ins.
         page.evaluate("localStorage.setItem('spendvice-fake-backup', '{}')")
         page.evaluate("async () => (await import('./js/native.js')).Spend.clearAll()")
         assert page.evaluate("localStorage.getItem('spendvice-fake-backup')") is None
         assert phone(page)["inbox"] == []
-        for name in ("rules", "backup", "widget", "billing"):
+        for name in ("rules", "backup", "widget", "billing", "reminders", "quick"):
             assert page.evaluate("n => typeof window.__spendFake[n].data", name) == "function", name
 
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown when the app icon is held down. The addresses are read by QuickPlugin.java. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/quick_add_short"
+        android:shortcutLongLabel="@string/quick_add_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dk.baldissera.spendvice"
+            android:targetClass="dk.baldissera.spendvice.MainActivity"
+            android:data="spendvice://quick/add" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="add_cash"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_cash"
+        android:shortcutShortLabel="@string/quick_cash_short"
+        android:shortcutLongLabel="@string/quick_cash_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dk.baldissera.spendvice"
+            android:targetClass="dk.baldissera.spendvice.MainActivity"
+            android:data="spendvice://quick/add/cash" />
+    </shortcut>
+</shortcuts>

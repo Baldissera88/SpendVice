@@ -11,6 +11,7 @@ import {
 } from '../travel.js';
 import { budgetBar, pendingNote } from './common.js';
 import { editTrip } from './trips.js';
+import { cashTripLine } from './cash.js';
 
 const SHORT = { day: 'numeric', month: 'short' };
 const DAY = { weekday: 'short', day: 'numeric', month: 'short' };
@@ -267,6 +268,7 @@ function activeCard(ctx, trip) {
     currency ? converter(ctx, trip, currency) : null,
     stats.budget === null ? null : budgetBar(ctx, budgetStatus(stats.total, stats.budget)),
     pendingNote(stats.pending),
+    cashTripLine(ctx, trip),
     detail(ctx, trip, stats, currency),
     h('div', { class: 'row wrap tv-actions' },
       h('a', { class: 'btn grow', href: `#split/${encodeURIComponent(trip.id)}` }, t('split.open')),
@@ -277,6 +279,7 @@ const endedCard = (ctx, trip) => h('section', { class: 'card tv-ended' },
   h('p', { class: 'eyebrow' }, t('travel.ended.eyebrow')),
   h('h2', {}, trip.name),
   h('p', {}, t('travel.ended.text', { amount: ctx.money(tripSummary(ctx.state, trip).total) })),
+  cashTripLine(ctx, trip, { ended: true }),
   h('button', { type: 'button', class: 'btn', onclick: () => summaryDialog(ctx, trip) }, t('travel.summary')));
 
 /** What travel mode shows on the home page; an empty list when there is nothing. */

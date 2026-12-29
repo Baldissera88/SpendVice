@@ -2,11 +2,12 @@
 // A backup file is untrusted input: every field that is kept is checked here, all others
 // are dropped.
 
-import { migrate, defaultState, STATE_VERSION } from './store.js';
+import { migrate, defaultState, STATE_VERSION, CASH_SOURCES, REMINDER_DAYS } from './store.js';
 import { CATEGORIES } from './categories.js';
 import { rulesOf, validRule, sameRule } from './rules.js';
 import { shareFile } from './export.js';
-import { isoDate } from './dates.js';
+import { isoDate, realDate, clampTime, daysBetween, FIRST_YEAR, LAST_YEAR, MAX_TRIP_DAYS } from './dates.js';
+import { addDays } from './travel.js';
 import { t, LANGUAGES } from './i18n/index.js';
 
 export const MAX_BYTES = 20 * 1024 * 1024;
@@ -97,8 +98,11 @@ const str = (v, max = 200) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 160 && !UNSAFE.has(v);
 const num = (v) => (Number.isFinite(v) && Math.abs(v) <= 1e12 ? v : null);
 const positive = (v) => (num(v) > 0 ? v : null);
-const date = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-const time = (v) => (typeof v === 'string' && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? v : null);
+const date = (v) => (realDate(v) ? v : null);
+// A moment outside the years the app works with is not kept; `when` moves one in instead.
+const time = (v) => (typeof v === 'string' && v.length <= 40 && clampTime(v) === v ? v : null);
+const when = (v) => (typeof v === 'string' && v.length <= 40 ? clampTime(v) : null);
+const stamp = (v) => (Number.isFinite(v) && v >= Date.UTC(FIRST_YEAR, 0, 1) && v < Date.UTC(LAST_YEAR + 1, 0, 1) ? v : null);
 const currency = (v) => (typeof v === 'string' && /^[A-Z]{3}$/.test(v) ? v : null);
 const oneOf = (v, choices, fallback) => (choices.includes(v) ? v : fallback);
 
@@ -128,7 +132,10 @@ const source = (v) => (isObject(v) && str(v.pkg, 255) ? { pkg: str(v.pkg, 255), 
 function refundEntry(r) {
   if (!isObject(r) || !isId(r.id) || num(r.amount) === null) return null;
   const out = { id: r.id, amount: r.amount };
-  if (r.at !== undefined) out.at = typeof r.at === 'number' ? num(r.at) : str(r.at, 40);
+  if (r.at !== undefined) {
+    const at = typeof r.at === 'number' ? stamp(r.at) : time(r.at);
+    if (at !== null) out.at = at;
+  }
   if (r.currency !== undefined) out.currency = currency(r.currency);
   if (r.home !== undefined) out.home = num(r.home);
   if (r.source !== undefined) out.source = plain(r.source, 200, 2);
@@ -157,6 +164,20 @@ const isoTime = (v) => (time(v) && /^\d{4}-\d{2}-\d{2}T/.test(v) ? v : null);
 const ids = (v) => list(v, MAX_IDS).filter(isId);
 
 /** What undo needs to put a matched purchase back (import.js). */
+/** What undo needs to put a wallet entry back as a statement found it. */
+function cashChange(c) {
+  if (!isObject(c) || !isId(c.id) || !isId(c.row) || !isObject(c.before)) return null;
+  const b = c.before;
+  if (num(b.amount) === null || !currency(b.currency)) return null;
+  return {
+    id: c.id, row: c.row,
+    before: {
+      amount: b.amount, currency: b.currency, home: num(b.home),
+      ...(['same', 'rate', 'bank', 'manual'].includes(b.homeSource) ? { homeSource: b.homeSource } : {}),
+    },
+  };
+}
+
 function matchedChange(c) {
   if (!isObject(c) || !isId(c.id) || !isId(c.row) || !isObject(c.before)) return null;
   const b = c.before;
@@ -178,11 +199,14 @@ function importFile(f) {
     id: f.id, name: str(f.name, 200), at,
     counts: map(counts, 8, count),
     ids: ids(f.ids), matched: list(f.matched, MAX_IDS).map(matchedChange).filter(Boolean), refundRows: ids(f.refundRows),
+    ...(ids(f.cashIds).length ? { cashIds: ids(f.cashIds) } : {}),
+    ...(list(f.cashMatched, MAX_IDS).length ? { cashMatched: list(f.cashMatched, MAX_IDS).map(cashChange).filter(Boolean) } : {}),
   };
 }
 
 function purchase(p) {
-  const at = time(p.at);
+  // The money is kept; only an impossible date is moved.
+  const at = when(p.at);
   if (!isId(p.id) || !at || num(p.amount) === null || !currency(p.currency)) return null;
   const home = num(p.home);
   const nameFrom = source(p.nameFrom);
@@ -199,16 +223,55 @@ function purchase(p) {
     ...(p.kind === 'refund' ? { kind: 'refund' } : {}),
     ...(isId(p.rule) ? { rule: p.rule } : {}),
     ...(p.verified === true ? { verified: true } : {}),
+    ...(p.paidWith === 'cash' ? { paidWith: 'cash' } : {}),
   };
 }
 
+function cashEntry(e) {
+  const at = when(e.at);
+  if (!isId(e.id) || !at || num(e.amount) === null || !currency(e.currency)) return null;
+  const mergedFrom = list(e.mergedFrom, 100).filter(isId);
+  return {
+    id: e.id, at, amount: e.amount, currency: e.currency, home: num(e.home), tripId: isId(e.tripId) ? e.tripId : null,
+    source: oneOf(e.source, CASH_SOURCES, 'manual'), note: str(e.note, 1000),
+    ...(['same', 'rate', 'bank', 'manual'].includes(e.homeSource) ? { homeSource: e.homeSource } : {}),
+    ...(positive(e.fee) ? { fee: e.fee } : {}),
+    ...(isId(e.feeId) ? { feeId: e.feeId } : {}),
+    ...(str(e.place) ? { place: str(e.place) } : {}),
+    ...(str(e.pkg, 255) ? { pkg: str(e.pkg, 255) } : {}),
+    ...(mergedFrom.length ? { mergedFrom } : {}),
+  };
+}
+
+function goal(g) {
+  const kind = g.kind === 'total' ? 'total' : 'category';
+  if (!isId(g.id) || !positive(g.limit) || !date(g.from) || (kind === 'category' && !CATEGORIES.includes(g.category))) return null;
+  return {
+    id: g.id, kind, category: kind === 'total' ? null : g.category, period: 'month', limit: g.limit, from: g.from,
+    note: str(g.note, 200),
+  };
+}
+
+/** When a reminder was sent: a date, a date-time or a timestamp. */
+const sentAt = (v) => (typeof v === 'number' ? stamp(v) : time(v)) ?? undefined;
+
+/** The first of each id. */
+const unique = (items) => {
+  const seen = new Set();
+  return items.filter((x) => !seen.has(x.id) && seen.add(x.id));
+};
+
 function trip(x) {
   if (!isId(x.id) || !date(x.from) || !date(x.to)) return null;
+  // Turned round, or longer than any journey: brought within reason.
+  const from = x.from <= x.to ? x.from : x.to;
+  const last = x.from <= x.to ? x.to : x.from;
+  const to = daysBetween(from, last) < MAX_TRIP_DAYS ? last : addDays(from, MAX_TRIP_DAYS - 1);
   const settlements = list(x.settlements, 500).filter((s) => isObject(s) && isId(s.id) && isId(s.from) && isId(s.to)
     && Number.isSafeInteger(s.amount) && s.amount > 0 && currency(s.currency))
     .map((s) => ({ id: s.id, from: s.from, to: s.to, amount: s.amount, currency: s.currency, at: time(s.at) ?? '' }));
   return {
-    id: x.id, name: str(x.name, 100), from: x.from, to: x.to, budget: positive(x.budget),
+    id: x.id, name: str(x.name, 100), from, to, budget: positive(x.budget),
     dailyBudget: positive(x.dailyBudget), currency: currency(x.currency),
     ...(x.settlements === undefined ? {} : { settlements }),
   };
@@ -297,6 +360,13 @@ function sanitize(s) {
       keep: Number.isInteger(s.backup.keep) && s.backup.keep > 0 && s.backup.keep <= 60 ? s.backup.keep : 7,
     },
     billing: { product: str(s.billing.product, 100) || null, checkedAt: time(s.billing.checkedAt) },
+    cash: { entries: unique(objects(s.cash.entries, 50_000, cashEntry)) },
+    reminders: {
+      on: s.reminders.on === true, daysBefore: oneOf(s.reminders.daysBefore, REMINDER_DAYS, 3),
+      sent: map(s.reminders.sent, 5000, sentAt), off: list(s.reminders.off, 5000).map((x) => str(x)).filter(Boolean),
+    },
+    goals: unique(objects(s.goals, 100, goal)),
+    review: { seenYear: Number.isInteger(s.review.seenYear) && s.review.seenYear >= FIRST_YEAR && s.review.seenYear <= LAST_YEAR ? s.review.seenYear : null },
     settings: settings(s.settings),
   };
   return out;

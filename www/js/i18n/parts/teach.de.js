@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Tippe auf den Betrag, um zu sehen, was erfasst wird.',
   'teach.previewWords': 'Tippe auf mindestens ein Wort, das zeigt, um welche Art Nachricht es sich handelt.',
   'teach.previewFail': 'Aus dieser Auswahl lässt sich kein Format erstellen. Tippe andere Wörter an.',
+  'teach.isWithdrawal': 'Das wird als Bargeldabhebung gelesen: Sie kommt ins Bargeld-Portemonnaie und zählt nicht als Ausgabe. Lerne nur dann ein Format an, wenn das falsch ist, und lösche danach den Eintrag unter Bargeld.',
   'teach.looksFor': 'Sucht nach',
   'teach.slotAmount': 'Betrag',
   'teach.slotShop': 'Händler',

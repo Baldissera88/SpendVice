@@ -132,18 +132,19 @@ test('the listener is told about next month and the trips that start soon', () =
 
 test('every translatable Android string exists in every language', () => {
   const res = 'android/app/src/main/res';
-  const names = (dir, translatable) => [...read(`${res}/${dir}/strings.xml`).matchAll(/<string name="(\w+)"([^>]*)>/g)]
+  const list = (dir) => readdirSync(new URL(`../${res}/${dir}`, import.meta.url));
+  const names = (path, translatable) => [...read(`${res}/${path}`).matchAll(/<string name="(\w+)"([^>]*)>/g)]
     .filter(([, , rest]) => !translatable || !rest.includes('translatable="false"')).map((m) => m[1]).sort();
-  const wanted = names('values', true);
-  assert.deepEqual(wanted, ['budget_channel', 'listener_label']);
   // values-night is the dark theme, not a language.
   const languages = readdirSync(new URL(`../${res}`, import.meta.url)).filter((d) => /^values-/.test(d) && d !== 'values-night');
   assert.equal(languages.length, 7);
-  for (const dir of languages) assert.deepEqual(names(dir, false), wanted, dir);
-  const widget = (dir) => [...read(`${res}/${dir}/widget_strings.xml`).matchAll(/<string name="(\w+)"([^>]*)>/g)]
-    .filter(([, , rest]) => !rest.includes('translatable="false"')).map((m) => m[1]).sort();
-  assert.ok(widget('values').length);
-  for (const dir of languages) assert.deepEqual(widget(dir), widget('values'), dir);
+  // Every file in values/ that has something to translate: lint's MissingTranslation looks at all of them.
+  const files = list('values').filter((file) => names(`values/${file}`, true).length);
+  assert.deepEqual(files.sort(), ['quick_strings.xml', 'reminder_strings.xml', 'strings.xml', 'widget_strings.xml']);
+  assert.deepEqual(names('values/strings.xml', true), ['budget_channel', 'listener_label']);
+  for (const dir of languages) {
+    for (const file of files) assert.deepEqual(names(`${dir}/${file}`, false), names(`values/${file}`, true), `${dir}/${file}`);
+  }
 });
 
 test('the workflow publishes a release only for a build signed with the real key', () => {
@@ -165,4 +166,39 @@ test('the listener stores a purchase before it counts it as seen', () => {
   assert.match(java, /for \(String name : new String\[\] \{INBOX, RAW, RECORDED,/);
   const clearRaw = java.slice(java.indexOf('static synchronized void clearRaw'), java.indexOf('private static List<JSONObject> read'));
   assert.doesNotMatch(clearRaw, /RECORDED/);
+});
+
+test('every class in the manifest exists, and nothing is exported without need', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const dir = readdirSync(new URL('../android/app/src/main/java/dk/baldissera/spendvice/', import.meta.url));
+  const declared = [...manifest.matchAll(/<(activity|service|receiver)\b([^>]*)>/g)].map(([, kind, attrs]) => ({
+    kind, name: /android:name="\.(\w+)"/.exec(attrs)?.[1], exported: /android:exported="true"/.test(attrs),
+  }));
+  for (const { name } of declared) assert.ok(dir.includes(`${name}.java`), name);
+  assert.deepEqual(declared.filter((c) => c.exported).map((c) => c.name).sort(),
+    ['AddTileService', 'MainActivity', 'PurchaseListener', 'SpendWidgetProvider', 'SpendWidgetWideProvider']);
+  const permissions = [...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(permissions).size, permissions.length);
+  assert.ok(permissions.includes('android.permission.RECEIVE_BOOT_COMPLETED'));
+});
+
+test('a tap on the tile is not followed again after Android restores the app', () => {
+  const java = (name) => read(`android/app/src/main/java/dk/baldissera/spendvice/${name}.java`);
+  const activity = java('MainActivity');
+  assert.match(activity, /savedInstanceState != null[^\n]*putExtra\(QuickPlugin\.EXTRA_HANDLED, true\)/);
+  assert.ok(activity.indexOf('EXTRA_HANDLED') < activity.indexOf('super.onCreate'));
+  assert.match(java('QuickPlugin'), /FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY[\s\S]*getBooleanExtra\(EXTRA_HANDLED[\s\S]*putExtra\(EXTRA_HANDLED/);
+  assert.doesNotMatch(java('QuickPlugin'), /SavedStateRegistry/);
+});
+
+test('the stand-in phone keeps the listener order: a taught format comes before the withdrawal reader', async () => {
+  const { Rules } = await import('../www/js/native/rules.js');
+  local.clear();
+  await Rules.setRules({ rules: [{ id: 'r1' }] });
+  const claims = { purchase: { ruleId: 'r1', purchase: { amount: 5, currency: 'DKK', merchant: 'Corner Deli' } }, skip: { ruleId: 'r1', purchase: null } };
+  Rules.emulate((rules, pkg, title) => claims[title] ?? null);
+  for (const title of ['purchase', 'skip', 'other']) {
+    window.__spendFake.notify({ pkg: 'com.example.bank', title, kind: 'cash', amount: 500, currency: 'DKK' });
+  }
+  assert.deepEqual(waiting().map((i) => [i.title, i.kind]), [['purchase', undefined], ['other', 'cash']]);
 });

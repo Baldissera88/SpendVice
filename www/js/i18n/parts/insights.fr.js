@@ -31,6 +31,7 @@ export default {
   'insights.cat.travel': 'voyages et hôtels',
   'insights.cat.subs': 'abonnements',
   'insights.cat.transfer': 'virements',
+  'insights.cat.fees': 'frais',
   'insights.cat.other': 'dépenses diverses',
   'insights.before': 'Semaine d’avant',
   'insights.average.one': 'Moyenne sur {n} semaine',

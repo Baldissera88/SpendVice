@@ -18,7 +18,10 @@ How last week compared with the weeks before, your biggest purchase, top categor
 ALSO INCLUDED
 • Categories that remember your choice
 • Month and trip budgets with alerts
-• Manual entry for cash
+• Cash wallet: withdrawals are kept apart from spending, and you can count what is left
+• Add a purchase from a Quick Settings tile or by holding the app icon
+• Renewal reminders before a subscription is charged (Pro)
+• Spending goals and a year in review (Pro)
 • CSV export and a backup file
 • Teach it a bank it does not know: tap the amount and the shop once
 • Refunds taken off the purchase they belong to
@@ -40,8 +43,8 @@ GOOD TO KNOW
 • Android only.
 
 FREE AND PRO
-Free: automatic logging, conversion, categories, one active trip and a month budget.
-Pro: unlimited trips, splitting, subscriptions, weekly insight, CSV export and budget alerts. Pro also has bank statement import and the home screen widget.
+Free: automatic logging, conversion, categories, one active trip, a month budget, the cash wallet and quick add.
+Pro: unlimited trips, splitting, subscriptions, weekly insight, CSV export and budget alerts. Pro also has bank statement import and the home screen widget, renewal reminders, spending goals and the year in review.
 During early access every Pro feature is unlocked and the app takes no payment.
 
 Languages: English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese.

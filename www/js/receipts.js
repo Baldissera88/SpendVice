@@ -8,6 +8,7 @@ import { sum, onDay, inMonth, inTrip, activeTrips } from './totals.js';
 import { tripStats, addDays } from './travel.js';
 import { can } from './pro.js';
 import { saveState } from './store.js';
+import { hasUnsavedInput } from './ui.js';
 import { isoDate, monthOf } from './dates.js';
 import { t, locale, fmtMoney } from './i18n/index.js';
 
@@ -121,7 +122,7 @@ onChanged.push(async (ctx) => {
 /** Goes to the purchase of a tapped receipt, if there is one waiting. */
 async function follow() {
   const { id } = await Widget.takeLink();
-  if (id && PURCHASE_ID.test(id)) location.hash = `purchases/${encodeURIComponent(id)}`;
+  if (id && PURCHASE_ID.test(id) && !hasUnsavedInput()) location.hash = `purchases/${encodeURIComponent(id)}`;
 }
 
 onBoot.push(async (ctx) => {

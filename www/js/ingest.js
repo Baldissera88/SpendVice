@@ -3,8 +3,9 @@
 
 import { categorize, merchantKey } from './categories.js';
 import { convert, estimateRatesFor, rateFor, toHome, round2 } from './money.js';
-import { isoDate } from './dates.js';
+import { isoDate, clampTime } from './dates.js';
 import { applyRefund, mergeRefunds, settle } from './refunds.js';
+import { applyCash, priceCash, isFeeNotice } from './cash.js';
 import { similarity } from './import.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
@@ -123,6 +124,17 @@ function findTwin(candidate, state) {
   return best;
 }
 
+/** The fee of a withdrawal that `fresh`, a notice of its own, tells about again, or null. */
+function feeRecorded(state, fresh) {
+  if (!isFeeNotice(fresh)) return null;
+  const at = Date.parse(fresh.at);
+  const fees = new Set(state.cash.entries.map((e) => e.feeId).filter(Boolean));
+  return state.purchases.find((p) => fees.has(p.id) && p.id.startsWith('fee-') && p.currency === fresh.currency
+    && same(p.amount, fresh.amount) && Math.abs(Date.parse(p.at) - at) <= WINDOW_MS
+    // One notice each.
+    && p.mergedFrom.length === 1) ?? null;
+}
+
 export function ingest(state, items) {
   let added = 0;
   let merged = 0;
@@ -135,10 +147,21 @@ export function ingest(state, items) {
       applyRefund(state, item);
       continue;
     }
+    // A cash withdrawal moves money to the wallet and is never a purchase.
+    if (item.kind === 'cash') {
+      applyCash(state, item);
+      continue;
+    }
     const fresh = fromItem(item, state);
     const repeat = repeatOf(fresh, state);
     if (repeat) {
       repeat.mergedFrom.push(item.id);
+      merged++;
+      continue;
+    }
+    // The bank's own notice about a fee that came with the withdrawal is that fee.
+    if (feeRecorded(state, fresh)) {
+      feeRecorded(state, fresh).mergedFrom.push(item.id);
       merged++;
       continue;
     }
@@ -151,6 +174,7 @@ export function ingest(state, items) {
       added++;
     }
   }
+  priceCash(state);
   return { added, merged };
 }
 
@@ -164,7 +188,8 @@ export function alreadyRecorded(state, items) {
   const { home } = state.settings;
   const seen = new Set(state.purchases.flatMap((p) => p.mergedFrom));
   const taken = new Set(state.purchases.filter((p) => p.mergedFrom.some((id) => String(id).startsWith('rule-'))));
-  const open = state.purchases.filter((p) => p.kind !== 'refund' && (!p.source || p.source.pkg === 'statement'));
+  // Cash leaves no bank notification.
+  const open = state.purchases.filter((p) => p.kind !== 'refund' && p.paidWith !== 'cash' && (!p.source || p.source.pkg === 'statement'));
   const rest = [];
   const claimed = [];
   for (const item of [...items].sort((a, b) => a.postedAt - b.postedAt)) {
@@ -262,8 +287,10 @@ export function applyRates(state) {
 /**
  * Saves the edit sheet. `id` is null for a new manual purchase. `home` is only
  * given when the user changed the home-currency field: a number, or null to recalculate.
+ * `paidWith` is 'cash', '' for not cash, or left out to keep it.
  */
-export function saveEdit(state, id, { at, merchant, category, amount, currency, note, home }) {
+export function saveEdit(state, id, { at, merchant, category, amount, currency, note, home, paidWith }) {
+  at = clampTime(at) ?? new Date().toISOString();
   let p = state.purchases.find((x) => x.id === id);
   const isNew = !p;
   if (isNew) {
@@ -280,6 +307,8 @@ export function saveEdit(state, id, { at, merchant, category, amount, currency, 
     amount = -Math.abs(amount);
     if (Number.isFinite(home)) home = -Math.abs(home);
   }
+  if (paidWith === 'cash') p.paidWith = 'cash';
+  else if (paidWith !== undefined) delete p.paidWith;
   const before = p.category;
   Object.assign(p, { at, amount, currency, note: note.trim(), merchant: merchant.trim() });
 
@@ -305,5 +334,7 @@ export function saveEdit(state, id, { at, merchant, category, amount, currency, 
     p.homeSource = 'rate';
     convert(p, state, dayOf(p));
   }
-  return settle(p);
+  settle(p);
+  priceCash(state);
+  return p;
 }

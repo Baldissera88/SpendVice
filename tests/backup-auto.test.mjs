@@ -151,7 +151,7 @@ test('prototype keys and damaged entries are dropped', () => {
 test('files that are not a backup, too new or too big are refused', async () => {
   for (const [text, wanted] of [
     ['', 'invalid'], ['not json', 'invalid'], ['[]', 'foreign'], ['null', 'foreign'], ['{"app":"other","v":3,"state":{}}', 'foreign'],
-    [wrap(sample(), { v: 4 }), 'newer'], [wrap({ ...sample(), v: 9 }), 'newer'],
+    [wrap(sample(), { v: 5 }), 'newer'], [wrap({ ...sample(), v: 9 }), 'newer'],
     [wrap(null), 'foreign'], [wrap({ v: 3 }), 'invalid'], [wrap({ v: 3, purchases: 'x' }), 'invalid'],
     [wrap({ v: 3, purchases: [], trips: {} }), 'invalid'],
     [wrap({ v: 3, purchases: [{ id: 'a', at: AT, amount: 1, currency: { toString: 1 } }] }), 'invalid'],

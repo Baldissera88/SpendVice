@@ -17,7 +17,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34]
+        # 26 is the oldest Android the app supports.
+        include:
+          - { api: '26', target: google_apis }
+          - { api: '34', target: google_apis }
+          - { api: '36', target: google_apis }
+          - { api: '37.0', target: google_apis_ps16k }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,8 +81,13 @@ jobs:
           adb logcat -v threadtime > "$out/logcat.txt" &
           logger=$!
 
+          echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk)"
+          adb shell dumpsys webviewupdate | grep -i "current webview" || true
+
           cd "$GITHUB_WORKSPACE/android"
-          ./gradlew --no-daemon connectedDebugAndroidTest || status=1
+          # UpgradeTest needs the 2.0.0 app and runs on its own below.
+          ./gradlew --no-daemon connectedDebugAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.notClass=dk.baldissera.spendvice.UpgradeTest || status=1
 
           echo "=== Upgrade from 2.0.0 ==="
           run() {
@@ -128,7 +138,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           disable-animations: true

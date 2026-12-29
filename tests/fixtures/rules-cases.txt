@@ -1,0 +1,724 @@
+# Cases for the taught formats, read by tests/rules.test.mjs and UserRulesCases.java.
+# A "teach" block is one example and what was tapped: the web app must make exactly this rule.
+# Every block: the rule must read the title and text as "expect" says.
+# expect: none | <rule> ignore | <rule> <amount> <currency> <home or -> |<shop>
+
+== teach bank
+home DKK
+title Card payment
+text You paid 530,75 DKK (790,00 SEK) at Hotel Eksempel
+pick {"home":"DKK","kind":"purchase"}
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 790.00 SEK 530.75 |Hotel Eksempel
+
+== bank: same text
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 530,75 DKK (790,00 SEK) at Hotel Eksempel
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 790.00 SEK 530.75 |Hotel Eksempel
+
+== bank: domestic, no bracket
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 45,00 DKK at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 45.00 DKK - |Corner Deli
+
+== bank: other case
+home DKK
+pkg com.example.bank
+title CARD PAYMENT
+text YOU PAID 45,00 DKK AT CORNER DELI
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 45.00 DKK - |CORNER DELI
+
+== bank: trailing sentence
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 45,00 DKK at Corner Deli. Balance 500,00 DKK
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 45.00 DKK - |Corner Deli
+
+== bank: thousands
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 12.345,50 DKK (18.000,00 SEK) at 7-Eleven Vest
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 18000.00 SEK 12345.50 |7-Eleven Vest
+
+== bank: non-breaking spaces
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 45,00 DKK at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect bank 45.00 DKK - |Corner Deli
+
+== bank: other currency
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid € 12,00 at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: declined
+home DKK
+pkg com.example.bank
+title Card payment
+text Your payment of 45,00 DKK at Corner Deli was declined
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: declined after
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 45,00 DKK at Corner Deli - declined
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: money in
+home DKK
+pkg com.example.bank
+title Card payment
+text You received 45,00 DKK from Alex
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: incoming plus
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid +45,00 DKK at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: other title
+home DKK
+pkg com.example.bank
+title Statement ready
+text You paid 45,00 DKK at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: other app
+home DKK
+pkg com.example.other
+title Card payment
+text You paid 45,00 DKK at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: no amount
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== bank: a date is no amount
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 12.03.2026 at Corner Deli
+rule bank com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect none
+
+== teach wallet
+home DKK
+title Corner Deli
+text 105,00 SEK with Lønkonto
+pick {"home":"DKK","kind":"purchase"}
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect wallet 105.00 SEK - |Corner Deli
+
+== wallet: other shop and account
+home DKK
+pkg com.example.bank
+title Kiosk Vest
+text 12,00 DKK with Opsparing
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect wallet 12.00 DKK - |Kiosk Vest
+
+== wallet: emoji title
+home DKK
+pkg com.example.bank
+title ☕ Kaffebar Nord
+text 39 kr with Lønkonto
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect wallet 39.00 DKK - |Kaffebar Nord
+
+== wallet: shop with a full stop
+home DKK
+pkg com.example.bank
+title Booking.com
+text 900 SEK with Lønkonto
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect wallet 900.00 SEK - |Booking.com
+
+== wallet: not this shape
+home DKK
+pkg com.example.bank
+title Alex Eksempel
+text 12,00 DKK from Alex
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect none
+
+== wallet: text goes first
+home DKK
+pkg com.example.bank
+title Corner Deli
+text Paid 12,00 DKK with Lønkonto
+rule wallet com.example.bank purchase -
+rtitle {shop}{end}
+rtext {amount} {currency}{other} with
+expect none
+
+== teach kort
+home SEK
+title Eksempel Bank
+text Köp 129,00 kr Mataffären Exempel, kort *1234
+pick {"home":"SEK","kind":"purchase","shop":{"src":"text","from":3,"to":4}}
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect kort 129.00 SEK - |Mataffären Exempel
+
+== kort: other amount and card
+home SEK
+pkg com.example.bank
+title Eksempel Bank
+text Köp 1 045,50 kr Kiosk Exempel, kort *9999
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect kort 1045.50 SEK - |Kiosk Exempel
+
+== kort: more after
+home SEK
+pkg com.example.bank
+title Eksempel Bank
+text Köp 45 kr Bageriet, kort *1234. Saldo 4 000 kr
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect kort 45.00 SEK - |Bageriet
+
+== kort: krone at another home
+home NOK
+pkg com.example.bank
+title Eksempel Bank
+text Köp 45 kr Bageriet, kort *1234
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect kort 45.00 NOK - |Bageriet
+
+== kort: amount and code
+home SEK
+pkg com.example.bank
+title Eksempel Bank
+text Köp 45,- SEK Bageriet, kort *1
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect kort 45.00 SEK - |Bageriet
+
+== kort: no purchase word
+home SEK
+pkg com.example.bank
+title Eksempel Bank
+text Insättning 45 kr Lön, kort *1234
+rule kort com.example.bank purchase -
+rtitle Eksempel Bank
+rtext Köp {amount} {currency}{other} {shop}{stop}, kort
+expect none
+
+== teach german
+home EUR
+title Unbekannte Bank
+text Zahlung über 12,50 € an Bäckerei Beispiel
+pick {"home":"EUR","kind":"purchase"}
+rule german com.example.bank purchase -
+rtitle Unbekannte Bank
+rtext Zahlung über {amount} {currency}{other} an {shop}
+expect german 12.50 EUR - |Bäckerei Beispiel
+
+== german: abbreviation in the name
+home EUR
+pkg com.example.bank
+title Unbekannte Bank
+text Zahlung über 1.203,00 € an St. Beispiel Apotheke. Danke
+rule german com.example.bank purchase -
+rtitle Unbekannte Bank
+rtext Zahlung über {amount} {currency}{other} an {shop}
+expect german 1203.00 EUR - |St. Beispiel Apotheke
+
+== german: upper case umlauts
+home EUR
+pkg com.example.bank
+title UNBEKANNTE BANK
+text ZAHLUNG ÜBER 3,00 € AN KIOSK
+rule german com.example.bank purchase -
+rtitle Unbekannte Bank
+rtext Zahlung über {amount} {currency}{other} an {shop}
+expect german 3.00 EUR - |KIOSK
+
+== german: rejected
+home EUR
+pkg com.example.bank
+title Unbekannte Bank
+text Zahlung über 12,50 € an Kiosk abgelehnt
+rule german com.example.bank purchase -
+rtitle Unbekannte Bank
+rtext Zahlung über {amount} {currency}{other} an {shop}
+expect none
+
+== german: dollar sign
+home EUR
+pkg com.example.bank
+title Unbekannte Bank
+text Zahlung über $5.00 an Kiosk
+rule german com.example.bank purchase -
+rtitle Unbekannte Bank
+rtext Zahlung über {amount} {currency}{other} an {shop}
+expect none
+
+== teach chinese
+home DKK
+title 交易提醒
+text 您尾号1234的卡消费人民币35.00元，商户：示例咖啡
+pick {"home":"DKK","kind":"purchase"}
+rule chinese com.example.bank purchase -
+rtitle 交易提醒
+rtext 您尾号{number}的卡消费{cur}{amount}{currency}{other}, 商户:{shop}
+expect chinese 35.00 CNY - |示例咖啡
+
+== chinese: other amount and shop
+home DKK
+pkg com.example.bank
+title 交易提醒
+text 您尾号9876的卡消费人民币1,280.50元，商户：示例超市
+rule chinese com.example.bank purchase -
+rtitle 交易提醒
+rtext 您尾号{number}的卡消费{cur}{amount}{currency}{other}, 商户:{shop}
+expect chinese 1280.50 CNY - |示例超市
+
+== chinese: refused
+home DKK
+pkg com.example.bank
+title 交易提醒
+text 您尾号9876的卡消费人民币5.00元失败，商户：示例超市
+rule chinese com.example.bank purchase -
+rtitle 交易提醒
+rtext 您尾号{number}的卡消费{cur}{amount}{currency}{other}, 商户:{shop}
+expect none
+
+== chinese: no shop label
+home DKK
+pkg com.example.bank
+title 交易提醒
+text 您尾号9876的卡消费人民币5.00元
+rule chinese com.example.bank purchase -
+rtitle 交易提醒
+rtext 您尾号{number}的卡消费{cur}{amount}{currency}{other}, 商户:{shop}
+expect none
+
+== teach shopfirst
+home DKK
+title Eksempel Bank
+text Corner Deli 45,00 DKK
+pick {"home":"DKK","kind":"purchase","shop":{"src":"text","from":0,"to":1}}
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect shopfirst 45.00 DKK - |Corner Deli
+
+== shopfirst: other shop
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Netto Vest 9 DKK
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect shopfirst 9.00 DKK - |Netto Vest
+
+== shopfirst: digits in the name
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Cafe 7 Vest 45,00 DKK
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect shopfirst 45.00 DKK - |Cafe 7 Vest
+
+== shopfirst: refund
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Refund from Netto 9 DKK
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect none
+
+== shopfirst: balance
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Saldo 9,00 DKK
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect none
+
+== shopfirst: more after the amount
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Netto 9 DKK has arrived
+rule shopfirst com.example.bank purchase -
+rtitle Eksempel Bank
+rtext {shop} {amount} {currency}{other}{end}
+expect none
+
+== teach intitle
+home DKK
+title You spent 45 kr
+text at Corner Deli
+pick {"home":"DKK","kind":"purchase"}
+rule intitle com.example.bank purchase -
+rtitle You spent {amount} {currency}{other}
+rtext at {shop}
+expect intitle 45.00 DKK - |Corner Deli
+
+== intitle: other
+home DKK
+pkg com.example.bank
+title You spent 1.000 kr
+text at Kiosk Vest
+rule intitle com.example.bank purchase -
+rtitle You spent {amount} {currency}{other}
+rtext at {shop}
+expect intitle 1000.00 DKK - |Kiosk Vest
+
+== teach brackets
+home DKK
+title Card payment
+text You paid 790,00 SEK (530,75 DKK) at Hotel Eksempel
+pick {"home":"DKK","kind":"purchase"}
+rule brackets com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect brackets 790.00 SEK 530.75 |Hotel Eksempel
+
+== brackets: home tapped either way
+home DKK
+pkg com.example.bank
+title Card payment
+text You paid 100,00 SEK (67,00 DKK) at Kiosk
+rule brackets com.example.bank purchase -
+rtitle Card payment
+rtext You paid {amount} {currency} {other} at {shop}
+expect brackets 100.00 SEK 67.00 |Kiosk
+
+== teach noshop
+home DKK
+title Card
+text Charged 20.00 USD today
+pick {"home":"DKK","kind":"purchase","shop":"none"}
+rule noshop com.example.bank purchase -
+rtitle Card
+rtext Charged {amount} {currency}{other}
+expect noshop 20.00 USD - |
+
+== noshop: other
+home DKK
+pkg com.example.bank
+title Card
+text Charged 7.50 USD today
+rule noshop com.example.bank purchase -
+rtitle Card
+rtext Charged {amount} {currency}{other}
+expect noshop 7.50 USD - |
+
+== noshop: not a number
+home DKK
+pkg com.example.bank
+title Card
+text Charged 7X50 USD today
+rule noshop com.example.bank purchase -
+rtitle Card
+rtext Charged {amount} {currency}{other}
+expect none
+
+== teach reserved
+home DKK
+title Eksempel Bank
+text Reserved 500,00 DKK at Hotel Eksempel
+pick {"home":"DKK","kind":"ignore"}
+rule reserved com.example.bank ignore -
+rtitle Eksempel Bank
+rtext Reserved
+expect reserved ignore
+
+== reserved: other amount
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Reserved 9 DKK at Kiosk
+rule reserved com.example.bank ignore -
+rtitle Eksempel Bank
+rtext Reserved
+expect reserved ignore
+
+== reserved: a purchase
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text You paid 9 DKK at Kiosk
+rule reserved com.example.bank ignore -
+rtitle Eksempel Bank
+rtext Reserved
+expect none
+
+== reserved: other app
+home DKK
+pkg com.example.other
+title Eksempel Bank
+text Reserved 9 DKK at Kiosk
+rule reserved com.example.bank ignore -
+rtitle Eksempel Bank
+rtext Reserved
+expect none
+
+== hand: regex characters and braces are plain text
+home DKK
+pkg com.example.bank
+title Card
+text Paid (.*)+ {x} [a-z] 45,00 kr
+rule hand com.example.bank purchase -
+rtitle Card
+rtext Paid (.*)+ {{x}} [a-z] {amount} {currency}
+expect hand 45.00 DKK - |
+
+== hand: regex characters do not work as a pattern
+home DKK
+pkg com.example.bank
+title Card
+text Paid anything {x} a 45,00 kr
+rule hand com.example.bank purchase -
+rtitle Card
+rtext Paid (.*)+ {{x}} [a-z] {amount} {currency}
+expect none
+
+== hand: a fixed currency replaces the written one
+home DKK
+pkg com.example.bank
+title Card
+text Spent 45 kr at Kiosk
+rule hand com.example.bank purchase SEK
+rtitle Card
+rtext Spent {amount} {currency} at {shop}
+expect hand 45.00 SEK - |Kiosk
+
+== hand: the amount without any currency is in the picked one
+home DKK
+pkg com.example.bank
+title Card
+text Spent 1,23,456.50 at Kiosk
+rule hand com.example.bank purchase INR
+rtitle
+rtext Spent {amount} at {shop}
+expect hand 123456.50 INR - |Kiosk
+
+== hand: an unknown slot makes the rule unusable
+home DKK
+pkg com.example.bank
+title Card
+text Spent 45 kr
+rule hand com.example.bank purchase -
+rtitle Card
+rtext Spent {amount} {regex}
+expect none
+
+== anchor: dkk swallows nothing
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Paid 45,00 DKK at Netto
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}DKK
+expect none
+
+== anchor: dkk taught here
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Paid 45,00 DKK at Netto
+rule anchor com.example.bank ignore -
+rtitle 
+rtext {any}DKK
+expect anchor ignore
+
+== anchor: card word
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Betalt 45 kr med kort
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}kort
+expect none
+
+== anchor: card word taught here
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Betalt 45 kr med kort
+rule anchor com.example.bank ignore -
+rtitle 
+rtext {any}kort
+expect anchor ignore
+
+== anchor: generic words only
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Card payment 45 DKK
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}card payment
+expect none
+
+== anchor: a piece of a generic word
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Card transaction 45 DKK
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}ransactio
+expect none
+
+== anchor: currency words
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text 45 euro 300 kroner
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}euro{any}kroner
+expect none
+
+== anchor: the title alone is no anchor
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Paid 45 kr at Netto
+rule anchor com.example.bank ignore - shared
+rtitle Eksempel Bank
+rtext {any}kr
+expect none
+
+== anchor: one long word
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Reserved 9 DKK at Kiosk
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}Reserved
+expect anchor ignore
+
+== anchor: two words
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text Pre order 9 DKK at Kiosk
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}pre order
+expect anchor ignore
+
+== anchor: two short words
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text on hy 9 DKK
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}on hy
+expect none
+
+== anchor: chinese generic
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text 您尾号1234的卡消费人民币35.00元
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}消费人民币
+expect none
+
+== anchor: chinese own words
+home DKK
+pkg com.example.bank
+title Eksempel Bank
+text 您的预授权冻结人民币35.00元
+rule anchor com.example.bank ignore - shared
+rtitle 
+rtext {any}预授权冻结
+expect anchor ignore

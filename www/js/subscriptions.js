@@ -8,6 +8,7 @@ import { categorize, merchantKey } from './categories.js';
 import { isoDate, daysBetween } from './dates.js';
 import { round2 } from './money.js';
 import { can } from './pro.js';
+import { net } from './refunds.js';
 
 export const CADENCES = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
@@ -162,7 +163,7 @@ function byShop(state, today) {
   const shops = new Map();
   for (const p of [...state.purchases].sort((a, b) => a.at.localeCompare(b.at))) {
     const date = isoDate(p.at);
-    if (!p.merchant.trim() || !(p.amount > 0) || date > today) continue;
+    if (!p.merchant.trim() || !(p.amount > 0) || net(p) === 0 || date > today) continue;
     const key = normalizeMerchant(p.merchant);
     const base = p.catManual ? p.category : categorize(p.merchant, p.source, state.merchantCategory);
     if (!shops.has(key)) shops.set(key, []);

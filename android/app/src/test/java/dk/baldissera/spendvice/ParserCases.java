@@ -63,6 +63,17 @@ public final class ParserCases {
 
     static {
         buy("Netto", "129,00 kr. med Visa •••• 1234", 129, "DKK", "Netto");
+        // Words about refunds, returns and credit that do not make a purchase into money back.
+        buyAt("USD", "Sample Bank", "You made a $20.00 transaction at Sample Mart. Available credit of $480.00",
+            20, "USD", "Sample Mart");
+        buyAt("GBP", "Sample Bank", "Purchase of £20.00 at Sample Mart. Remaining credit of £480.00", 20, "GBP", "Sample Mart");
+        buyAt("USD", "Sample Bank", "Card purchase $12.50 at Cafe Uno. Annual card credit applies", 12.5, "USD", "Cafe Uno");
+        buyAt("SEK", "Banken", "Kortköp 99,00 kr på Sample Livs. Retur från Exempelstad", 99, "SEK", "Sample Livs");
+        buy("Eksempel Bank", "Kortkøb 100,00 kr. hos Retur fra Byen", 100, "DKK", "Retur fra Byen");
+        buyAt("EUR", "Banque Exemple", "Paiement de 45,00 € chez Assurance Annulation Exemple", 45, "EUR",
+            "Assurance Annulation Exemple");
+        buyAt("CNY", "示例银行", "支付成功 ¥35.00 示例咖啡 本单返现¥0.50", 35, "CNY", "");
+        buyAt("USD", "Sample Bank", "You paid $20.00 at Return of the Example", 20, "USD", "Return of the Example");
         buy("Kaffebaren", "kr. 129,00", 129, "DKK", "Kaffebaren");
         buy("Google Wallet", "DKK 129.00 hos Bageriet Solsikken", 129, "DKK", "Bageriet Solsikken");
         buy("Pressbyrån Malmö", "SEK 1.299,50 med Mastercard ••99", 1299.5, "SEK", "Pressbyrån Malmö");

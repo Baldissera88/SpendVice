@@ -1,0 +1,18 @@
+/* Styles for refund. */
+
+.refund-badge {
+  display: inline-block; max-width: 100%; margin-top: 2px; padding: 1px 8px; border-radius: var(--r-pill);
+  background: var(--surface-2); color: var(--done); font-size: var(--t-small); font-weight: 650; overflow-wrap: anywhere;
+}
+.purchase:has(.refund-badge.full) .sum strong { text-decoration: line-through; color: var(--muted); }
+.purchase:has(.refund-badge.loose) .sum strong { color: var(--done); }
+
+.refund-box { margin: 0 0 14px; }
+.refund-box > :last-child { margin-bottom: 0; }
+.refund-box h3 { margin-bottom: var(--s1); }
+.refund-form { margin-top: var(--s3); }
+.refund-list { list-style: none; padding: 0; margin: 0 0 var(--s2); }
+.refund-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.refund-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.refund-list strong, .refund-list small { display: block; font-variant-numeric: tabular-nums; }
+.refund-list small { color: var(--muted); font-size: var(--t-small); }

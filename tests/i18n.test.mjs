@@ -68,6 +68,16 @@ test('feature files only hold keys of their own namespace', async () => {
   }
 });
 
+test('a feature file never replaces a text of the core files', async () => {
+  for (const code of LANGUAGES) {
+    const { default: core } = await import(`../www/js/i18n/${code}.js`);
+    for (const part of PARTS) {
+      const { default: dict } = await import(`../www/js/i18n/parts/${part}.${code}.js`);
+      assert.deepEqual(Object.keys(dict).filter((key) => key in core), [], `${part}.${code}.js`);
+    }
+  }
+});
+
 test('the language follows the device unless one is picked', () => {
   setLocale('system', ['it-IT', 'de-AT', 'en-US']);
   assert.deepEqual([language(), locale()], ['de', 'de-AT']);

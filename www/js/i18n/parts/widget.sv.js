@@ -1,0 +1,17 @@
+export default {
+  'widget.title': 'Widget på startskärmen',
+  'widget.intro': 'Dagens och månadens utgifter på startskärmen. Under en resa visas även vad som är kvar i dag.',
+  'widget.hide': 'Dölj belopp i widgeten',
+  'widget.hideHint': 'Widgeten visar då •••• i stället för siffror.',
+  'widget.howTitle': 'Så lägger du till den',
+  'widget.how1': 'Håll fingret på en tom yta på startskärmen.',
+  'widget.how2': 'Välj Widgetar och leta upp SpendVice.',
+  'widget.how3': 'Dra den lilla (2×1) eller den stora (4×2) widgeten till startskärmen.',
+  'widget.how4': 'Du kan ändra storlek efteråt genom att hålla fingret på den.',
+  'widget.privacy': 'Alla som ser din startskärm ser vad widgeten visar. Slå på ”Dölj belopp” om det spelar roll för dig.',
+  'widget.today': 'I dag',
+  'widget.month': 'Denna månad',
+  'widget.left': 'Kvar i dag',
+  'widget.over': 'Över i dag',
+  'widget.hidden': 'belopp dolt',
+};

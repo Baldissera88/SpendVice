@@ -24,7 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Everything the listener and the plugin share: the purchases waiting for the web app,
+ * Everything the listener and the plugin share: the purchases and refunds waiting for the web app,
  * a short log of seen notifications, the watched apps and the budget.
  * All access goes through synchronized static methods.
  */
@@ -254,7 +254,7 @@ final class Inbox {
         // Purchases the web app has not collected yet are not part of its sums. It collects
         // before it sends a budget, so those already delivered are counted by it.
         for (JSONObject item : read(context, INBOX)) {
-            if (item.optBoolean("twin") || item.has(DELIVERED)) continue;
+            if (item.optBoolean("twin") || item.has(DELIVERED) || isRefund(item)) continue;
             addSpend(budget, valueInHome(budget, item), item.optLong("postedAt"));
         }
         editor.putString(BUDGET, budget.toString()).apply();
@@ -401,6 +401,16 @@ final class Inbox {
         return text.replace("{pct}", String.valueOf((int) Math.floor(pct)));
     }
 
+    private static boolean isRefund(JSONObject item) {
+        return "refund".equals(item.optString("kind"));
+    }
+
+    private static void queue(Context context, JSONObject item) throws IOException {
+        List<JSONObject> items = read(context, INBOX);
+        items.add(item);
+        write(context, INBOX, items);
+    }
+
     /**
      * Puts a new purchase in the inbox, counts it against the budget and returns the warnings
      * to show. Each period warns once at 80 % and once at 100 %. Returns null, and stores
@@ -408,6 +418,16 @@ final class Inbox {
      */
     private static List<String> addPurchase(Context context, JSONObject item, String notificationKey, boolean canAlert)
             throws IOException, JSONException {
+        // Money back is only passed on: no pairing with other apps and nothing added to the budget.
+        if (isRefund(item)) {
+            queue(context, item);
+            try {
+                remember(context, notificationKey);
+            } catch (IOException error) {
+                Log.w(TAG, "Could not note the notification", error);
+            }
+            return new ArrayList<>();
+        }
         JSONObject budget = budget(context);
         String[] recent = new String[1];
         int before = seenBefore(context, budget, item, recent);
@@ -418,9 +438,7 @@ final class Inbox {
         boolean twin = before == TWIN;
         // The web app still gets both notifications and joins them.
         item.put("twin", twin);
-        List<JSONObject> items = read(context, INBOX);
-        items.add(item);
-        write(context, INBOX, items);
+        queue(context, item);
         // Only now that the purchase is stored does it count as seen.
         prefs(context).edit().putString(RECENT, recent[0]).apply();
         try {

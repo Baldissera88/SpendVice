@@ -8,6 +8,7 @@ import { t, tn, fmtNumber, fmtDate, fmtMoney } from '../i18n/index.js';
 import { can, proLock } from '../pro.js';
 import { weekInsight, hasUnseenWeek, weekOf, lastWeek, addDays, monthTrend } from '../insights.js';
 import { findSubscriptions, subscriptionTotals } from '../subscriptions.js';
+import { net } from '../refunds.js';
 import { pendingNote, catGlyph } from './common.js';
 import { editPurchase } from './edit.js';
 
@@ -81,7 +82,7 @@ function weekCard(ctx) {
         c.change === null ? null : h('small', { class: `delta numbers ${trendClass(c.change)}` }, t('insights.change', { amount: signed(ctx, c.change) }))))),
     ] : null,
     h('ul', { class: 'facts' },
-      week.biggest ? fact(t('insights.biggest'), ctx.money(week.biggest.home),
+      week.biggest ? fact(t('insights.biggest'), ctx.money(net(week.biggest)),
         `${week.biggest.merchant || t('common.unknownShop')} · ${fmtDate(week.biggest.at, { weekday: 'short' })}`,
         () => editPurchase(ctx, week.biggest)) : null,
       week.shop ? fact(t('insights.shop'), week.shop.name,

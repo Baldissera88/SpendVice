@@ -148,10 +148,10 @@ public final class PurchaseParser {
         "declined|failed|rejected|afvist|mislykk|nekad|misslyck|avvist|abgelehnt|fehlgeschlagen|rechazad|denegad|refusé|échoué|失败", FLAGS);
 
     // Google Wallet style: the title is the shop and the text is "<amount> with <the user's name for the card>".
-    private static final Pattern WALLET = Pattern.compile(
+    static final Pattern WALLET = Pattern.compile(
         "^" + EITHER + "\\.?(?: ?\\([^)\\n]{1,30}\\))? (?i:with|med|mit|con|avec) (.{1,60})$");
 
-    private static final Set<String> GENERIC_TITLES = set(
+    static final Set<String> GENERIC_TITLES = set(
         "google wallet", "wallet", "google pay", "gpay", "samsung wallet", "samsung pay", "apple pay", "mobilepay", "vipps",
         "swish", "twint", "paypal", "wise", "n26", "klarna", "alipay", "wechat pay", "支付宝", "微信支付", "云闪付", "支付成功",
         "付款成功", "支付通知", "支付助手", "betaling", "betalinger", "payment", "køb", "kjøp", "köp", "purchase", "kortbetaling",
@@ -160,7 +160,7 @@ public final class PurchaseParser {
         "recibo", "reçu", "notifikation", "du har betalt", "betaling gennemført", "payment successful", "payment sent",
         "you paid", "paid", "new transaction", "card transaction");
 
-    private static final Pattern BANKISH = Pattern.compile(
+    static final Pattern BANKISH = Pattern.compile(
         "bank|banco|banque|sparekasse|sparkasse|nordea|nykredit|lunar|revolut|arbejdernes|mobilepay|vipps|银行|支付|付款|交易|消费"
             + "|(?<!\\p{L})(?:n26|wise|paypal|card|carte|tarjeta|karte|kort|kortet|konto|visa|mastercard|dankort|betaling|betalt|betalning"
             + "|bezahlt|zahlung|kartenzahlung|swish|purchase|pago|paiement|køb|köp|kjøp|compra|achat|payment)(?!\\p{L})",
@@ -171,7 +171,7 @@ public final class PurchaseParser {
         "(?<!\\p{L})(?:bank|banken|banco|banque|sparekasse|sparkasse|nordea|nykredit|lunar|revolut|n26|wise|paypal)(?!\\p{L})|银行", FLAGS);
 
     // "Merchant: X" and its translations. The most reliable way a text names the shop.
-    private static final Pattern LABELLED = Pattern.compile(
+    static final Pattern LABELLED = Pattern.compile(
         "(?:(?<!\\p{L})(?:merchant|butik|forretning|händler|comercio|commerçant|butikk)|商户名称|商户|收款方|商家) ?: ?", FLAGS);
 
     // "hos X" and friends: the one that comes first in the text wins.
@@ -190,7 +190,7 @@ public final class PurchaseParser {
         preposition("(?<![\\p{L}\\d])(?:på|en|i)"),
     };
 
-    private static final Pattern NOT_A_MERCHANT = Pattern.compile(
+    static final Pattern NOT_A_MERCHANT = Pattern.compile(
         "^(?:din|dit|ditt|dine|deg|dig|your|you|the|alt|dag|går|pay|betale|betala|dein|deine|deinem|deiner|ihr|ihre|ihrem|tu|su|votre|ton|ta"
             + "|支付|付款|您|你)(?!" + LETTER + ")|^\\d{1,2} ?(?:[:.h]|/)\\d{1,2}",
         FLAGS);
@@ -237,7 +237,9 @@ public final class PurchaseParser {
             // The account can be called anything ("Lønkonto", "Salary", "Refunds"), so only refusals count there.
             String said = head + "\n" + body.substring(0, wallet.start(5));
             if (IGNORE.matcher(said).find() || REFUSED.matcher(wallet.group(5)).find()) return null;
-        } else if (IGNORE.matcher(all).find() || FROM_SOMEONE.matcher(head).find() || FROM_SOMEONE.matcher(body).find()) {
+            if (Refunds.vetoesPurchase(head, body.substring(0, wallet.start(5)))) return null;
+        } else if (IGNORE.matcher(all).find() || FROM_SOMEONE.matcher(head).find() || FROM_SOMEONE.matcher(body).find()
+                || Refunds.vetoesPurchase(head, body)) {
             return null;
         }
 
@@ -246,6 +248,18 @@ public final class PurchaseParser {
             head = "";
             all = body;
         }
+        Parsed money = money(head, all, own);
+        if (money == null) return null;
+        return new Parsed(money.amount, money.currency, merchant(shopTitle, body, walletShape), money.home);
+    }
+
+    /**
+     * The amount, currency and home-currency charge of cleaned text, without asking what kind of
+     * notification it is. The shop is left empty. Refunds reads its amounts with this too.
+     *
+     * @param head the title as it starts {@code all}, or "" when {@code all} is only the text
+     */
+    static Parsed money(String head, String all, String own) {
         Amount found = firstAmount(all, own);
         if (found == null) return null;
         if (isBalance(head, all, found.start)) return null;
@@ -288,7 +302,7 @@ public final class PurchaseParser {
             }
             break;
         }
-        return new Parsed(amount, currency, merchant(shopTitle, body, walletShape), charged);
+        return new Parsed(amount, currency, "", charged);
     }
 
     private static Set<String> set(String... values) {
@@ -299,7 +313,7 @@ public final class PurchaseParser {
         return Pattern.compile(word + " (?=[\\p{L}\\d])", FLAGS);
     }
 
-    private static String clean(String value) {
+    static String clean(String value) {
         if (value == null) return "";
         // Non-breaking, thin, narrow and ideographic spaces become plain spaces,
         // and Chinese full-width punctuation becomes the ordinary kind.
@@ -448,7 +462,7 @@ public final class PurchaseParser {
         return symbol;
     }
 
-    private static boolean hasAmount(String value) {
+    static boolean hasAmount(String value) {
         return BEFORE.matcher(value).find() || AFTER.matcher(value).find();
     }
 
@@ -499,12 +513,12 @@ public final class PurchaseParser {
         return false;
     }
 
-    private static String cut(String value) {
+    static String cut(String value) {
         Matcher m = END.matcher(value);
         return (m.find() ? value.substring(0, m.start()) : value).trim();
     }
 
-    private static String trim(String value) {
+    static String trim(String value) {
         return value.length() <= MAX_MERCHANT ? value : value.substring(0, MAX_MERCHANT).trim();
     }
 }

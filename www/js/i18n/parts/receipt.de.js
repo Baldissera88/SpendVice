@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': 'Belege und Widget',
+  'receipt.heading': 'Kaufbelege',
+  'receipt.intro': 'Eine leise Benachrichtigung bei jedem erfassten Kauf, damit du sofort siehst, dass er erkannt wurde.',
+  'receipt.toggle': 'Beleg für jeden Kauf anzeigen',
+  'receipt.toggleHint': 'Antippen öffnet den Kauf; mit den Tasten wählst du eine Kategorie.',
+  'receipt.stateOn': 'Belege sind an',
+  'receipt.stateOff': 'Belege sind aus',
+  'receipt.stateNoPermission': 'Android erlaubt SpendVice keine Benachrichtigungen',
+  'receipt.stateChannel': 'Die Beleg-Benachrichtigungen sind in Android ausgeschaltet',
+  'receipt.stillBlocked': 'Android blockiert die Benachrichtigungen noch. Öffne die App-Einstellungen und erlaube sie.',
+  'receipt.allow': 'Benachrichtigungen erlauben',
+  'receipt.openSettings': 'App-Einstellungen öffnen',
+  'receipt.privacy': 'Ein Beleg zeigt Betrag und Händler. Er ist auf dem Sperrbildschirm lesbar, sofern dein Handy dort sensible Inhalte von Benachrichtigungen nicht ausblendet.',
+  'receipt.channel': 'Kaufbelege',
+  'receipt.text': 'Erfasst: {amount} · {shop}',
+  'receipt.textNoShop': 'Erfasst: {amount}',
+};

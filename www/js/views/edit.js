@@ -6,6 +6,7 @@ import { CURRENCIES } from '../money.js';
 import { t, fmtMoney } from '../i18n/index.js';
 import { subscriptionControls } from './subscriptions.js';
 import { splitControls } from './split.js';
+import { refundLines } from './refund-parts.js';
 import { saveEdit } from '../ingest.js';
 import { isoDate, timeOfDay, daysAgo } from '../dates.js';
 
@@ -15,14 +16,16 @@ export function editPurchase(ctx, p) {
   const localTime = (at) => `${isoDate(at)}T${timeOfDay(at)}`;
   const at = p ? p.at : new Date().toISOString();
   const home = ctx.home();
-  const shownHome = p && Number.isFinite(p.home) ? amountText(p.home) : '';
+  // An unmatched refund is stored as a negative amount; the sheet shows what came back.
+  const loose = p?.kind === 'refund';
+  const shownHome = p && Number.isFinite(p.home) ? amountText(Math.abs(p.home)) : '';
 
   return dialog({
     title: p ? t('edit.titleEdit') : t('edit.titleNew'),
     actions: [{ label: t('common.cancel'), value: false }],
     body: (close) => {
       const merchant = h('input', { type: 'text', name: 'merchant', autocomplete: 'off', maxlength: 60, value: p?.merchant || '' });
-      const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? amountText(p.amount) : '' });
+      const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? amountText(Math.abs(p.amount)) : '' });
       const codes = [...new Set([home, ...(p ? [p.currency] : []), ...CURRENCIES])];
       const currency = select({ name: 'currency', value: p?.currency || home }, codes.map((c) => [c, c]));
       const category = select({ name: 'category', value: p?.category || '' },
@@ -65,14 +68,15 @@ export function editPurchase(ctx, p) {
         field(t('edit.shop'), merchant),
         h('div', { class: 'row fields' }, field(t('edit.amount'), amount), field(t('edit.currency'), currency)),
         field(t('edit.homeAmount', { currency: home }), inHome, p && p.currency !== home
-          ? `${fmtMoney(p.amount, p.currency)}. ${p.pending ? t('edit.pendingHint') : sourceText(p.homeSource)}`
+          ? `${fmtMoney(Math.abs(p.amount), p.currency)}. ${p.pending ? t('edit.pendingHint') : sourceText(p.homeSource)}`
           : t('edit.homeHint')),
         field(t('edit.category'), category),
         field(t('edit.when'), when),
         days,
         field(t('edit.note'), note),
         p?.source ? h('p', { class: 'muted small' }, t('edit.from', { app: p.source.label })) : null,
-        p ? [subscriptionControls(ctx, p, () => close(false)), splitControls(ctx, p, () => close(false))] : null,
+        p ? refundLines(ctx, p, () => close(false)) : null,
+        p && !loose ? [subscriptionControls(ctx, p, () => close(false)), splitControls(ctx, p, () => close(false))] : null,
         h('button', { type: 'submit', class: 'btn primary big' }, t('common.save')),
         p ? h('button', {
           type: 'button', class: 'btn danger big gap',

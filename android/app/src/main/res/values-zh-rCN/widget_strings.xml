@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">SpendVice：今天</string>
+    <string name="widget_label_wide">SpendVice：概览</string>
+    <string name="widget_description">今天和本月的消费</string>
+    <string name="widget_today">今天</string>
+    <string name="widget_month">本月</string>
+    <string name="widget_left">今天还可花</string>
+    <string name="widget_over">今天超支</string>
+    <string name="widget_hidden">金额已隐藏</string>
+    <string name="widget_open">打开 SpendVice</string>
+    <string name="receipt_channel">消费回执</string>
+    <string name="receipt_text">已记录：{amount} · {shop}</string>
+    <string name="receipt_text_no_shop">已记录：{amount}</string>
+    <string name="widget_preview_month">本月 4,310</string>
+    <string name="widget_preview_left">今天还可花 215</string>
+</resources>

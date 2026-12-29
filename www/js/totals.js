@@ -3,17 +3,24 @@
 import { isoDate, monthOf, monthRange, monthName, daysBetween, startOfDay, endOfDay } from './dates.js';
 import { latestRates, ratesFor, round2 } from './money.js';
 import { t } from './i18n/index.js';
+import { net } from './refunds.js';
 import { can } from './pro.js';
 
-/** Purchases without a rate yet are counted in `pending`, not in the total. */
+/**
+ * What was spent, after refunds. Purchases without a rate yet are counted in `pending`, not in the
+ * total. A refund that belongs to no purchase lowers the total and is not counted as a purchase.
+ */
 export function sum(purchases) {
   let total = 0;
   let pending = 0;
+  let count = 0;
   for (const p of purchases) {
-    if (Number.isFinite(p.home)) total += p.home;
+    if (p.kind !== 'refund') count++;
+    if (Number.isFinite(p.home)) total += net(p);
     else pending++;
   }
-  return { total: round2(total), pending, count: purchases.length };
+  // Never "-0".
+  return { total: round2(total) || 0, pending, count };
 }
 
 export const newestFirst = (purchases) => [...purchases].sort((a, b) => b.at.localeCompare(a.at));
@@ -39,13 +46,16 @@ export function byDay(purchases) {
 export function byCategory(purchases) {
   const totals = new Map();
   for (const p of purchases) {
-    if (Number.isFinite(p.home)) totals.set(p.category, (totals.get(p.category) || 0) + p.home);
+    if (Number.isFinite(p.home)) totals.set(p.category, (totals.get(p.category) || 0) + net(p));
   }
-  return [...totals].map(([id, total]) => ({ id, total: round2(total) })).sort((a, b) => b.total - a.total);
+  // A category where everything came back, or more, has nothing to show.
+  return [...totals].map(([id, total]) => ({ id, total: round2(total) })).filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
 }
 
 export function budgetStatus(spent, limit) {
   if (!(limit > 0)) return null;
+  // Refunds of older purchases can outweigh a new period's spending; a budget does not go below zero.
+  spent = Math.max(0, spent);
   const pct = (spent / limit) * 100;
   return { spent, limit, pct, level: pct >= 100 ? 'over' : pct >= 80 ? 'warn' : 'ok' };
 }

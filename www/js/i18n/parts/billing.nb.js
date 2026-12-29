@@ -1,0 +1,17 @@
+export default {
+  'billing.willCost': 'Pro vil koste {price}, én gang. Du har tidlig tilgang; det er ingenting å kjøpe ennå.',
+  'billing.price': '{price}, betales én gang via Google Play. Ikke noe abonnement.',
+  'billing.buy': 'Kjøp Pro',
+  'billing.restore': 'Gjenopprett kjøp',
+  'billing.free': 'Du bruker gratisversjonen.',
+  'billing.kept': 'Du hadde tidlig tilgang, så Pro forblir låst opp for deg.',
+  'billing.checking': 'Spør Google Play. Alt er låst opp i mellomtiden.',
+  'billing.unreachable': 'Får ikke kontakt med Google Play, så alt er låst opp inntil videre.',
+  'billing.pending': 'Betalingen behandles. Pro låses opp når Google Play bekrefter den.',
+  'billing.done': 'Takk. Pro er nå aktivt.',
+  'billing.cancelled': 'Kjøpet ble avbrutt. Ingenting er belastet.',
+  'billing.error': 'Google Play kunne ikke fullføre dette. Prøv igjen senere.',
+  'billing.revoked': 'Google Play melder ikke lenger om noe kjøp av Pro. Det kan ha blitt refundert.',
+  'billing.restored': 'Kjøpet ditt er gjenopprettet.',
+  'billing.nothing': 'Google Play har ikke noe kjøp av Pro på denne kontoen.',
+};

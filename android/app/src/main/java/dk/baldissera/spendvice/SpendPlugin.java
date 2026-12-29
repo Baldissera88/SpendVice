@@ -250,7 +250,13 @@ public class SpendPlugin extends Plugin {
     @PluginMethod
     public void clearAll(PluginCall call) {
         try {
+            // First the inbox: with no watched apps the listener records nothing more.
             Inbox.clearAll(getContext());
+            RuleStore.clear(getContext());
+            BackupPlugin.clear(getContext());
+            ReceiptNotifier.clear(getContext());
+            SpendWidgetProvider.clear(getContext());
+            BillingPlugin.clear(getContext());
             call.resolve(new JSObject());
         } catch (Exception error) {
             call.reject("Could not delete the data", error);

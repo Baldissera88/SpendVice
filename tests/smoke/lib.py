@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright  # noqa: F401 (re-exported)
+from playwright.sync_api import Error, Page, expect, sync_playwright  # noqa: F401 (re-exported)
 
 ROOT = Path(__file__).resolve().parents[2]
 SHOTS = ROOT / "tests" / "shots"
@@ -26,6 +26,26 @@ PER_DKK = {
     "INR": 13.0, "ISK": 21.5, "KRW": 215.0, "MXN": 3.0, "MYR": 0.7, "NZD": 0.27, "PHP": 9.0, "PLN": 0.57, "RON": 0.68,
     "SGD": 0.21, "TRY": 5.5, "ZAR": 2.8,
 }
+
+
+def _wait_for_function(page, expression, *, arg=None, timeout=30_000, **_):
+    """Page.wait_for_function compiles its test with eval inside the page, which the app's content
+    security policy rightly forbids. This polls from outside, so the policy stays on in the tests."""
+    deadline = time.monotonic() + timeout / 1000
+    while True:
+        try:
+            if page.evaluate(expression, arg):
+                return
+        except Error:
+            # A reload or navigation is under way.
+            if page.is_closed() or time.monotonic() >= deadline:
+                raise
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"waited {timeout} ms for: {expression}")
+        page.wait_for_timeout(50)
+
+
+Page.wait_for_function = _wait_for_function
 
 
 def serve():

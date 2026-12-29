@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_pro" translatable="false">SpendVice Pro</string>
+    <string name="widget_preview_today" translatable="false">128</string>
+    <string name="widget_preview_amount" translatable="false">4,310</string>
+    <string name="widget_label">SpendVice: today</string>
+    <string name="widget_label_wide">SpendVice: overview</string>
+    <string name="widget_description">Today’s and this month’s spending</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_month">This month</string>
+    <string name="widget_left">Left today</string>
+    <string name="widget_over">Over today</string>
+    <string name="widget_hidden">amount hidden</string>
+    <string name="widget_open">Open SpendVice</string>
+    <string name="receipt_channel">Purchase receipts</string>
+    <string name="receipt_text">Recorded: {amount} · {shop}</string>
+    <string name="receipt_text_no_shop">Recorded: {amount}</string>
+    <string name="widget_preview_month">This month 4,310</string>
+    <string name="widget_preview_left">Left today 215</string>
+</resources>

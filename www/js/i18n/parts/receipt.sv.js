@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': 'Kvitton och widget',
+  'receipt.heading': 'Köpkvitton',
+  'receipt.intro': 'En tyst avisering varje gång ett köp registreras, så att du direkt ser att det kom med.',
+  'receipt.toggle': 'Visa kvitto för varje köp',
+  'receipt.toggleHint': 'Tryck på det för att öppna köpet, eller välj kategori med knapparna.',
+  'receipt.stateOn': 'Kvitton är på',
+  'receipt.stateOff': 'Kvitton är av',
+  'receipt.stateNoPermission': 'Android tillåter inte aviseringar från SpendVice',
+  'receipt.stateChannel': 'Kvittoaviseringarna är avstängda i Android',
+  'receipt.stillBlocked': 'Android blockerar fortfarande aviseringar. Öppna appinställningarna och tillåt dem.',
+  'receipt.allow': 'Tillåt aviseringar',
+  'receipt.openSettings': 'Öppna appinställningar',
+  'receipt.privacy': 'Ett kvitto visar belopp och butik. Det kan läsas på låsskärmen om inte telefonen är inställd på att dölja känsligt aviseringsinnehåll där.',
+  'receipt.channel': 'Köpkvitton',
+  'receipt.text': 'Registrerat: {amount} · {shop}',
+  'receipt.textNoShop': 'Registrerat: {amount}',
+};

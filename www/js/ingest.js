@@ -4,6 +4,8 @@
 import { categorize, merchantKey } from './categories.js';
 import { convert, estimateRatesFor, rateFor, toHome, round2 } from './money.js';
 import { isoDate } from './dates.js';
+import { applyRefund, mergeRefunds, settle } from './refunds.js';
+import { similarity } from './import.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const REPEAT_MS = 2 * 60 * 1000;
@@ -35,6 +37,8 @@ export function fromItem(item, state) {
     home: null, rate: null, rateDate: null, homeSource: 'rate',
     merchant, category: categorize(merchant, source, state.merchantCategory), catManual: false,
     source, pkgs: [item.pkg], note: '', mergedFrom: [item.id], pending: true,
+    // The taught format that read it.
+    ...(item.rule ? { rule: String(item.rule) } : {}),
   };
   // The bank's own text said what it charged in the home currency.
   const charged = chargedIn(item, home);
@@ -50,7 +54,7 @@ function repeatOf(candidate, state) {
   const shop = merchantKey(candidate.merchant);
   // Without a shop name there is too little to tell a repeat from a second purchase.
   if (!shop) return undefined;
-  return state.purchases.find((p) => p.source && p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))
+  return state.purchases.find((p) => p.kind !== 'refund' && p.source && p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))
     && p.currency === candidate.currency && same(p.amount, candidate.amount)
     && merchantKey(p.merchant) === shop && Math.abs(Date.parse(p.at) - at) <= REPEAT_MS);
 }
@@ -97,6 +101,7 @@ function merge(p, other, kind, state) {
   p.note ||= other.note;
   p.pkgs = [...new Set([...p.pkgs, ...other.pkgs])];
   p.mergedFrom = [...new Set([...p.mergedFrom, ...other.mergedFrom])];
+  mergeRefunds(p, other);
 }
 
 /**
@@ -107,7 +112,7 @@ function findTwin(candidate, state) {
   const at = Date.parse(candidate.at);
   let best = null;
   for (const p of state.purchases) {
-    if (p === candidate || !p.source || p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))) continue;
+    if (p === candidate || p.kind === 'refund' || !p.source || p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))) continue;
     const gap = Math.abs(Date.parse(p.at) - at);
     if (gap > EQUAL_MS || (best && gap >= best.gap)) continue;
     // Two real payments of one amount must not become one.
@@ -125,6 +130,11 @@ export function ingest(state, items) {
   for (const item of [...items].sort((a, b) => a.postedAt - b.postedAt)) {
     if (!item?.id || seen.has(item.id) || !(item.amount > 0) || !item.currency) continue;
     seen.add(item.id);
+    // Money back is never a purchase.
+    if (item.kind === 'refund') {
+      applyRefund(state, item);
+      continue;
+    }
     const fresh = fromItem(item, state);
     const repeat = repeatOf(fresh, state);
     if (repeat) {
@@ -142,6 +152,39 @@ export function ingest(state, items) {
     }
   }
   return { added, merged };
+}
+
+/**
+ * For notifications that are read again after a format was taught: the same payment may be in
+ * the app already, typed in by hand or taken from a bank statement. Returns {rest, claimed}:
+ * the items that are new, and [{item, purchase}] for those that are not. A purchase stands for
+ * one notification only. Nothing is changed.
+ */
+export function alreadyRecorded(state, items) {
+  const { home } = state.settings;
+  const seen = new Set(state.purchases.flatMap((p) => p.mergedFrom));
+  const taken = new Set(state.purchases.filter((p) => p.mergedFrom.some((id) => String(id).startsWith('rule-'))));
+  const open = state.purchases.filter((p) => p.kind !== 'refund' && (!p.source || p.source.pkg === 'statement'));
+  const rest = [];
+  const claimed = [];
+  for (const item of [...items].sort((a, b) => a.postedAt - b.postedAt)) {
+    if (seen.has(item.id)) continue;
+    const day = isoDate(new Date(item.postedAt));
+    const next = isoDate(new Date(new Date(item.postedAt).setDate(new Date(item.postedAt).getDate() + 1)));
+    const charged = chargedIn(item, home);
+    const money = (p) => (p.currency === item.currency && same(p.amount, item.amount))
+      || (charged > 0 && p.currency === home && same(p.amount, charged));
+    // A bank often books the day after: then the shop has to be alike as well.
+    const onDay = (p) => dayOf(p) === day || (p.source && dayOf(p) === next
+      && (!p.merchant || !item.merchant || similarity(p.merchant, item.merchant) >= 0.5));
+    const fits = open.filter((p) => !taken.has(p) && money(p) && onDay(p));
+    const purchase = fits.find((p) => dayOf(p) === day) ?? fits[0];
+    if (purchase) {
+      taken.add(purchase);
+      claimed.push({ item, purchase });
+    } else rest.push(item);
+  }
+  return { rest, claimed };
 }
 
 /**
@@ -177,7 +220,8 @@ export function retryPending(state) {
     convert(p, state, dayOf(p));
     if (p.pending) continue;
     changed++;
-    if (!p.source) continue;
+    settle(p);
+    if (!p.source || p.kind === 'refund') continue;
     const twin = findTwin(p, state);
     if (twin && twin.kind === 'bank') {
       merge(p, twin.p, 'bank', state);
@@ -191,6 +235,7 @@ export function retryPending(state) {
 export function applyFee(state) {
   for (const p of state.purchases) {
     if (p.homeSource === 'rate') convert(p, state, dayOf(p));
+    settle(p);
   }
 }
 
@@ -208,6 +253,7 @@ export function applyRates(state) {
     const rate = cache[date]?.[p.currency];
     if (!(rate > 0) || rate === p.rate) continue;
     convert(p, state, date);
+    settle(p);
     changed++;
   }
   return changed;
@@ -229,6 +275,11 @@ export function saveEdit(state, id, { at, merchant, category, amount, currency, 
   }
   const moneyChanged = isNew || p.amount !== amount || p.currency !== currency || dayOf(p) !== isoDate(at);
   const currencyChanged = p.currency !== currency;
+  // An unmatched refund is money back, whatever sign the sheet showed.
+  if (p.kind === 'refund') {
+    amount = -Math.abs(amount);
+    if (Number.isFinite(home)) home = -Math.abs(home);
+  }
   const before = p.category;
   Object.assign(p, { at, amount, currency, note: note.trim(), merchant: merchant.trim() });
 
@@ -254,5 +305,5 @@ export function saveEdit(state, id, { at, merchant, category, amount, currency, 
     p.homeSource = 'rate';
     convert(p, state, dayOf(p));
   }
-  return p;
+  return settle(p);
 }

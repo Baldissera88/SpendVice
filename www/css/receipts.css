@@ -1,0 +1,6 @@
+/* Settings for receipts and the widget. */
+.receipt-card .choice, .widget-card .choice { margin-bottom: var(--s3); }
+.receipt-card > .state { margin-bottom: var(--s3); }
+.receipt-card > .btn { margin: 0 var(--s2) var(--s3) 0; }
+.widget-card h3 { margin: var(--s4) 0 var(--s2); font-size: 1rem; }
+.widget-card ol { padding-inline-start: 1.4em; }

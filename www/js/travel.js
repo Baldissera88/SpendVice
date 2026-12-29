@@ -4,6 +4,7 @@
 import { isoDate, daysBetween, daysAgo } from './dates.js';
 import { ratesFor, rateFor, round2 } from './money.js';
 import { sum, inTrip, byCategory } from './totals.js';
+import { net } from './refunds.js';
 
 const SUGGEST_WINDOW = 7;
 const SUGGEST_QUIET = 14;
@@ -47,7 +48,7 @@ export function tripStats(state, trip, today = isoDate()) {
   for (const p of list) {
     if (!Number.isFinite(p.home)) continue;
     const date = isoDate(p.at);
-    perDate.set(date, (perDate.get(date) || 0) + p.home);
+    perDate.set(date, (perDate.get(date) || 0) + net(p));
   }
   const spentToday = round2(perDate.get(today) || 0);
   const budget = trip.budget > 0 ? trip.budget : null;
@@ -74,7 +75,7 @@ export function tripStats(state, trip, today = isoDate()) {
 /** The most used currency other than the home currency, or null. */
 function mostForeign(purchases, home) {
   const counts = new Map();
-  for (const p of purchases) if (p.currency !== home) counts.set(p.currency, (counts.get(p.currency) || 0) + 1);
+  for (const p of purchases) if (p.kind !== 'refund' && p.currency !== home) counts.set(p.currency, (counts.get(p.currency) || 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
 }
 
@@ -169,7 +170,7 @@ export function suggestTrip(state, today = isoDate()) {
   const days = new Map();
   for (const p of state.purchases) {
     // Subscriptions are billed in foreign currency at home too.
-    if (p.currency === home || p.category === 'subs') continue;
+    if (p.currency === home || p.category === 'subs' || p.kind === 'refund') continue;
     const date = isoDate(p.at);
     if (date < since || date > today || covered(date)) continue;
     const quietUntil = travelDismissed[p.currency];

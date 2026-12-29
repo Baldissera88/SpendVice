@@ -6,7 +6,7 @@ import { isoDate } from './dates.js';
 import { t } from './i18n/index.js';
 
 const DB_NAME = 'spendvice';
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 let dbPromise = null;
 
 function open() {
@@ -43,9 +43,16 @@ export function defaultState() {
     people: [],
     splits: {},
     insights: { lastSeenWeek: null },
+    // Notification formats the user has taught the app.
+    rules: [],
+    // Column mappings by header signature, and the imported statement files.
+    imports: { mappings: {}, files: [] },
+    // Automatic backup: the picked folder, on or off, the last backup and how many to keep.
+    backup: { folder: null, auto: false, last: null, keep: 7 },
+    billing: { product: null, checkedAt: null },
     settings: {
       theme: 'auto', language: 'system', home: suggestHome(), monthBudget: null, feePct: 0, alerts: true,
-      watchedSetupDone: false, pro: true, proSource: 'early',
+      watchedSetupDone: false, pro: true, proSource: 'early', receipts: true,
     },
   };
 }
@@ -57,6 +64,21 @@ const isCurrency = (v) => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 const positive = (v) => (v > 0 ? v : null);
 const SOURCES = ['same', 'rate', 'bank', 'manual'];
 const KNOWN = new Set(CATEGORIES);
+
+/** Fields that only some purchases have. They are absent, not empty, on all others. */
+function optional(p) {
+  const refunds = list(p.refunds).filter((r) => r && typeof r === 'object' && r.id);
+  return {
+    // Money returned, in the home currency, and the refunds it came from.
+    ...(p.refunded > 0 && Number.isFinite(p.refunded) ? { refunded: p.refunded } : {}),
+    ...(refunds.length ? { refunds } : {}),
+    // A refund that belongs to no purchase (yet) is an entry of its own.
+    ...(p.kind === 'refund' ? { kind: 'refund' } : {}),
+    // The taught format that read it, and whether a bank statement confirmed it.
+    ...(typeof p.rule === 'string' && p.rule ? { rule: p.rule } : {}),
+    ...(p.verified === true ? { verified: true } : {}),
+  };
+}
 
 function cleanPurchase(p, homeCurrency) {
   const pending = !Number.isFinite(p.home);
@@ -70,6 +92,7 @@ function cleanPurchase(p, homeCurrency) {
     note: String(p.note || ''), mergedFrom: list(p.mergedFrom), pending,
     // Which app the shop's name came from, needed when a third app reports the same payment.
     ...(p.nameFrom?.pkg ? { nameFrom: p.nameFrom } : {}),
+    ...optional(p),
   };
 }
 
@@ -105,7 +128,7 @@ export function migrate(input) {
   let old = object(input);
   if (!(old.v >= 2)) old = fromVersion1(old);
   const s = { ...base, ...old };
-  // Later versions add `if (old.v < n)` steps here.
+  // Version 3 only adds fields, which the defaults below fill in.
   s.v = STATE_VERSION;
   s.settings = { ...base.settings, ...object(s.settings) };
   if (!isCurrency(s.settings.home)) s.settings.home = base.settings.home;
@@ -125,6 +148,12 @@ export function migrate(input) {
   s.people = list(s.people);
   s.splits = object(s.splits);
   s.insights = { ...base.insights, ...object(s.insights) };
+  s.rules = list(s.rules).filter((r) => r && typeof r === 'object' && !Array.isArray(r));
+  const imports = object(s.imports);
+  s.imports = { ...imports, mappings: object(imports.mappings), files: list(imports.files) };
+  s.backup = { ...base.backup, ...object(s.backup) };
+  s.billing = { ...base.billing, ...object(s.billing) };
+  s.settings.receipts = s.settings.receipts !== false;
   return s;
 }
 

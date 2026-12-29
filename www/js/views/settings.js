@@ -4,16 +4,19 @@
 import { h, toast, dialog, confirmDialog, dateText, parseNum, field, select, amountText } from '../ui.js';
 import { Spend } from '../native.js';
 import { t, tn, setLocale, LANGUAGES, LANGUAGE_NAMES } from '../i18n/index.js';
-import { can, requirePro, isPro } from '../pro.js';
+import { can, requirePro, isPro, proStatus } from '../pro.js';
 import { homePicker, noRatesHint } from './region.js';
 import { monthOf, monthName, timeOfDay } from '../dates.js';
 import { inMonth, inTrip } from '../totals.js';
 import { applyFee } from '../ingest.js';
 import { toCsv, shareFile, clearExports } from '../export.js';
-import { exportBackup, readBackup, keepPhoneSettings } from '../backup.js';
-import { clearAll, defaultState, saveState } from '../store.js';
+import { clearAll, defaultState } from '../store.js';
 import { appPicker, installedApps, restrictedHelp } from './common.js';
 import { editPurchase } from './edit.js';
+import { teachView, teachLink } from './teach.js';
+import { importView } from './import.js';
+import { backupView, backupActions } from './backup.js';
+import { receiptsView } from './receipts.js';
 import {
   disclosure, policyLink, privacyPage, hasConsent, giveConsent, withdrawConsent, consentDate,
 } from './setup.js';
@@ -184,10 +187,11 @@ async function logCard(ctx) {
     h('summary', {}, t('settings.logShow', { n: items.length })),
     items.length
       ? h('ul', { class: 'log' }, items.map((n) => h('li', {},
-        h('span', { class: `state ${n.parsed ? 'on' : 'off'}` }, n.parsed ? t('settings.logParsed') : t('settings.logUnparsed')),
+        h('span', { class: `state ${n.parsed ? 'on' : 'off'}` }, n.parsed ? t(n.kind === 'refund' ? 'settings.logRefund' : 'settings.logParsed') : t('settings.logUnparsed')),
         h('small', {}, `${n.appLabel} · ${when(n.postedAt)}`),
         h('strong', {}, n.title || t('settings.logNoTitle')),
-        h('span', {}, n.text || ''))))
+        h('span', {}, n.text || ''),
+        teachLink(ctx, n))))
       : h('p', { class: 'muted small' }, t('settings.logEmpty')),
     items.length ? h('button', {
       type: 'button', class: 'btn',
@@ -221,51 +225,18 @@ function exportCard(ctx) {
 }
 
 function dataCard(ctx) {
-  const file = h('input', {
-    type: 'file', accept: 'application/json,.json', name: 'import', 'aria-label': t('settings.restore'),
-    onchange: async () => {
-      const chosen = file.files?.[0];
-      file.value = '';
-      if (!chosen) return;
-      try {
-        const backup = readBackup(await chosen.text());
-        const text = backup.exportedAt ? t('settings.restoreTextDated', { date: dateText(backup.exportedAt) }) : t('settings.restoreText');
-        if (!(await confirmDialog(t('settings.restoreTitle'), text, t('settings.restoreYes'), 'danger'))) return;
-        keepPhoneSettings(backup.state, ctx.state);
-        // The apps set aside until consent are this phone's too.
-        backup.state.settings.pausedApps = ctx.state.settings.pausedApps;
-        await saveState(backup.state);
-        ctx.state = backup.state;
-        setLocale(ctx.state.settings.language);
-        ctx.applyTheme();
-        toast(t('settings.restored'));
-        ctx.go('home');
-        ctx.sync();
-      } catch (error) {
-        await dialog({ title: t('settings.restoreFailed'), text: error.message });
-      }
-    },
-  });
   return h('section', { class: 'card' },
     h('h2', {}, t('settings.dataTitle')),
     h('p', { class: 'muted small' }, t('settings.dataText')),
     h('div', { class: 'stack' },
-      h('button', {
-        type: 'button', class: 'btn',
-        onclick: async () => {
-          try {
-            await exportBackup(ctx.state);
-            toast(t('settings.backupDone'));
-          } catch {
-            toast(t('settings.backupFailed'));
-          }
-        },
-      }, t('settings.backup')),
-      h('label', { class: 'btn file' }, t('settings.restore'), file),
+      backupActions(ctx),
       h('button', { type: 'button', class: 'btn danger', onclick: () => deleteAll(ctx) }, t('settings.deleteAll')),
     ),
   );
 }
+
+/** A card that leads to a feature's own page. */
+const featureRow = (route, title) => h('a', { class: 'card link', href: `#settings/${route}` }, h('h2', {}, title));
 
 /**
  * Removes everything the app holds: what the listener has stored, exported files still in
@@ -327,9 +298,13 @@ async function deleteAll(ctx) {
 export async function settings(ctx) {
   if (ctx.param() === 'privacy') return privacyPage();
   if (ctx.param() === 'consent' && !hasConsent(ctx.state)) return consentPage(ctx);
+  const [page, ...rest] = ctx.param().split('/');
+  if (page === 'teach') return teachView(ctx, rest.join('/'));
+  if (page === 'import') return importView(ctx);
+  if (page === 'backup') return backupView(ctx);
+  if (page === 'receipts') return receiptsView(ctx);
   const { state } = ctx;
-  let proText = t('pro.see');
-  if (isPro(state)) proText = state.settings.proSource === 'early' ? t('pro.early') : t('pro.active');
+  const proText = isPro(state) ? proStatus(state) : t('pro.see');
   return h('div', {},
     h('h1', {}, t('settings.title')),
     h('p', { class: 'group' }, t('settings.groupRecording')),
@@ -338,10 +313,13 @@ export async function settings(ctx) {
     h('p', { class: 'group' }, t('settings.groupMoney')),
     regionCard(ctx),
     budgetCard(ctx),
+    featureRow('receipts', t('receipt.title')),
     h('a', { class: 'card link', href: '#pro' }, h('h2', {}, t('pro.title')), h('p', { class: 'muted small' }, proText)),
     h('p', { class: 'group' }, t('settings.groupPurchases')),
     earlierCard(ctx),
     await logCard(ctx),
+    featureRow('teach', t('teach.title')),
+    featureRow('import', t('import.title')),
     exportCard(ctx),
     h('p', { class: 'group' }, t('settings.groupApp')),
     h('section', { class: 'card' },
@@ -353,6 +331,7 @@ export async function settings(ctx) {
         }),
         h('span', {}, label)))),
     ),
+    featureRow('backup', t('backup.title')),
     dataCard(ctx),
     h('footer', { class: 'muted small' },
       h('p', {}, `SpendVice ${ctx.version}`),

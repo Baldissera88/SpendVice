@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">SpendVice: i dag</string>
+    <string name="widget_label_wide">SpendVice: oversikt</string>
+    <string name="widget_description">Dagens og månedens forbruk</string>
+    <string name="widget_today">I dag</string>
+    <string name="widget_month">Denne måneden</string>
+    <string name="widget_left">Igjen i dag</string>
+    <string name="widget_over">Over i dag</string>
+    <string name="widget_hidden">beløp skjult</string>
+    <string name="widget_open">Åpne SpendVice</string>
+    <string name="receipt_channel">Kvitteringer for kjøp</string>
+    <string name="receipt_text">Registrert: {amount} · {shop}</string>
+    <string name="receipt_text_no_shop">Registrert: {amount}</string>
+    <string name="widget_preview_month">Denne måneden 4 310</string>
+    <string name="widget_preview_left">Igjen i dag 215</string>
+</resources>

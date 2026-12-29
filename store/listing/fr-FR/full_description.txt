@@ -20,9 +20,14 @@ La semaine passée comparée aux précédentes, le plus gros achat, les principa
 • Budgets mensuels et de voyage avec alertes
 • Saisie manuelle des espèces
 • Export CSV et fichier de sauvegarde
+• Apprenez-lui une banque inconnue : touchez une fois le montant et le commerçant
+• Les remboursements sont déduits de l'achat concerné
+• Import de relevés bancaires depuis un fichier CSV (Pro)
+• Notifications de reçu et widget pour l'écran d'accueil (widget avec Pro)
+• Sauvegarde quotidienne automatique dans le dossier de votre choix, avec phrase secrète en option
 
 CONFIDENTIALITÉ
-Vos achats sont enregistrés sur votre téléphone. La seule requête réseau de l'application va à un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Ni mesure d'audience ni publicité. Exports et résumés ne quittent le téléphone que si vous les partagez.
+Vos achats sont enregistrés sur votre téléphone. Le code de l'application n'interroge que un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Ni mesure d'audience ni publicité. La bibliothèque de facturation de Google Play, utilisée à l'ouverture de la page Pro, peut envoyer à Google ses propres données de diagnostic. Les fichiers quittent le téléphone quand vous les partagez, ou si une autre application synchronise le dossier de sauvegarde choisi.
 
 POURQUOI L'ACCÈS AUX NOTIFICATIONS
 Sous Android, cet accès couvre toutes les notifications. SpendVice vérifie quelle application a envoyé chacune et ne lit le contenu que pour celles que vous avez choisies. Les 100 dernières d'entre elles restent sur le téléphone, pour comprendre pourquoi un achat manque. Vous pouvez retirer l'accès à tout moment.
@@ -36,7 +41,7 @@ BON À SAVOIR
 
 GRATUIT ET PRO
 Gratuit : saisie automatique, conversion, catégories, un voyage actif et budget mensuel.
-Pro : voyages illimités, partage, abonnements, bilan hebdomadaire, export CSV et alertes de budget.
+Pro : voyages illimités, partage, abonnements, bilan hebdomadaire, export CSV et alertes de budget. Pro comprend aussi l'import de relevés et le widget.
 Pendant l'accès anticipé, tout Pro est débloqué et l'application n'encaisse aucun paiement.
 
 Langues : français, anglais, danois, suédois, norvégien, allemand, espagnol et chinois simplifié.

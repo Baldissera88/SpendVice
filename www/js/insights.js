@@ -3,6 +3,7 @@
 import { isoDate, daysBetween, monthOf } from './dates.js';
 import { ratesFor, rateFor, toHome, round2 } from './money.js';
 import { sum, byCategory, inMonth } from './totals.js';
+import { net } from './refunds.js';
 import { normalizeMerchant } from './subscriptions.js';
 import { can } from './pro.js';
 import { locale } from './i18n/index.js';
@@ -57,7 +58,7 @@ export function feesPaid(purchases, state) {
   let count = 0;
   let unknown = 0;
   for (const p of purchases) {
-    if (p.homeSource !== 'bank' || p.currency === home || !Number.isFinite(p.home)) continue;
+    if (p.kind === 'refund' || p.homeSource !== 'bank' || p.currency === home || !Number.isFinite(p.home)) continue;
     const date = isoDate(p.at);
     const hit = rateFor(cache, date, p.currency);
     // An old rate would pass market movement off as a fee.
@@ -73,10 +74,10 @@ export function feesPaid(purchases, state) {
 function topShop(purchases) {
   const shops = new Map();
   for (const p of [...purchases].sort((a, b) => a.at.localeCompare(b.at))) {
-    if (!p.merchant.trim()) continue;
+    if (p.kind === 'refund' || !p.merchant.trim()) continue;
     const key = normalizeMerchant(p.merchant);
     const shop = shops.get(key) ?? { visits: 0, total: 0 };
-    shops.set(key, { name: p.merchant.trim(), visits: shop.visits + 1, total: round2(shop.total + (p.home || 0)) });
+    shops.set(key, { name: p.merchant.trim(), visits: shop.visits + 1, total: round2(shop.total + (net(p) || 0)) });
   }
   const [best] = [...shops.values()].sort((a, b) => b.visits - a.visits || b.total - a.total);
   return best?.visits > 1 ? best : null;
@@ -123,7 +124,7 @@ export function weekInsight(state, today = isoDate(), firstDay = weekStartDay())
   const now = new Map(categories.map((c) => [c.id, c.total]));
   const changes = [...new Set([...now.keys(), ...before.keys()])]
     .map((id) => ({ id, change: round2((now.get(id) || 0) - (before.get(id) || 0)) }));
-  const [biggest] = list.filter((p) => Number.isFinite(p.home)).sort((a, b) => b.home - a.home);
+  const [biggest] = list.filter((p) => p.kind !== 'refund' && net(p) > 0).sort((a, b) => net(b) - net(a));
   const counted = daysBetween(first > week.from ? first : week.from, week.to) + 1;
 
   return {
@@ -131,7 +132,7 @@ export function weekInsight(state, today = isoDate(), firstDay = weekStartDay())
     biggest: biggest ?? null,
     categories: categories.slice(0, 3).map((c) => ({ ...c, change: previousList ? round2(c.total - (before.get(c.id) || 0)) : null })),
     shop: topShop(list),
-    freeDays: counted - new Set(list.map((p) => isoDate(p.at))).size,
+    freeDays: counted - new Set(list.filter((p) => p.kind !== 'refund').map((p) => isoDate(p.at))).size,
     days: counted,
     fees: feesPaid(list, state),
     headline: headline({ count, pending, total, previous, categories, changes }),

@@ -2,12 +2,41 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 2.1.0 | 2026-12-29 | Teach a bank, statement import, refunds, automatic backup, receipts and widget |
 | 2.0.0 | 2026-12-29 | Any home currency, eight languages, travel mode, split, subscriptions, weekly insight |
 | 1.1.3 | 2026-12-28 | Fixed signing key |
 | 1.1.2 | 2026-12-28 | Wallet and bank paired on the amount |
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 2.1.0
+
+### Added
+
+- Teach a new bank format by tapping the amount and the shop in a notification; earlier matching notifications are added. Messages can be marked as "Not a purchase". Taught formats can be reordered, edited, deleted, shared and added under **Settings**.
+- Bank statement import (CSV) with column detection and a column screen for unknown layouts, duplicate matching, a review before saving and undo per import.
+- Refunds, returns and reversals are recognised and deducted from the original purchase. A refund can also be recorded by hand, and one without a purchase can be linked later.
+- Automatic backup to a folder you choose, at most once a day, with the newest 7 files kept. Only files this installation wrote are ever deleted, and a folder that holds other backups is asked about first. Restoring a protected backup keeps later backups protected. Optional passphrase encryption. Restore with a preview, also during first setup. A warning on Home if the backup has failed for 3 days. Imported backup files are checked more strictly.
+- A receipt notification for each recorded purchase: tap to open it, or set the category from the notification.
+- A home screen widget, with an option to hide the amounts.
+- Google Play Billing support for a one-time Pro purchase (off in this release). The Pro page can show the price and restore a purchase once the product exists in Play.
+
+### Changed
+
+- Export and import of backups moved to **Settings → Automatic backup**.
+- Totals, budgets, trips, splits, subscriptions, the weekly insight and the CSV file count purchases less their refunds.
+- A shared "Not a purchase" format, and one restored from a backup, must look for words of its own. The dialog says what it will ignore, and shows the currency a format forces.
+- The restore preview names the apps with taught formats and warns about an unencrypted file when this phone protects its backups.
+- Teaching a format adds nothing that was already typed in or imported, and warns when a "Not a purchase" format would have skipped recorded purchases.
+- The in-app text about what leaves the phone also mentions the backup folder and Google Play.
+- The app's content security policy allows only its own scripts and styles.
+- The privacy policy covers receipts, the widget, the backup folder, taught formats, statement import and Google Play Billing.
+
+### Fixed
+
+- More refund wordings are no longer at risk of being recorded as purchases.
+- Large statements with many refunds import quickly, and a damaged backup can no longer break the import page.
 
 ## 2.0.0
 

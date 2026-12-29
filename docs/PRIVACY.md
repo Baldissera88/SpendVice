@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 29 December 2026. Applies to SpendVice 2.0 for Android.*
+*Last updated: 29 December 2026. Applies to SpendVice 2.1 for Android.*
 
 SpendVice is made by Daniel L. Baldissera, who is the developer responsible for this policy. SpendVice has no server and no account. The developer does not receive your purchases, notifications or any other data from the app.
 
@@ -26,13 +26,21 @@ The apps you picked, budget sums used for warnings, and saved exchange rates.
 
 This is kept in the app’s own storage until you delete it or uninstall the app. SpendVice does not add encryption of its own; the data is protected by Android’s app separation and your phone’s lock.
 
+Formats you teach the app. Each keeps the one notification title and text it was made from, so that you can edit it, and that example is included in backup files. A shared format file holds only the pattern (the literal words around the amount and shop, which you are asked to check for names), not the example.
+
+Bank statements you import are read on your phone; the file is not stored or sent anywhere. The purchases, the file name and your column choices are kept in the app (and in backups).
+
+If receipts are on, SpendVice shows a notification with the amount and shop of each recorded purchase, which may be readable on your lock screen. If you add the home screen widget, anyone who can see that screen can see your totals for today and this month and, during a trip, its name and what is left for today; you can hide the amounts. This stays on your phone.
+
 ## What leaves your phone
 
 **Exchange rates.** To convert foreign purchases, the app asks `api.frankfurter.dev` for the rates of a date. The request contains the date (or “latest”) and your home currency code. It contains no amounts, shop names, names or identifiers of yours. As with any web request, the service receives your IP address and ordinary technical request data. It is run by others, not by the developer.
 
-**Sharing you start.** A CSV export, backup, trip summary or balance text is handed to Android’s share sheet, and you choose where it goes. These can show what you bought, where, and the names you added. Backup and CSV files are not encrypted. A copy of the latest exported file can stay in the app’s temporary storage until the next export, until you delete all data, until Android clears it or until you uninstall the app.
+**Sharing you start.** A CSV export, backup, trip summary, balance text or taught format is handed to Android’s share sheet, and you choose where it goes. These can show what you bought, where, and the names you added. CSV files are not encrypted; backup files are encrypted only if you set a passphrase. A copy of the latest exported file can stay in the app’s temporary storage until the next export, until you delete all data, until Android clears it or until you uninstall the app.
 
-There is no analytics, advertising or crash-reporting service in the app, and data is not sold.
+There is no advertising in the app, SpendVice has no analytics or crash-reporting service of its own, and data is not sold. Google’s billing library is described under Payments.
+
+Automatic backup is off until you choose a folder. SpendVice then writes backup files there, which hold your purchases, shop names, notes, trips and the names of companions. They are encrypted only if you set a passphrase. The passphrase is not stored; a key made from it is kept on the phone. If the folder is synced by another app, that app can copy the files off the phone. The files remain after you delete all data or uninstall the app.
 
 ## Your consent
 
@@ -48,13 +56,13 @@ SpendVice is excluded from Android’s automatic cloud backup. Use the app’s o
 
 ## Deleting your data
 
-Settings, Delete all data removes everything the app holds: purchases, trips, budgets, names and splits, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, and exported files still in the app’s temporary storage.
+Settings, Delete all data removes everything the app holds: purchases and refunds, trips, budgets, names and splits, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, taught formats, the import history and column choices, the chosen backup folder and the key for protected backups, the figures held for receipts and the widget, what is remembered about Google Play, and exported files still in the app’s temporary storage.
 
-Android’s notification access stays switched on until you turn it off in Android’s settings. Files you have already exported or shared are yours to delete.
+Android’s notification access stays switched on until you turn it off in Android’s settings. Files you have already exported or shared, and backup files in a folder you chose, are yours to delete.
 
 ## Payments
 
-The app takes no payments today. If paid features are added through Google Play, this policy will be updated first.
+Nothing is sold in this version. The app includes Google Play’s billing library, which adds the permission com.android.vending.BILLING. When you open the Pro page, the app connects to Google Play’s billing service on your phone to ask whether a Pro product and price exist, and Google’s library may send its own diagnostics to Google. If purchases are enabled later, Google Play handles them.
 
 ## Changes and contact
 

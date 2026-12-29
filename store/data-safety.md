@@ -1,6 +1,6 @@
 # Play Console: Data safety form
 
-Proposed answers for SpendVice 2.0, derived from the code. The wording of the form and of the definitions changes; **check every point against the current Play Console and help pages at submission.**
+Proposed answers for SpendVice 2.1, derived from the code. The wording of the form and of the definitions changes; **check every point against the current Play Console and help pages at submission.**
 
 Source consulted on 28 December 2026 (read as an automated summary of a stored copy, so re-read the live page): [Provide information for Google Play's Data safety section](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en). As understood from it:
 
@@ -14,24 +14,32 @@ Source consulted on 28 December 2026 (read as an automated summary of a stored c
 | Data | Where it goes |
 | --- | --- |
 | Notification title and text from picked apps | Read and stored on the device only |
-| Purchases, trips, budgets, settings, time of consent | Stored on the device only |
-| Companion names, splits, settlements | Stored on the device; included in the backup file the user exports |
+| Purchases, refunds, trips, budgets, settings, time of consent | Stored on the device only |
+| Taught formats, with the one notification title and text each was made from | Stored on the device; included in backup files. A shared format file holds only the pattern |
+| Imported bank statements | Read on the device; the file is not stored. The purchases, file name and column choices are kept, also in backups |
+| Companion names, splits, settlements | Stored on the device; included in backup files |
 | Names of installed launcher apps (app picker) | Read on the device; only the picked package names are stored |
+| Receipt notifications | Shown on the device with amount and shop, possibly on the lock screen |
+| Home screen widget | Totals, and during a trip its name and what is left today, on the home screen; amounts can be hidden |
+| Automatic backup | Off until the user chooses a folder; then written there, encrypted only with a passphrase. Another app that syncs the folder can copy the files off the device |
 | Rate request to `api.frankfurter.dev` | Date (or `latest`) and home currency code. The server also sees the IP address and ordinary HTTP headers |
-| CSV, backup, trip summary, balance text | Android share sheet, only when the user starts it |
+| Google Play Billing Library | When the Pro page is opened, the app asks Google Play on the device for the product and price. The library may send its own diagnostics to Google |
+| CSV, backup, trip summary, balance text, format file | Android share sheet, only when the user starts it |
 
-The app declares two permissions, `INTERNET` and `POST_NOTIFICATIONS`, plus the notification listener service. It contains no analytics, advertising or crash-reporting SDK. `allowBackup` is `false`. The only network request in `www/` is the one in `js/rates.js` (it asks for the dates of purchases that need a rate, and asks again for a day whose rate was not yet published), and the content security policy limits connections to the app itself and `api.frankfurter.dev`. The native code makes no network calls.
+The app declares `INTERNET` and `POST_NOTIFICATIONS`, plus the notification listener service. The billing library adds `com.android.vending.BILLING`, and its own manifest may add more: check the merged manifest of the built app. There is no analytics, advertising or crash-reporting SDK of the app's own; the billing library is the one third-party SDK that talks to Google. `allowBackup` is `false`. The only network request in `www/` is the one in `js/rates.js`, and the content security policy limits the web part to the app itself and `api.frankfurter.dev`. The app's own native code makes no network calls.
 
 ## Proposed answers
 
 | Question | Answer |
 | --- | --- |
-| Does the app collect or share any of the required user data types? | **No** |
-| Data types collected | None |
+| Does the app collect or share any of the required user data types? | **No**, subject to the billing library check below |
+| Data types collected | None by the app's own code |
 | Data types shared | None |
 | Privacy policy URL | The published `privacy.html` (see below) |
 
-Reasoning: purchases, notifications and names never leave the device through the app, and exports are started by the user. The rate request carries a date and a currency code, which do not describe the user. The IP address arrives with any web request and is not used by the developer for location or identification.
+Reasoning: purchases, notifications and names are not sent off the device by the app, and exports are started by the user. The backup folder is chosen by the user. The rate request carries a date and a currency code, which do not describe the user. The IP address arrives with any web request and is not used by the developer for location or identification.
+
+**To check before submitting:** Google publishes what the Play Billing Library itself collects and how to declare it. Read the current guidance for the library version in `android/app/build.gradle`, and change the answers if it says so.
 
 **Judgement call to confirm:** a home currency code hints at the user's region, and the rate service is a third party. The reading above is that neither makes it one of the form's data types. If Google or a lawyer disagrees, declare it before release.
 
@@ -45,6 +53,6 @@ If the answer is "No", the follow-up questions about encryption in transit and d
 
 ## Revisit this form when
 
-- Play Billing or any other SDK is added.
+- Another SDK is added, the billing library is updated, or selling is switched on.
 - Cloud sync, crash reporting, analytics or a bank connection is added.
 - The exchange-rate service changes or anything else is added to its request.

@@ -1,0 +1,10 @@
+Bogføringsdato;Beløb;Afsender;Modtager;Navn;Beskrivelse;Saldo;Valuta
+01-12-2026;-86,00;0000-0000001;;;Dankort-nota Bageriet Solsikken 30.11;12.414,00;DKK
+02-12-2026;-249,95;0000-0000001;;;Visa køb Havnens Marked 4411;12.164,05;DKK
+02-12-2026;-32,00;0000-0000001;;;Dankort-køb Kiosk Nord *1234;12.132,05;DKK
+03-12-2026;25.000,00;0000-0000002;0000-0000001;Eksempel Arbejdsplads A/S;Løn december;37.132,05;DKK
+04-12-2026;-2.000,00;0000-0000001;0000-0000003;;Overførsel til opsparing;35.132,05;DKK
+07-12-2026;-399,00;0000-0000001;;;MobilePay Cykelsmeden;34.733,05;DKK
+09-12-2026;-154,50;0000-0000001;;;Dankort-nota Café Fyrtårnet 08.12 kl. 18.45;34.578,55;DKK
+10-12-2026;249,95;0000-0000001;;;Visa køb Havnens Marked retur;34.828,50;DKK
+14-12-2026;-1.299,00;0000-0000001;;Lampehuset ApS;Betaling faktura 7001234;33.529,50;DKK

@@ -7,6 +7,7 @@ import { t, fmtDate } from '../i18n/index.js';
 import { purchaseRow, budgetBar, pendingNote, addButton, markFresh } from './common.js';
 import { travelCard } from './travel.js';
 import { hasConsent } from './setup.js';
+import { backupWarning } from './backup.js';
 
 const notice = (cls, href, iconName, title, text, action) => h('a', { class: `card notice ${cls}`, href },
   icon(iconName),
@@ -50,6 +51,7 @@ export function home(ctx) {
   return h('div', {},
     h('h1', { class: 'sr-only' }, t('home.title')),
     warning(ctx),
+    backupWarning(ctx),
     travelling ? [trips, summary(ctx, true)] : [summary(ctx, false), trips],
     addButton(ctx),
     h('section', { class: 'card' },

@@ -12,6 +12,15 @@ Plans, not promises. No dates.
 - Disclosure and consent before notification access, and the privacy policy in the app.
 - Android App Bundle build, Google Play material and a product site.
 
+## 2.1
+
+- Teach a new bank format by tapping the amount and the shop.
+- Bank statement import from a CSV file, on the device, with duplicate matching.
+- Refunds taken off the purchase they belong to.
+- Automatic backup to a chosen folder, optionally encrypted.
+- Receipt notifications and a home screen widget.
+- Google Play Billing for Pro, built and switched off (see [store/billing-setup.md](store/billing-setup.md)).
+
 ## Before the Play release
 
 - Set the signing secrets and settle the signing plan for Play.
@@ -21,11 +30,10 @@ Plans, not promises. No dates.
 
 ## Next
 
-1. **Play Billing** for Pro (see [store/pricing.md](store/pricing.md)).
+1. **Switch on Pro** once the licence wording and the early-access question are settled (see [store/billing-setup.md](store/billing-setup.md)).
 2. **Real-device verification of notification formats, per country:** collect anonymised texts from testers and add them to the parser tests.
-3. **Bank-export import:** read a CSV file from the bank, on the device, to fill the gaps left by payments without a notification, with duplicate matching.
-4. **Home screen widgets:** today, the month budget, the active trip.
-5. **Wear OS:** today's total and the trip budget on the watch.
+3. **Real bank exports:** try statement import on files from several banks and add their layouts.
+4. **Wear OS:** today's total and the trip budget on the watch.
 
 ## Not planned
 

@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    # Branches named ci/... are built and tested but never published.
+    branches: [main, 'ci/**']
   workflow_dispatch:
 
 permissions:
@@ -79,7 +80,7 @@ jobs:
 
       # A build signed with a temporary key must never become a release.
       - name: Publish release when the version is new
-        if: steps.build.outputs.signed == 'true'
+        if: steps.build.outputs.signed == 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}

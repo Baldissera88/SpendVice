@@ -18,7 +18,10 @@ La semana pasada frente a las anteriores, tu compra más grande, las categorías
 ADEMÁS
 • Categorías que recuerdan tu elección
 • Presupuestos mensuales y de viaje con avisos
-• Anotación manual de pagos en efectivo
+• Cartera de efectivo: las retiradas no cuentan como gasto y puedes contar lo que queda
+• Añade una compra desde los ajustes rápidos o manteniendo pulsado el icono
+• Aviso antes de que se renueve una suscripción (Pro)
+• Objetivos de gasto y resumen del año (Pro)
 • Exportación a CSV y copia de seguridad
 • Enséñale un banco que no conoce: toca una vez el importe y el comercio
 • Las devoluciones se restan de la compra a la que corresponden
@@ -40,8 +43,8 @@ CONVIENE SABER
 • Solo para Android.
 
 GRATIS Y PRO
-Gratis: registro automático, conversión, categorías, un viaje activo y presupuesto mensual.
-Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto. Pro incluye además la importación de extractos y el widget.
+Gratis: registro automático, conversión, categorías, un viaje activo, presupuesto mensual, cartera de efectivo y anotación rápida.
+Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto. Pro incluye además la importación de extractos y el widget, los avisos de renovación, los objetivos de gasto y el resumen del año.
 Durante el acceso anticipado todo Pro está desbloqueado y la app no cobra nada.
 
 Idiomas: español, inglés, danés, sueco, noruego, alemán, francés y chino simplificado.

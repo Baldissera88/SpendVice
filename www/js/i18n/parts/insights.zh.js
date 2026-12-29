@@ -30,6 +30,7 @@ export default {
   'insights.cat.travel': '旅行住宿',
   'insights.cat.subs': '订阅',
   'insights.cat.transfer': '转账',
+  'insights.cat.fees': '手续费',
   'insights.cat.other': '其他项目',
   'insights.before': '前一周',
   'insights.average.one': '{n}周平均',

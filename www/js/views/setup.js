@@ -65,7 +65,7 @@ export const disclosure = () => h('div', { class: 'disclosure' },
   ]));
 
 // The policy's sections and how many paragraphs each has.
-export const POLICY = [['reads', 3], ['stored', 9], ['leaves', 4], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
+export const POLICY = [['reads', 3], ['stored', 12], ['leaves', 5], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
 const POLICY_URL = 'https://baldissera88.github.io/SpendVice/';
 
 /** The policy as part of the app, readable without a network. */

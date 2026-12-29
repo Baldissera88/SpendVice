@@ -25,6 +25,9 @@
 /* A large amount beside a long name moves to a line of its own instead of past the card's edge. */
 .imp-list li, .imp-list label { flex-wrap: wrap; }
 .imp-list .what { flex: 1 1 7em; }
+/* The way out of a withdrawal row has a line of its own, under the text. */
+.imp-list li.imp-withdrawal label { flex: 1 0 100%; }
+.imp-withdrawal .btn { margin-inline-start: 22px; max-width: 100%; text-align: start; }
 .imp-list .sum { max-width: 100%; margin-inline-start: auto; }
 .imp-list small { color: var(--muted); font-size: var(--t-small); }
 .imp-list .sum.in strong { color: var(--done); }

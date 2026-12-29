@@ -4,6 +4,29 @@ import { fmtDate } from './i18n/index.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// What the app takes as a date from a file: anything else is damage or mischief.
+export const FIRST_YEAR = 2000;
+export const LAST_YEAR = 2100;
+export const MAX_TRIP_DAYS = 732;
+
+/** Whether 'yyyy-mm-dd' is a day of the calendar in the years the app works with. */
+export function realDate(value) {
+  const m = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return y >= FIRST_YEAR && y <= LAST_YEAR && month >= 1 && month <= 12 && day >= 1
+    && day <= new Date(Date.UTC(y, month, 0)).getUTCDate();
+}
+
+/** A date-time text moved into those years, or null when it is no date at all. */
+export function clampTime(value) {
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) return null;
+  const low = Date.UTC(FIRST_YEAR, 0, 2);
+  const high = Date.UTC(LAST_YEAR, 11, 30);
+  return ms >= low && ms <= high ? value : new Date(Math.min(high, Math.max(low, ms))).toISOString();
+}
+
 export function isoDate(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Tap the amount to see what will be recorded.',
   'teach.previewWords': 'Tap at least one word that tells what kind of message this is.',
   'teach.previewFail': 'This choice cannot be turned into a format. Try tapping other words.',
+  'teach.isWithdrawal': 'This is read as a cash withdrawal: it goes into your cash wallet and does not count as spending. Teach a format only if that is wrong, and then delete the entry under Cash.',
   'teach.looksFor': 'Looks for',
   'teach.slotAmount': 'amount',
   'teach.slotShop': 'shop',

@@ -5,6 +5,7 @@ import { ratesFor, rateFor, toHome, round2 } from './money.js';
 import { sum, byCategory, inMonth } from './totals.js';
 import { net } from './refunds.js';
 import { normalizeMerchant } from './subscriptions.js';
+import { isShop, isUntracked } from './cash.js';
 import { can } from './pro.js';
 import { locale } from './i18n/index.js';
 
@@ -74,7 +75,7 @@ export function feesPaid(purchases, state) {
 function topShop(purchases) {
   const shops = new Map();
   for (const p of [...purchases].sort((a, b) => a.at.localeCompare(b.at))) {
-    if (p.kind === 'refund' || !p.merchant.trim()) continue;
+    if (p.kind === 'refund' || !p.merchant.trim() || !isShop(p)) continue;
     const key = normalizeMerchant(p.merchant);
     const shop = shops.get(key) ?? { visits: 0, total: 0 };
     shops.set(key, { name: p.merchant.trim(), visits: shop.visits + 1, total: round2(shop.total + (net(p) || 0)) });
@@ -124,7 +125,7 @@ export function weekInsight(state, today = isoDate(), firstDay = weekStartDay())
   const now = new Map(categories.map((c) => [c.id, c.total]));
   const changes = [...new Set([...now.keys(), ...before.keys()])]
     .map((id) => ({ id, change: round2((now.get(id) || 0) - (before.get(id) || 0)) }));
-  const [biggest] = list.filter((p) => p.kind !== 'refund' && net(p) > 0).sort((a, b) => net(b) - net(a));
+  const [biggest] = list.filter((p) => p.kind !== 'refund' && !isUntracked(p) && net(p) > 0).sort((a, b) => net(b) - net(a));
   const counted = daysBetween(first > week.from ? first : week.from, week.to) + 1;
 
   return {

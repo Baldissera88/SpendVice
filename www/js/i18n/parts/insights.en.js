@@ -31,6 +31,7 @@ export default {
   'insights.cat.travel': 'travel and hotels',
   'insights.cat.subs': 'subscriptions',
   'insights.cat.transfer': 'transfers',
+  'insights.cat.fees': 'fees',
   'insights.cat.other': 'other things',
   'insights.before': 'Week before',
   'insights.average.one': 'Average of {n} week',

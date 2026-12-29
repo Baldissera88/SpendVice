@@ -485,3 +485,41 @@ test('random input never throws', () => {
     }
   }
 });
+
+// ---------- Cash withdrawals in a statement ----------
+
+const CASH_CSV = [
+  'Dato;Tekst;Beløb',
+  '01-12-2026;Kontanthævning Torvet;-500,00',
+  '02-12-2026;Bageriet Solsikken;-86,00',
+].join('\n');
+
+test('a withdrawal in a statement goes to the cash wallet, and undo takes it back', () => {
+  const state = freshState();
+  const { rows } = read(CASH_CSV);
+  const plan = run(state, rows);
+  assert.deepEqual(plan.items.map((i) => [i.action, i.reason]), [['skip', 'withdrawal'], ['new', 'purchase']]);
+  assert.deepEqual(plan.counts, { added: 1, matched: 0, refunds: 0, skipped: 0, cash: 1 });
+  const record = commit(state, plan);
+  assert.deepEqual(state.purchases.map((p) => p.merchant), ['Bageriet Solsikken']);
+  assert.deepEqual(state.cash.entries.map((e) => [e.amount, e.currency, e.source]), [[500, 'DKK', 'import']]);
+  assert.deepEqual([record.cashIds.length, record.counts.cash], [1, 1]);
+  // The same file again adds nothing.
+  const again = commit(state, run(state, rows));
+  assert.deepEqual([state.cash.entries.length, again.cashIds, again.counts.cash], [1, undefined, 0]);
+  undoImport(state, again.id);
+  assert.equal(state.cash.entries.length, 1);
+  undoImport(state, record.id);
+  assert.deepEqual([state.cash.entries, state.purchases], [[], []]);
+});
+
+test('a shop that took the same amount is not the withdrawal; the user can still take the line as a purchase', () => {
+  const state = freshState();
+  const shop = purchase(state, { amount: 500, home: 500, merchant: 'Lampehuset Exempel' });
+  const { rows } = read(CASH_CSV);
+  assert.equal(run(state, rows).items[0].action, 'skip');
+  const ticked = run(state, rows, { [rows[0].id]: 'purchase' });
+  assert.equal(ticked.items[0].action, 'new');
+  commit(state, ticked);
+  assert.deepEqual([state.cash.entries, state.purchases.includes(shop), state.purchases.length], [[], true, 3]);
+});

@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Touchez le montant pour voir ce qui sera enregistré.',
   'teach.previewWords': 'Touchez au moins un mot qui indique de quel type de message il s’agit.',
   'teach.previewFail': 'Ce choix ne permet pas de créer un format. Essayez d’autres mots.',
+  'teach.isWithdrawal': 'Ceci est lu comme un retrait d’espèces : il va dans votre portefeuille et ne compte pas comme dépense. N’apprenez un format que si c’est une erreur, puis supprimez l’écriture sous Espèces.',
   'teach.looksFor': 'Recherche',
   'teach.slotAmount': 'montant',
   'teach.slotShop': 'commerçant',

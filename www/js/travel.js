@@ -1,7 +1,7 @@
 // Travel mode: budgets per day, the rate the bank really gave, the trip suggestion and the summary.
 // Pure functions of the state; all texts are built in views/travel.js.
 
-import { isoDate, daysBetween, daysAgo } from './dates.js';
+import { isoDate, daysBetween, daysAgo, MAX_TRIP_DAYS } from './dates.js';
 import { ratesFor, rateFor, round2 } from './money.js';
 import { sum, inTrip, byCategory } from './totals.js';
 import { net } from './refunds.js';
@@ -19,7 +19,8 @@ export function addDays(iso, n) {
 /** Every date from `from` to `to`, both included. */
 export function dateRange(from, to) {
   const out = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  // Bounded: past the year 9999 the dates no longer compare as texts, and the walk would never end.
+  for (let d = from; d <= to && out.length < MAX_TRIP_DAYS; d = addDays(d, 1)) out.push(d);
   return out;
 }
 

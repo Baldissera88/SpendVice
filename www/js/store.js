@@ -6,7 +6,7 @@ import { isoDate } from './dates.js';
 import { t } from './i18n/index.js';
 
 const DB_NAME = 'spendvice';
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 let dbPromise = null;
 
 function open() {
@@ -50,6 +50,13 @@ export function defaultState() {
     // Automatic backup: the picked folder, on or off, the last backup and how many to keep.
     backup: { folder: null, auto: false, last: null, keep: 7 },
     billing: { product: null, checkedAt: null },
+    // Cash in the wallet: withdrawals, top-ups and corrections (cash.js). Never purchases.
+    cash: { entries: [] },
+    // Renewal reminders: the switch, days ahead, what has been sent and the shops turned off.
+    reminders: { on: false, daysBefore: 3, sent: {}, off: [] },
+    goals: [],
+    // The newest year whose review has been opened.
+    review: { seenYear: null },
     settings: {
       theme: 'auto', language: 'system', home: suggestHome(), monthBudget: null, feePct: 0, alerts: true,
       watchedSetupDone: false, pro: true, proSource: 'early', receipts: true,
@@ -62,7 +69,9 @@ const object = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isCurrency = (v) => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 const positive = (v) => (v > 0 ? v : null);
-const SOURCES = ['same', 'rate', 'bank', 'manual'];
+const SOURCES = ['same', 'rate', 'bank', 'manual', 'cash'];
+export const CASH_SOURCES = ['atm', 'manual', 'count', 'kept', 'spent', 'import'];
+export const REMINDER_DAYS = [1, 3, 7];
 const KNOWN = new Set(CATEGORIES);
 
 /** Fields that only some purchases have. They are absent, not empty, on all others. */
@@ -77,6 +86,32 @@ function optional(p) {
     // The taught format that read it, and whether a bank statement confirmed it.
     ...(typeof p.rule === 'string' && p.rule ? { rule: p.rule } : {}),
     ...(p.verified === true ? { verified: true } : {}),
+    // Paid from the cash wallet. Absent on everything else.
+    ...(p.paidWith === 'cash' ? { paidWith: 'cash' } : {}),
+  };
+}
+
+/** One entry of the cash wallet. `amount` is positive into the wallet and negative out of it. */
+function cleanCash(e) {
+  const mergedFrom = list(e.mergedFrom).filter((x) => typeof x === 'string' && x);
+  return {
+    id: String(e.id), at: e.at, amount: e.amount, currency: e.currency,
+    home: Number.isFinite(e.home) ? e.home : null, tripId: typeof e.tripId === 'string' && e.tripId ? e.tripId : null,
+    source: CASH_SOURCES.includes(e.source) ? e.source : 'manual', note: String(e.note || ''),
+    ...(SOURCES.includes(e.homeSource) ? { homeSource: e.homeSource } : {}),
+    ...(e.fee > 0 && Number.isFinite(e.fee) ? { fee: e.fee } : {}),
+    ...(typeof e.feeId === 'string' && e.feeId ? { feeId: e.feeId } : {}),
+    ...(typeof e.place === 'string' && e.place ? { place: e.place } : {}),
+    ...(typeof e.pkg === 'string' && e.pkg ? { pkg: e.pkg } : {}),
+    ...(mergedFrom.length ? { mergedFrom } : {}),
+  };
+}
+
+function cleanGoal(g) {
+  const kind = g.kind === 'total' ? 'total' : 'category';
+  return {
+    id: String(g.id), kind, category: kind === 'total' ? null : g.category, period: 'month', limit: g.limit,
+    from: g.from, note: String(g.note || ''),
   };
 }
 
@@ -128,7 +163,7 @@ export function migrate(input) {
   let old = object(input);
   if (!(old.v >= 2)) old = fromVersion1(old);
   const s = { ...base, ...old };
-  // Version 3 only adds fields, which the defaults below fill in.
+  // Versions 3 and 4 only add fields, which the defaults below fill in.
   s.v = STATE_VERSION;
   s.settings = { ...base.settings, ...object(s.settings) };
   if (!isCurrency(s.settings.home)) s.settings.home = base.settings.home;
@@ -154,6 +189,25 @@ export function migrate(input) {
   s.backup = { ...base.backup, ...object(s.backup) };
   s.billing = { ...base.billing, ...object(s.billing) };
   s.settings.receipts = s.settings.receipts !== false;
+  const cash = object(s.cash);
+  s.cash = {
+    ...cash,
+    entries: list(cash.entries).filter((e) => e?.id && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at))
+      && Number.isFinite(e.amount) && isCurrency(e.currency)).map(cleanCash),
+  };
+  const reminders = object(s.reminders);
+  s.reminders = {
+    // Off until the user switches them on: they show a shop and a price on the lock screen.
+    ...base.reminders, ...reminders, on: reminders.on === true,
+    daysBefore: REMINDER_DAYS.includes(reminders.daysBefore) ? reminders.daysBefore : base.reminders.daysBefore,
+    sent: object(reminders.sent), off: list(reminders.off),
+  };
+  s.goals = list(s.goals)
+    .filter((g) => g?.id && g.limit > 0 && Number.isFinite(g.limit) && isDate(g.from)
+      && (g.kind === 'total' || KNOWN.has(g.category)))
+    .map(cleanGoal);
+  const review = object(s.review);
+  s.review = { ...review, seenYear: Number.isInteger(review.seenYear) ? review.seenYear : null };
   return s;
 }
 

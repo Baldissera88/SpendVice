@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tile_label">Añadir compra</string>
+    <string name="quick_add_short">Añadir</string>
+    <string name="quick_add_long">Añadir compra</string>
+    <string name="quick_cash_short">Efectivo</string>
+    <string name="quick_cash_long">Compra en efectivo</string>
+</resources>

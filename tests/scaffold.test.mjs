@@ -1,4 +1,4 @@
-// State version 3, and what the hooks of 2.1 guarantee before the features fill them in.
+// The fields of state version 3, and what the hooks of 2.1 guarantee before the features fill them in.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,9 +16,9 @@ const NEW_FIELDS = {
 };
 const added = (s) => ({ rules: s.rules, imports: s.imports, backup: s.backup, billing: s.billing });
 
-test('version 2 data gets the fields of version 3 and loses nothing', () => {
+test('version 2 data gets the fields of versions 3 and 4 and loses nothing', () => {
   const old = defaultState();
-  for (const key of Object.keys(NEW_FIELDS)) delete old[key];
+  for (const key of [...Object.keys(NEW_FIELDS), 'cash', 'reminders', 'goals', 'review']) delete old[key];
   delete old.settings.receipts;
   old.v = 2;
   old.purchases = [{
@@ -32,19 +32,19 @@ test('version 2 data gets the fields of version 3 and loses nothing', () => {
   old.merchantCategory = { 'corner deli': 'groceries' };
   const before = structuredClone(old);
   const s = migrate(old);
-  assert.equal(STATE_VERSION, 3);
-  assert.equal(s.v, 3);
+  assert.equal(STATE_VERSION, 4);
+  assert.equal(s.v, 4);
   assert.deepEqual(added(s), NEW_FIELDS);
   assert.equal(s.settings.receipts, true);
-  const { v, settings, rules, imports, backup, billing, ...kept } = s;
+  const { v, settings, rules, imports, backup, billing, cash, reminders, goals, review, ...kept } = s;
   const { v: oldVersion, settings: oldSettings, ...rest } = before;
   assert.deepEqual(kept, rest);
   assert.deepEqual(settings, { ...oldSettings, receipts: true });
 });
 
-test('version 1 data gets the fields of version 3', () => {
+test('version 1 data gets the fields of version 3 too', () => {
   const s = migrate({ v: 1, purchases: [{ id: 'a', at: AT, amount: 150, currency: 'SEK', dkk: 101.4, dkkSource: 'bank' }] });
-  assert.equal(s.v, 3);
+  assert.equal(s.v, 4);
   assert.deepEqual([s.purchases.length, s.purchases[0].home, s.purchases[0].homeSource], [1, 101.4, 'bank']);
   assert.deepEqual(added(s), NEW_FIELDS);
   assert.equal(s.settings.receipts, true);

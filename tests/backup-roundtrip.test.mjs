@@ -51,3 +51,28 @@ test('rules, imports, refunds and the new settings survive a round trip', async 
   assert.ok(undoImport(restored, record.id));
   assert.equal(restored.purchases.some((p) => p.merchant === 'Night Market'), false);
 });
+
+test('everything 2.2 added survives a round trip', async () => {
+  const s = defaultState();
+  s.settings.home = 'DKK';
+  const csv = 'Date;Text;Amount\n10-06-2026;Cash withdrawal Central;-400,00\n11-06-2026;Night Market;-55,00\n';
+  const read = readStatement(csv);
+  const { mapping } = detectMapping(read, { home: 'DKK', today: '2026-06-20' });
+  const plan = planImport(s, parseRows(read, mapping, { home: 'DKK', today: '2026-06-20' }), {}, AT + 9e8);
+  const record = commitImport(s, plan, { name: 'cash.csv', label: 'Statement', now: AT + 9e8 });
+  assert.equal(record.cashIds.length, 1);
+  s.purchases[0].paidWith = 'cash';
+  s.cash.entries.push({
+    id: 'w', at: new Date(AT).toISOString(), amount: 500, currency: 'SEK', home: 350, tripId: null, source: 'atm', note: 'n',
+    homeSource: 'bank', fee: 30, feeId: 'fee-w', place: 'Station', pkg: 'com.example.bank', mergedFrom: ['w', 'w2'],
+  });
+  s.goals = [{ id: 'g', kind: 'category', category: 'fees', period: 'month', limit: 100, from: '2026-06-01', note: 'x' }];
+  s.reminders = { on: false, daysBefore: 7, sent: { 'shop|1': '2026-06-01' }, off: ['streamly'] };
+  s.review = { seenYear: 2026 };
+
+  const before = migrate(structuredClone(s));
+  const restored = keepPhoneSettings(readBackup(await backupText(before)).state, defaultState());
+  for (const key of ['purchases', 'imports', 'cash', 'goals', 'reminders', 'review']) assert.deepEqual(restored[key], before[key], key);
+  assert.ok(undoImport(restored, record.id));
+  assert.deepEqual(restored.cash.entries.map((e) => e.id), ['w']);
+});

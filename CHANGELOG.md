@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 2.2.0 | 2026-12-29 | Cash, renewal reminders, goals, year in review, quick add |
 | 2.1.0 | 2026-12-29 | Teach a bank, statement import, refunds, automatic backup, receipts and widget |
 | 2.0.0 | 2026-12-29 | Any home currency, eight languages, travel mode, split, subscriptions, weekly insight |
 | 1.1.3 | 2026-12-28 | Fixed signing key |
@@ -9,6 +10,40 @@
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 2.2.0
+
+### Added
+
+- A cash wallet per currency. Cash withdrawals are recognised in notifications in eight languages (assumed formats) and in imported statements; stated ATM fees become purchases. Add cash purchases in two taps, add money by hand, "Count my cash", and a view of what a trip's cash cost.
+- The category Fees.
+- Renewal reminders and price-rise notices for subscriptions, with a switch per subscription (Pro). They are off, for new and upgraded installs, until you turn them on on the Subscriptions page, which says first what the lock screen will show.
+- Monthly spending goals with suggestions, pace and history (Pro).
+- A year in review with a shareable summary, highlighted on Insights from 15 December through January (Pro).
+- A Quick Settings tile and app icon shortcuts that open a faster new-purchase sheet.
+- A "Paid with" choice on a purchase.
+
+### Changed
+
+- A text such as "Hævet 200,00 kr. i Automaten" is now cash in the wallet, no longer a purchase. Purchases already recorded stay as they are.
+- A foreign purchase paid in cash is valued at what the notes used for it cost (oldest first), not at the card rate with a fee, and is worked out again when the bank's amount for a withdrawal becomes known.
+- A withdrawal known from a notification is recognised in a statement up to four days later, with or without the fee, also when foreign notes appear there in your home currency.
+- In the import review each cash withdrawal can be unticked, or imported as a purchase; rows older than 30 days are ignored unless ticked.
+- A cash entry can be turned into a purchase. Counting your cash asks again before booking more than was put in during the last 30 days.
+- A bank's separate fee notification after a withdrawal that stated the fee is counted once.
+- A link from the tile, a shortcut or a notification no longer closes a sheet with unsaved input.
+- The app's own entries (untracked cash, ATM fees) are not listed as shops.
+- A card or bank refund is never linked to a cash purchase by itself; you can still link one.
+- The teach page says when a notification is read as a cash withdrawal.
+- A new permission, run at startup, sets the next reminder again after a restart.
+- The privacy policy covers cash, reminders, the tile and the year summary.
+
+### Fixed
+
+- On narrow screens a large amount in a list of purchases no longer runs off the line.
+- Statement rows of shops with cash-machine words in their names, cash back at the till and failed or returned withdrawals are no longer taken for withdrawals.
+- A restored backup with impossible dates can no longer freeze a page; such dates are dropped or moved into the years 2000 to 2100.
+- The months in the year in review add up to the year's total.
 
 ## 2.1.0
 

@@ -102,6 +102,9 @@ export function convert(purchase, state, date) {
     Object.assign(p, { home: round2(p.amount), rate: 1, rateDate: date, homeSource: 'same', pending: false });
   } else if (p.homeSource === 'manual' || p.homeSource === 'bank') {
     p.pending = false;
+  } else if (p.homeSource === 'cash') {
+    // Set by what the notes cost (cash.js).
+    p.pending = !Number.isFinite(p.home);
   } else {
     const rates = estimateRatesFor(state)[date];
     const value = toHome(p.amount, p.currency, home, rates, feePct);

@@ -31,6 +31,7 @@ export default {
   'teach.previewNone': 'Tryk på beløbet for at se, hvad der bliver registreret.',
   'teach.previewWords': 'Tryk på mindst ét ord, der viser, hvilken slags besked det er.',
   'teach.previewFail': 'Det valg kan ikke blive til et format. Prøv at trykke på andre ord.',
+  'teach.isWithdrawal': 'Den læses som en kontanthævning: den går i kontantpungen og tæller ikke som forbrug. Lær kun appen et format, hvis det er forkert, og slet så posten under Kontanter.',
   'teach.looksFor': 'Leder efter',
   'teach.slotAmount': 'beløb',
   'teach.slotShop': 'butik',

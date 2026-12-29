@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Last updated: 29 December 2026. Applies to SpendVice 2.1 for Android.*
+*Last updated: 29 December 2026. Applies to SpendVice 2.2 for Android.*
 
 SpendVice is made by Daniel L. Baldissera, who is the developer responsible for this policy. SpendVice has no server and no account. The developer does not receive your purchases, notifications or any other data from the app.
 
@@ -14,7 +14,7 @@ To let you pick apps, it reads the names of the apps that have an icon in your a
 
 ## What is stored on your phone
 
-Purchases, categories, notes, trips, budgets, subscription marks, settings, and when you agreed to notification reading.
+Purchases, categories, notes, trips, budgets, subscription marks, cash, goals, settings, and when you agreed to notification reading.
 
 The names you add for splitting costs, who paid, how it was split and settlements. They are included in the backup file.
 
@@ -32,6 +32,12 @@ Bank statements you import are read on your phone; the file is not stored or sen
 
 If receipts are on, SpendVice shows a notification with the amount and shop of each recorded purchase, which may be readable on your lock screen. If you add the home screen widget, anyone who can see that screen can see your totals for today and this month and, during a trip, its name and what is left for today; you can hide the amounts. This stays on your phone.
 
+Cash withdrawals are recognised on the phone, and the cash wallet is stored with your other data and included in your backups; nothing extra is sent anywhere.
+
+Renewal reminders are off until you turn them on. They are planned and shown by the phone itself; nothing is sent anywhere. A reminder shows the subscription’s name and price, which can be read on the lock screen unless your phone is set to hide sensitive notification content there. The app may start briefly when the phone does, to set the next reminder again.
+
+The tile and shortcuts show no purchase data, and a locked phone must be unlocked first.
+
 ## What leaves your phone
 
 **Exchange rates.** To convert foreign purchases, the app asks `api.frankfurter.dev` for the rates of a date. The request contains the date (or “latest”) and your home currency code. It contains no amounts, shop names, names or identifiers of yours. As with any web request, the service receives your IP address and ordinary technical request data. It is run by others, not by the developer.
@@ -41,6 +47,8 @@ If receipts are on, SpendVice shows a notification with the amount and shop of e
 There is no advertising in the app, SpendVice has no analytics or crash-reporting service of its own, and data is not sold. Google’s billing library is described under Payments.
 
 Automatic backup is off until you choose a folder. SpendVice then writes backup files there, which hold your purchases, shop names, notes, trips and the names of companions. They are encrypted only if you set a passphrase. The passphrase is not stored; a key made from it is kept on the phone. If the folder is synced by another app, that app can copy the files off the phone. The files remain after you delete all data or uninstall the app.
+
+The year summary leaves the phone only when you share it; shop names are included only if you tick the box, and trip names never.
 
 ## Your consent
 
@@ -56,7 +64,7 @@ SpendVice is excluded from Android’s automatic cloud backup. Use the app’s o
 
 ## Deleting your data
 
-Settings, Delete all data removes everything the app holds: purchases and refunds, trips, budgets, names and splits, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, taught formats, the import history and column choices, the chosen backup folder and the key for protected backups, the figures held for receipts and the widget, what is remembered about Google Play, and exported files still in the app’s temporary storage.
+Settings, Delete all data removes everything the app holds: purchases and refunds, trips, budgets, names and splits, the cash wallet, goals, planned reminders, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, taught formats, the import history and column choices, the chosen backup folder and the key for protected backups, the figures held for receipts and the widget, what is remembered about Google Play, and exported files still in the app’s temporary storage.
 
 Android’s notification access stays switched on until you turn it off in Android’s settings. Files you have already exported or shared, and backup files in a folder you chose, are yours to delete.
 

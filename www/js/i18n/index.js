@@ -100,10 +100,51 @@ import billingDe from './parts/billing.de.js';
 import billingEs from './parts/billing.es.js';
 import billingFr from './parts/billing.fr.js';
 import billingZh from './parts/billing.zh.js';
+import cashEn from './parts/cash.en.js';
+import cashDa from './parts/cash.da.js';
+import cashSv from './parts/cash.sv.js';
+import cashNb from './parts/cash.nb.js';
+import cashDe from './parts/cash.de.js';
+import cashEs from './parts/cash.es.js';
+import cashFr from './parts/cash.fr.js';
+import cashZh from './parts/cash.zh.js';
+import reminderEn from './parts/reminder.en.js';
+import reminderDa from './parts/reminder.da.js';
+import reminderSv from './parts/reminder.sv.js';
+import reminderNb from './parts/reminder.nb.js';
+import reminderDe from './parts/reminder.de.js';
+import reminderEs from './parts/reminder.es.js';
+import reminderFr from './parts/reminder.fr.js';
+import reminderZh from './parts/reminder.zh.js';
+import goalEn from './parts/goal.en.js';
+import goalDa from './parts/goal.da.js';
+import goalSv from './parts/goal.sv.js';
+import goalNb from './parts/goal.nb.js';
+import goalDe from './parts/goal.de.js';
+import goalEs from './parts/goal.es.js';
+import goalFr from './parts/goal.fr.js';
+import goalZh from './parts/goal.zh.js';
+import yearEn from './parts/year.en.js';
+import yearDa from './parts/year.da.js';
+import yearSv from './parts/year.sv.js';
+import yearNb from './parts/year.nb.js';
+import yearDe from './parts/year.de.js';
+import yearEs from './parts/year.es.js';
+import yearFr from './parts/year.fr.js';
+import yearZh from './parts/year.zh.js';
+import quickEn from './parts/quick.en.js';
+import quickDa from './parts/quick.da.js';
+import quickSv from './parts/quick.sv.js';
+import quickNb from './parts/quick.nb.js';
+import quickDe from './parts/quick.de.js';
+import quickEs from './parts/quick.es.js';
+import quickFr from './parts/quick.fr.js';
+import quickZh from './parts/quick.zh.js';
 
 export const LANGUAGES = ['en', 'da', 'sv', 'nb', 'de', 'es', 'fr', 'zh'];
 export const PARTS = [
   'subs', 'insights', 'split', 'travel', 'teach', 'import', 'backup', 'refund', 'receipt', 'widget', 'billing',
+  'cash', 'reminder', 'goal', 'year', 'quick',
 ];
 
 /** Each language's own name, for the picker. */
@@ -114,21 +155,29 @@ export const LANGUAGE_NAMES = {
 
 export const DICTS = {
   en: { ...en, ...subsEn, ...insightsEn, ...splitEn, ...travelEn,
-    ...teachEn, ...importEn, ...backupEn, ...refundEn, ...receiptEn, ...widgetEn, ...billingEn },
+    ...teachEn, ...importEn, ...backupEn, ...refundEn, ...receiptEn, ...widgetEn, ...billingEn,
+    ...cashEn, ...reminderEn, ...goalEn, ...yearEn, ...quickEn },
   da: { ...da, ...subsDa, ...insightsDa, ...splitDa, ...travelDa,
-    ...teachDa, ...importDa, ...backupDa, ...refundDa, ...receiptDa, ...widgetDa, ...billingDa },
+    ...teachDa, ...importDa, ...backupDa, ...refundDa, ...receiptDa, ...widgetDa, ...billingDa,
+    ...cashDa, ...reminderDa, ...goalDa, ...yearDa, ...quickDa },
   sv: { ...sv, ...subsSv, ...insightsSv, ...splitSv, ...travelSv,
-    ...teachSv, ...importSv, ...backupSv, ...refundSv, ...receiptSv, ...widgetSv, ...billingSv },
+    ...teachSv, ...importSv, ...backupSv, ...refundSv, ...receiptSv, ...widgetSv, ...billingSv,
+    ...cashSv, ...reminderSv, ...goalSv, ...yearSv, ...quickSv },
   nb: { ...nb, ...subsNb, ...insightsNb, ...splitNb, ...travelNb,
-    ...teachNb, ...importNb, ...backupNb, ...refundNb, ...receiptNb, ...widgetNb, ...billingNb },
+    ...teachNb, ...importNb, ...backupNb, ...refundNb, ...receiptNb, ...widgetNb, ...billingNb,
+    ...cashNb, ...reminderNb, ...goalNb, ...yearNb, ...quickNb },
   de: { ...de, ...subsDe, ...insightsDe, ...splitDe, ...travelDe,
-    ...teachDe, ...importDe, ...backupDe, ...refundDe, ...receiptDe, ...widgetDe, ...billingDe },
+    ...teachDe, ...importDe, ...backupDe, ...refundDe, ...receiptDe, ...widgetDe, ...billingDe,
+    ...cashDe, ...reminderDe, ...goalDe, ...yearDe, ...quickDe },
   es: { ...es, ...subsEs, ...insightsEs, ...splitEs, ...travelEs,
-    ...teachEs, ...importEs, ...backupEs, ...refundEs, ...receiptEs, ...widgetEs, ...billingEs },
+    ...teachEs, ...importEs, ...backupEs, ...refundEs, ...receiptEs, ...widgetEs, ...billingEs,
+    ...cashEs, ...reminderEs, ...goalEs, ...yearEs, ...quickEs },
   fr: { ...fr, ...subsFr, ...insightsFr, ...splitFr, ...travelFr,
-    ...teachFr, ...importFr, ...backupFr, ...refundFr, ...receiptFr, ...widgetFr, ...billingFr },
+    ...teachFr, ...importFr, ...backupFr, ...refundFr, ...receiptFr, ...widgetFr, ...billingFr,
+    ...cashFr, ...reminderFr, ...goalFr, ...yearFr, ...quickFr },
   zh: { ...zh, ...subsZh, ...insightsZh, ...splitZh, ...travelZh,
-    ...teachZh, ...importZh, ...backupZh, ...refundZh, ...receiptZh, ...widgetZh, ...billingZh },
+    ...teachZh, ...importZh, ...backupZh, ...refundZh, ...receiptZh, ...widgetZh, ...billingZh,
+    ...cashZh, ...reminderZh, ...goalZh, ...yearZh, ...quickZh },
 };
 
 const DEFAULT_TAG = { en: 'en-GB', da: 'da-DK', sv: 'sv-SE', nb: 'nb-NO', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', zh: 'zh-CN' };

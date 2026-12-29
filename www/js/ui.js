@@ -88,6 +88,8 @@ export function dialog({ title, text, body, actions = [{ label: t('common.ok'), 
     let result = null;
     const node = h('dialog', { class: 'dialog', 'aria-label': title });
     const close = (value) => { result = value; node.close(); };
+    // Typed or chosen by the user, so not to be thrown away by a link from outside.
+    for (const type of ['input', 'change']) node.addEventListener(type, () => { node.dataset.dirty = ''; });
     node.append(
       grabHandle(node, () => close(null)),
       h('h2', {}, title),
@@ -109,6 +111,9 @@ export function dialog({ title, text, body, actions = [{ label: t('common.ok'), 
   });
 }
 
+/** Whether an open sheet holds input that has not been saved. */
+export const hasUnsavedInput = () => !!document.querySelector('dialog[open][data-dirty]');
+
 export const confirmDialog = (title, text, yes = t('common.yes'), kind = 'primary') => dialog({
   title, text, actions: [{ label: yes, value: true, kind }, { label: t('common.cancel'), value: false }],
 });
@@ -129,6 +134,7 @@ const ICONS = {
   travel: 'M3 6v13M3 15h18v4M21 15v-1a4 4 0 0 0-4-4h-6v5M7 9.5a1.5 1.5 0 1 0 .01 0',
   subs: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1',
   transfer: 'M4 9h15l-4-4M20 15H5l4 4',
+  fees: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 15l6-6M9.5 9.5h.01M14.5 14.5h.01',
   other: 'M6 12h.01M12 12h.01M18 12h.01',
   search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5L20 20',
   receipt: 'M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 8h6M9 12h6',

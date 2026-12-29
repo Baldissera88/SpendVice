@@ -254,7 +254,7 @@ final class Inbox {
         // Purchases the web app has not collected yet are not part of its sums. It collects
         // before it sends a budget, so those already delivered are counted by it.
         for (JSONObject item : read(context, INBOX)) {
-            if (item.optBoolean("twin") || item.has(DELIVERED) || isRefund(item)) continue;
+            if (item.optBoolean("twin") || item.has(DELIVERED) || isNotSpending(item)) continue;
             addSpend(budget, valueInHome(budget, item), item.optLong("postedAt"));
         }
         editor.putString(BUDGET, budget.toString()).apply();
@@ -401,8 +401,10 @@ final class Inbox {
         return text.replace("{pct}", String.valueOf((int) Math.floor(pct)));
     }
 
-    private static boolean isRefund(JSONObject item) {
-        return "refund".equals(item.optString("kind"));
+    /** A refund or a cash withdrawal: passed on to the web app, never counted as a purchase. */
+    private static boolean isNotSpending(JSONObject item) {
+        String kind = item.optString("kind");
+        return "refund".equals(kind) || "cash".equals(kind);
     }
 
     private static void queue(Context context, JSONObject item) throws IOException {
@@ -418,8 +420,8 @@ final class Inbox {
      */
     private static List<String> addPurchase(Context context, JSONObject item, String notificationKey, boolean canAlert)
             throws IOException, JSONException {
-        // Money back is only passed on: no pairing with other apps and nothing added to the budget.
-        if (isRefund(item)) {
+        // Money back and cash are only passed on: no pairing with other apps and nothing added to the budget.
+        if (isNotSpending(item)) {
             queue(context, item);
             try {
                 remember(context, notificationKey);

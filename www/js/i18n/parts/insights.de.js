@@ -31,6 +31,7 @@ export default {
   'insights.cat.travel': 'Reisen und Hotels',
   'insights.cat.subs': 'Abos',
   'insights.cat.transfer': 'Überweisungen',
+  'insights.cat.fees': 'Gebühren',
   'insights.cat.other': 'Sonstigem',
   'insights.before': 'Vorwoche',
   'insights.average.one': 'Schnitt aus {n} Woche',

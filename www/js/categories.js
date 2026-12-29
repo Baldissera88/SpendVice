@@ -2,7 +2,7 @@
 
 import { t } from './i18n/index.js';
 
-export const CATEGORIES = ['groceries', 'dining', 'transport', 'shopping', 'fun', 'travel', 'subs', 'transfer', 'other'];
+export const CATEGORIES = ['groceries', 'dining', 'transport', 'shopping', 'fun', 'travel', 'subs', 'transfer', 'fees', 'other'];
 
 export const categoryName = (id) => t(`category.${CATEGORIES.includes(id) ? id : 'other'}`);
 
@@ -11,6 +11,7 @@ export const categoryOptions = () => CATEGORIES.map((id) => [id, categoryName(id
 
 // Each entry is matched at the start of a word. Earlier categories win.
 const RULES = {
+  fees: ['atm[- ]?(?:fee|gebyr|avgift)', 'cash withdrawal fee', 'withdrawal fee', 'cash advance fee', 'hævegebyr', 'uttagsavgift', 'uttaksgebyr', 'geldautomatengebühr', 'frais de retrait', 'comisión (?:de |por )?cajero'],
   subs: ['netflix', 'spotify', 'disney\\+', 'disney plus', 'hbo', 'viaplay', 'youtube', 'apple\\.com', 'icloud', 'google one', 'audible',
     'mofibo', 'yousee', 'telenor', 'telia', 'fitness world', 'puregym', 'prime video', 'amazon prime', 'deezer', 'tidal', 'dazn',
     'abonnement', 'abonnemang', 'prenumeration', 'subscription', 'suscripci[oó]n'],
@@ -48,6 +49,7 @@ const RULES = {
 
 // Chinese is written without spaces, so these are matched anywhere in the name.
 const CHINESE = {
+  fees: ['取款手续费', '取现手续费'],
   subs: ['订阅', '会员'],
   dining: ['餐厅', '餐馆', '饭店', '咖啡', '奶茶', '火锅', '面包', '美团', '饿了么', '星巴克', '麦当劳', '肯德基'],
   groceries: ['超市', '便利店', '盒马', '沃尔玛', '家乐福'],

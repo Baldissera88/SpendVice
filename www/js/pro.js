@@ -6,7 +6,7 @@ import { t } from './i18n/index.js';
 import { isoDate } from './dates.js';
 import { billing, isPro, proSource } from './billing.js';
 
-export const FEATURES = ['trips_unlimited', 'split', 'subscriptions', 'insights', 'export', 'budget_alerts', 'import', 'widget'];
+export const FEATURES = ['trips_unlimited', 'split', 'subscriptions', 'insights', 'export', 'budget_alerts', 'import', 'widget', 'goals', 'year', 'reminders'];
 export const FREE = ['freeLogging', 'freeConversion', 'freeTrip', 'freeCategories', 'freeBudget'];
 
 export { isPro };

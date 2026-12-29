@@ -11,6 +11,8 @@ import { findSubscriptions, subscriptionTotals } from '../subscriptions.js';
 import { net } from '../refunds.js';
 import { pendingNote, catGlyph } from './common.js';
 import { editPurchase } from './edit.js';
+import { goalsLink } from './goals.js';
+import { yearLink } from './year.js';
 
 const percent = (ratio) => fmtNumber(ratio, { style: 'percent', maximumFractionDigits: 0 });
 const day = (date) => fmtDate(date, { day: 'numeric', month: 'short' });
@@ -196,6 +198,8 @@ export function insights(ctx) {
     h('h1', {}, t('insights.title')),
     can(ctx.state, 'insights') ? weekCard(ctx) : proLock(ctx, 'insights'),
     subscriptionsCard(ctx),
+    goalsLink(ctx),
+    yearLink(ctx),
     h('h2', { class: 'section' }, t('insights.byCategory')),
     h('div', { class: 'chips' }, select({
       'aria-label': t('insights.month'), value: month, onchange: (e) => pick(e.target.value),

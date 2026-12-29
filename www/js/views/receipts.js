@@ -6,6 +6,7 @@ import { Spend } from '../native.js';
 import { Widget } from '../native/widget.js';
 import { can, proLock } from '../pro.js';
 import { backLink } from './common.js';
+import { quickHelp } from '../quickadd.js';
 
 /** A labelled checkbox with an explanation under it. */
 const choice = (input, title, hint) => h('label', { class: 'choice' },
@@ -67,5 +68,6 @@ export async function receiptsView(ctx) {
     backLink('settings', t('nav.settings')),
     h('h1', {}, t('receipt.title')),
     receiptCard(ctx, blocked),
-    widgetCard(ctx));
+    widgetCard(ctx),
+    quickHelp(ctx));
 }

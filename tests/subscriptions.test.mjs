@@ -194,3 +194,10 @@ test('the free tier changes nothing', () => {
   assert.equal(applySubscriptions(s, '2026-06-20'), false);
   assert.equal(s.purchases[0].category, 'other');
 });
+
+test('ATM fees and counted cash are never taken for a subscription', () => {
+  const dates = ['2026-03-03', '2026-04-03', '2026-05-03', '2026-06-03'];
+  assert.deepEqual(find(state(series('ATM fee', 30, dates, { category: 'fees', catManual: true }))), []);
+  const counted = dates.map((d, i) => buy(d, 'Untracked cash (estimate)', 50, { id: `untracked-${i}`, paidWith: 'cash' }));
+  assert.deepEqual(find(state(counted)), []);
+});

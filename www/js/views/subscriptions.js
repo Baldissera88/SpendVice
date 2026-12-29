@@ -9,6 +9,7 @@ import {
   confirmSubscription, applySubscriptions,
 } from '../subscriptions.js';
 import { backLink } from './common.js';
+import { reminderSection, reminderToggle } from './reminders.js';
 
 const day = (date) => fmtDate(date, date.slice(0, 4) === isoDate().slice(0, 4)
   ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
@@ -40,6 +41,7 @@ function item(ctx, s) {
       h('p', { class: 'eyebrow' }, t('subs.history')),
       h('ul', { class: 'charges' }, s.charges.slice(-6).reverse().map((c) => h('li', {},
         h('span', {}, day(c.date)), h('span', { class: 'numbers' }, fmtMoney(c.amount, c.currency))))),
+      reminderToggle(ctx, s),
       h('button', {
         type: 'button', class: 'btn small',
         onclick: async () => {
@@ -81,6 +83,7 @@ export function subscriptions(ctx) {
       h('h2', {}, t('subs.emptyTitle')),
       h('p', {}, t('subs.emptyText')),
       h('p', { class: 'muted' }, t('subs.emptyManual'))),
+    reminderSection(ctx),
     hidden.length ? h('details', { class: 'card' },
       h('summary', {}, tn('subs.ignored', hidden.length)),
       h('ul', { class: 'charges' }, hidden.map((x) => h('li', {},

@@ -130,16 +130,19 @@ jobs:
 
           # What the system logged while a failed test ran: a killed process leaves nothing else.
           log = open('../emulator-out/logcat.txt', errors='replace').read().splitlines()
-          telling = re.compile('TestRunner|ActivityManager|AndroidRuntime| DEBUG |libc |Zygote|lowmemorykiller|lmkd'
-                               '|SVTEST|System.exit|chromium|cr_|spendvice', re.I)
+          telling = re.compile('TestRunner|TestOrchestrator|ActivityManager|AndroidRuntime| DEBUG |libc |lowmemorykiller|lmkd'
+                               '|SVTEST|System.exit|FATAL|spendvice', re.I)
           for name in failed:
-              start = next((i for i, line in enumerate(log) if 'TestRunner: started: %s(' % name in line), None)
-              if start is None:
+              # The last start: the orchestrator first goes through all tests only to list them.
+              starts = [i for i, line in enumerate(log) if 'TestRunner: started: %s(' % name in line]
+              if not starts:
                   continue
-              end = next((i for i in range(start + 1, len(log)) if 'TestRunner: started: ' in log[i]), start + 4000)
-              lines = [line[:300] for line in log[start:end + 1] if telling.search(line) and ' Capacitor' not in line]
+              start = starts[-1]
+              end = next((i for i in range(start + 1, len(log)) if 'TestRunner: started: ' in log[i]), len(log))
+              lines = [line[:300] for line in log[max(start - 60, 0):min(end, start + 3000)]
+                       if telling.search(line) and ' Capacitor' not in line and 'CompatibilityChange' not in line]
               print('=== During', name, '===')
-              print('\n'.join(lines[-90:]))
+              print('\n'.join(lines[-130:]))
           PY
 
           echo "=== Crashes ==="

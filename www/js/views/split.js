@@ -11,6 +11,8 @@ import {
 } from '../split.js';
 import { backLink, pendingNote, catGlyph } from './common.js';
 import { shareText } from './travel.js';
+import { net as netOf } from '../refunds.js';
+import { refundBadge } from './refund-parts.js';
 
 const SHORT = { day: 'numeric', month: 'short' };
 
@@ -242,7 +244,7 @@ export function shareBalances(ctx, trip) {
   const { net } = balances(ctx.state, trip);
   const list = transfers(net);
   const shared = tripSplits(ctx.state, trip).filter(({ purchase }) => Number.isFinite(purchase.home));
-  const total = shared.reduce((a, { purchase }) => a + toMinor(purchase.home, ctx.home()), 0);
+  const total = shared.reduce((a, { purchase }) => a + toMinor(netOf(purchase), ctx.home()), 0);
   return [
     t('split.share.title', { name: trip.name }),
     t('split.share.total', { amount: homeMoney(ctx, total), count: tn('common.purchases', shared.length) }),
@@ -275,7 +277,7 @@ function purchasesCard(ctx, trip) {
   const inside = inTrip(ctx.state.purchases, trip);
   // A split purchase whose date was moved out of the trip still counts, so it is listed.
   const moved = [...splits.values()].map((x) => x.purchase).filter((p) => !inside.includes(p));
-  const list = newestFirst([...inside, ...moved]);
+  const list = newestFirst([...inside.filter((p) => p.kind !== 'refund'), ...moved]);
   const unsplit = list.filter((p) => !splitOf(ctx.state, p)).length;
   return h('section', { class: 'card' },
     h('h2', {}, t('split.purchases')),
@@ -286,7 +288,8 @@ function purchasesCard(ctx, trip) {
         catGlyph(p.category),
         h('span', { class: 'what' },
           h('strong', {}, p.merchant || t('common.unknownShop')),
-          h('small', {}, `${fmtDate(p.at, SHORT)} · ${splitText(ctx, split, p)}`)),
+          h('small', {}, `${fmtDate(p.at, SHORT)} · ${splitText(ctx, split, p)}`),
+          refundBadge(p)),
         h('span', { class: 'sum' },
           h('strong', {}, Number.isFinite(p.home) ? ctx.money(p.home) : fmtMoney(p.amount, p.currency)),
           p.currency !== ctx.home() && Number.isFinite(p.home) ? h('small', {}, fmtMoney(p.amount, p.currency)) : null)));

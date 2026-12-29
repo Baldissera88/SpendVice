@@ -10,6 +10,10 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Plugins must be registered before the bridge is created.
         registerPlugin(SpendPlugin.class);
+        registerPlugin(RulesPlugin.class);
+        registerPlugin(BackupPlugin.class);
+        registerPlugin(WidgetPlugin.class);
+        registerPlugin(BillingPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

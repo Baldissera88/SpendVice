@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': 'Kvitteringer og widget',
+  'receipt.heading': 'Kjøpskvitteringer',
+  'receipt.intro': 'Et stille varsel hver gang et kjøp registreres, så du straks ser at det kom med.',
+  'receipt.toggle': 'Vis kvittering for hvert kjøp',
+  'receipt.toggleHint': 'Trykk på den for å åpne kjøpet, eller velg kategori med knappene.',
+  'receipt.stateOn': 'Kvitteringer er på',
+  'receipt.stateOff': 'Kvitteringer er av',
+  'receipt.stateNoPermission': 'Android tillater ikke varsler fra SpendVice',
+  'receipt.stateChannel': 'Kvitteringsvarslene er slått av i Android',
+  'receipt.stillBlocked': 'Android blokkerer fortsatt varsler. Åpne appinnstillingene og tillat dem.',
+  'receipt.allow': 'Tillat varsler',
+  'receipt.openSettings': 'Åpne appinnstillinger',
+  'receipt.privacy': 'En kvittering viser beløpet og butikken. Den kan leses på låseskjermen med mindre telefonen er satt til å skjule sensitivt varselinnhold der.',
+  'receipt.channel': 'Kjøpskvitteringer',
+  'receipt.text': 'Registrert: {amount} · {shop}',
+  'receipt.textNoShop': 'Registrert: {amount}',
+};

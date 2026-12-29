@@ -10,6 +10,7 @@
 
 import { latestRates, ratesFor, round2 } from './money.js';
 import { inTrip } from './totals.js';
+import { net as netOf } from './refunds.js';
 
 export const ME = 'me';
 export const METHODS = ['equal', 'shares', 'exact'];
@@ -168,7 +169,8 @@ export function splitRestEqually(state, trip) {
   const parts = Object.fromEntries(memberIds(state, trip.id).map((id) => [id, 1]));
   let count = 0;
   for (const p of inTrip(state.purchases, trip)) {
-    if (splitOf(state, p)) continue;
+    // Money back that belongs to no purchase is not a cost to share.
+    if (p.kind === 'refund' || splitOf(state, p)) continue;
     if (saveSplit(state, p, { tripId: trip.id, payer: ME, method: 'equal', parts }).ok) count++;
   }
   return count;
@@ -183,7 +185,7 @@ export function shareMinors(split, purchase, home, members) {
   const ids = members.filter((id) => split.parts[id] > 0);
   if (!ids.length) return null;
   // Exact amounts that no longer add up (the purchase was edited) keep their proportions.
-  const values = distribute(toMinor(purchase.home, home), ids.map((id) => split.parts[id]));
+  const values = distribute(toMinor(netOf(purchase), home), ids.map((id) => split.parts[id]));
   return Object.fromEntries(ids.map((id, i) => [id, values[i]]));
 }
 
@@ -223,7 +225,7 @@ export function balances(state, trip) {
     mine += shares[ME] ?? 0;
   }
   for (const p of inTrip(state.purchases, trip)) {
-    if (!counted.has(p.id) && Number.isFinite(p.home)) mine += toMinor(p.home, home);
+    if (!counted.has(p.id) && Number.isFinite(p.home)) mine += toMinor(netOf(p), home);
   }
   let unconverted = 0;
   for (const s of trip.settlements ?? []) {

@@ -20,9 +20,14 @@ ALSO INCLUDED
 • Month and trip budgets with alerts
 • Manual entry for cash
 • CSV export and a backup file
+• Teach it a bank it does not know: tap the amount and the shop once
+• Refunds taken off the purchase they belong to
+• Bank statement import from a CSV file (Pro)
+• Receipt notifications and a home screen widget (widget in Pro)
+• Automatic daily backup to a folder you choose, with an optional passphrase
 
 PRIVACY
-Your purchases are stored on your phone. The only network request the app makes is to an exchange rate service (api.frankfurter.dev), with a date and a currency code. No analytics, no ads. Exports and summaries leave the phone only when you share them.
+Your purchases are stored on your phone. The app's own code only makes requests to an exchange rate service (api.frankfurter.dev), with a date and a currency code. No analytics, no ads. Google Play's billing library, used when you open the Pro page, may send Google its own diagnostics. Files leave the phone when you share them, or if another app syncs the backup folder you chose.
 
 WHY NOTIFICATION ACCESS
 Android's notification access covers all notifications. SpendVice checks which app sent each one and reads the content only for apps you picked. It keeps the last 100 of those on the phone, so you can see why a purchase is missing. You can turn access off at any time.
@@ -36,7 +41,7 @@ GOOD TO KNOW
 
 FREE AND PRO
 Free: automatic logging, conversion, categories, one active trip and a month budget.
-Pro: unlimited trips, splitting, subscriptions, weekly insight, CSV export and budget alerts.
+Pro: unlimited trips, splitting, subscriptions, weekly insight, CSV export and budget alerts. Pro also has bank statement import and the home screen widget.
 During early access every Pro feature is unlocked and the app takes no payment.
 
 Languages: English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese.

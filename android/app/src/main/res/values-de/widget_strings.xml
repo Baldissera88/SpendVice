@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">SpendVice: heute</string>
+    <string name="widget_label_wide">SpendVice: Überblick</string>
+    <string name="widget_description">Ausgaben von heute und diesem Monat</string>
+    <string name="widget_today">Heute</string>
+    <string name="widget_month">Diesen Monat</string>
+    <string name="widget_left">Heute noch übrig</string>
+    <string name="widget_over">Heute darüber</string>
+    <string name="widget_hidden">Betrag verborgen</string>
+    <string name="widget_open">SpendVice öffnen</string>
+    <string name="receipt_channel">Belege für Käufe</string>
+    <string name="receipt_text">Erfasst: {amount} · {shop}</string>
+    <string name="receipt_text_no_shop">Erfasst: {amount}</string>
+    <string name="widget_preview_month">Diesen Monat 4.310</string>
+    <string name="widget_preview_left">Heute noch übrig 215</string>
+</resources>

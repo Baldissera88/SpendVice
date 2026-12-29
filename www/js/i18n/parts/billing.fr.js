@@ -1,0 +1,17 @@
+export default {
+  'billing.willCost': 'Pro coûtera {price}, en une fois. Vous avez l’accès anticipé ; il n’y a encore rien à acheter.',
+  'billing.price': '{price}, payé une seule fois via Google Play. Sans abonnement.',
+  'billing.buy': 'Acheter Pro',
+  'billing.restore': 'Restaurer l’achat',
+  'billing.free': 'Vous utilisez la version gratuite.',
+  'billing.kept': 'Vous aviez l’accès anticipé : Pro reste donc débloqué pour vous.',
+  'billing.checking': 'Vérification auprès de Google Play. Tout est débloqué en attendant.',
+  'billing.unreachable': 'Google Play est injoignable : tout est débloqué pour l’instant.',
+  'billing.pending': 'Le paiement est en cours de traitement. Pro sera débloqué dès que Google Play l’aura confirmé.',
+  'billing.done': 'Merci. Pro est maintenant actif.',
+  'billing.cancelled': 'L’achat a été annulé. Rien n’a été débité.',
+  'billing.error': 'Google Play n’a pas pu terminer l’opération. Réessayez plus tard.',
+  'billing.revoked': 'Google Play ne signale plus d’achat de Pro. Il a peut-être été remboursé.',
+  'billing.restored': 'Votre achat est restauré.',
+  'billing.nothing': 'Google Play n’a aucun achat de Pro pour ce compte.',
+};

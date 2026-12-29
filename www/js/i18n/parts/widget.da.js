@@ -1,0 +1,17 @@
+export default {
+  'widget.title': 'Widget til startskærmen',
+  'widget.intro': 'Dagens og månedens forbrug på din startskærm. Under en rejse vises også, hvad der er tilbage i dag.',
+  'widget.hide': 'Skjul beløb på widgetten',
+  'widget.hideHint': 'Widgetten viser så •••• i stedet for tal.',
+  'widget.howTitle': 'Sådan tilføjer du den',
+  'widget.how1': 'Hold fingeren på et tomt sted på startskærmen.',
+  'widget.how2': 'Vælg Widgets, og find SpendVice.',
+  'widget.how3': 'Træk den lille (2×1) eller den store (4×2) widget ud på startskærmen.',
+  'widget.how4': 'Du kan ændre størrelsen bagefter ved at holde fingeren på den.',
+  'widget.privacy': 'Alle, der kan se din startskærm, kan se, hvad widgetten viser. Slå “Skjul beløb” til, hvis det betyder noget for dig.',
+  'widget.today': 'I dag',
+  'widget.month': 'Denne måned',
+  'widget.left': 'Tilbage i dag',
+  'widget.over': 'Over i dag',
+  'widget.hidden': 'beløb skjult',
+};

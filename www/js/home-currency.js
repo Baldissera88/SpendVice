@@ -3,6 +3,7 @@
 import { convert, latestRates, ratesFor } from './money.js';
 import { isoDate } from './dates.js';
 import { convertSplits } from './split.js';
+import { settle } from './refunds.js';
 
 /** True when amounts from the bank or typed by hand would be lost. */
 export const losesAmounts = (state) => state.purchases.some((p) => p.homeSource === 'bank' || p.homeSource === 'manual');
@@ -36,6 +37,7 @@ export function changeHome(state, code, today = isoDate()) {
   for (const p of state.purchases) {
     Object.assign(p, { home: null, homeSource: 'rate' });
     convert(p, state, isoDate(p.at));
+    settle(p);
   }
   convertSplits(state, factor);
   return { budgetsKept };

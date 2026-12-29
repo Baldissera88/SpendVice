@@ -1,0 +1,10 @@
+Kontoauszug;Musterbank eG
+Kontoinhaber;Alex Beispiel
+
+Buchungstag;Wertstellung;Buchungstext;Auftraggeber / Empfänger;Verwendungszweck;Soll;Haben;Währung
+01.12.2026;01.12.2026;Kartenzahlung;Marktladen Birkenhof;EC 30.11 14.12 Uhr;23,40;;EUR
+03.12.2026;03.12.2026;Lastschrift;Stadtwerke Beispielstadt;Abschlag Dezember;84,00;;EUR
+04.12.2026;04.12.2026;Gehalt;Muster GmbH;Lohn 12/2026;;2.450,00;EUR
+07.12.2026;08.12.2026;Umbuchung;Alex Beispiel;Sparkonto;300,00;;EUR
+10.12.2026;10.12.2026;Kartenzahlung;Bäckerei Morgenrot;girocard;7,80;;EUR
+;;;Kontostand;;;1.234,56;EUR

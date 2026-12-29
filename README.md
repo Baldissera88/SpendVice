@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-1c7a6b">
+  <img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -25,6 +25,16 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
+
+## What's new in 2.1.0
+
+- **Teach a new bank:** if a notification isn't recognised, tap the amount and the shop once, and SpendVice reads that app's messages from then on. Mark messages that aren't purchases, and share a format as a small file.
+- **Import bank statements (Pro):** load a CSV export from your bank. Columns are detected (and can be corrected), purchases you already have are recognised, refunds are taken off, and every import can be undone.
+- **Refunds:** money back is recognised from notifications and statements and taken off the purchase it belongs to, in part or in full; you can also record a refund by hand. Totals, budgets and trips show what you really spent.
+- **Automatic backup:** choose a folder once and SpendVice saves a daily backup there, optionally protected with a passphrase; restore on a new phone from the first screen. Old backups are only deleted if this installation wrote them.
+- **Purchase receipts:** a quiet notification for each recorded purchase, with category buttons.
+- **Home screen widget (Pro, 2×1 and 4×2):** today, this month, and what is left today on a trip; amounts can be hidden.
+- **Pro purchase through Google Play** is prepared but switched off: everything stays unlocked during early access. Setup: [store/billing-setup.md](store/billing-setup.md).
 
 ## What's new in 2.0.0
 
@@ -73,7 +83,11 @@ All changes are in the [changelog](CHANGELOG.md).
 - **Subscriptions.** Recurring charges are found in your purchases, with their cadence, next expected date, monthly and yearly cost, price increases and ones that seem to have stopped. Mark one yourself, or say that something is not a subscription.
 - **Insights.** A summary of the last full week compared with the weeks before, and the month split by category with a trend. Your choice of category for a shop is remembered.
 - **Budget warnings.** A notification at 80 % and 100 % of a month or trip budget, also when the app is closed.
-- **Export.** CSV with the decimal mark and field separator of your language, dates as `yyyy-mm-dd`, and a backup file with everything, including the names used for splitting.
+- **Refunds.** Money back is taken off the purchase it belongs to, or listed on its own until you link it.
+- **Teach a format.** Show SpendVice where the amount and the shop are in a message it did not recognise. Taught formats are listed under **Settings**. A shared or restored "Not a purchase" format is only accepted if it looks for words of its own.
+- **Statement import.** A CSV export from your bank, read on the phone, reviewed before saving.
+- **Receipts and widget.** A notification per recorded purchase, and your totals on the home screen.
+- **Backup and export.** A backup file with everything, including the names used for splitting, saved by hand or daily to a folder you choose, optionally encrypted. CSV with the decimal mark and field separator of your language, dates as `yyyy-mm-dd`.
 
 SpendVice is an Android app only.
 
@@ -85,7 +99,9 @@ SpendVice is an Android app only.
 | One trip that has not ended, with travel mode | Splitting with companions |
 | Categories | Subscriptions |
 | Month budget without warnings | Weekly insight |
-| Backup | CSV export and budget warnings |
+| Backup, by hand and automatic | CSV export and budget warnings |
+| Refunds, taught formats and receipts | Statement import |
+| | Home screen widget |
 
 Pro cannot be bought yet. During early access everyone has all of it.
 
@@ -94,7 +110,11 @@ Pro cannot be bought yet. During early access everyone has all of it.
 - Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash must be added by hand.
 - Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
 - The notification formats of one Danish bank and Google Wallet come from real use. All others, in every language, are assumed and have not been captured from real devices. Banks also change their wording. Notifications that are not recognised appear under **Settings > Latest notifications**.
-- Notifications that mention money coming in, refunds, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount.
+- Notifications that mention money coming in, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount. Refunds are taken off a purchase.
+- A refund does not lower the budget warnings or the widget figures until the app is next opened.
+- A taught format anchors on the words as taught. If a bank puts a changing word before the amount, later messages fall back to the built-in parser.
+- No real bank export has been tried yet. A statement with an unknown layout opens a screen where you choose the columns.
+- Backups are written only while the app is open. A folder on the phone does not protect against losing the phone.
 - Two notifications from the same app with the same shop and amount within two minutes count as one purchase. Two real purchases that alike must be added by hand.
 - A symbol several currencies share is read in the light of your home currency. `kr` is your own krone or króna, otherwise DKK; `$` your own dollar or peso, otherwise USD; `¥` is read as JPY unless the home currency is CNY. Correct the currency on the purchase if it is wrong.
 - Amounts for foreign purchases are estimates from ECB reference rates unless the bank's own amount was matched. The fee shown by travel mode and the weekly insight can only be worked out for purchases where the bank's amount is known.

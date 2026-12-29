@@ -6,8 +6,11 @@ import { Spend } from '../native.js';
 import { t, tn, language } from '../i18n/index.js';
 import { homePicker } from './region.js';
 import { appPicker, installedApps, likelyPaymentApps, restrictedHelp } from './common.js';
+import { restoreOffer } from './backup.js';
 
 /** Raise this when the disclosure changes in substance: everybody is then asked again. */
+// Stays at 1 for 2.1: `consent.sent` says more about where data can go (the backup folder, Google Play
+// for the price), but what the user agreed to, the reading of notifications, means the same.
 export const CONSENT_VERSION = 1;
 
 export const hasConsent = (state) => state.settings.consent?.version === CONSENT_VERSION;
@@ -62,7 +65,7 @@ export const disclosure = () => h('div', { class: 'disclosure' },
   ]));
 
 // The policy's sections and how many paragraphs each has.
-export const POLICY = [['reads', 3], ['stored', 6], ['leaves', 3], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
+export const POLICY = [['reads', 3], ['stored', 9], ['leaves', 4], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
 const POLICY_URL = 'https://baldissera88.github.io/SpendVice/';
 
 /** The policy as part of the app, readable without a network. */
@@ -124,7 +127,8 @@ export async function setup(ctx) {
           h('li', {}, icon('bolt'), h('span', {}, t('setup.how'))),
           h('li', {}, icon('lock'), h('span', {}, t('setup.private'))))),
       h('section', { class: 'card' }, field(t('settings.homeCurrency'), homePicker(ctx), t('settings.homeHint'))),
-      next(t('common.next'), to(2)));
+      next(t('common.next'), to(2)),
+      restoreOffer(ctx));
   }
 
   if (step === 2) {

@@ -157,12 +157,14 @@ def export(page, folder):
     text = raw.decode("utf-8-sig")
     assert text.count("\r\n") == 4 and ";150,00;SEK;" in text and ";101,40;" in text, text
 
+    tab(page, "settings/backup")
     with page.expect_download() as info:
         page.get_by_role("button", name="Eksportér backup").click()
     backup = folder / "backup.json"
     info.value.save_as(backup)
     assert json.loads(backup.read_text())["app"] == "spendvice"
 
+    tab(page, "settings")
     page.get_by_role("button", name="Slet alle data").click()
     confirm = page.get_by_role("button", name="Slet alt")
     expect(confirm).to_be_disabled()
@@ -176,7 +178,7 @@ def export(page, folder):
     page.get_by_role("button", name="Jeg accepterer, fortsæt").click()
     page.get_by_role("button", name="Færdig").click()
     page.wait_for_function("document.body.dataset.route === 'home'")
-    tab(page, "settings")
+    tab(page, "settings/backup")
     page.locator('input[name="import"]').set_input_files(str(backup))
     page.get_by_role("button", name="Erstat").click()
     expect(page.locator(".purchases li")).to_have_count(3)
@@ -206,7 +208,7 @@ def version_1_data(browser, url):
         page.locator(".card form .btn.primary").click()
         expect(page.locator("#toast")).to_have_class(re.compile("show"))
         state = stored(page)
-        assert state["v"] == 2 and state["settings"]["home"] == "DKK", state["settings"]
+        assert state["v"] == 3 and state["settings"]["home"] == "DKK", state["settings"]
         assert [(p["home"], p["homeSource"]) for p in state["purchases"]] == [(101.4, "bank"), (45, "same")]
         assert list(state["rates"]) == ["DKK"]
 

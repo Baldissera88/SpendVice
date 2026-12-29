@@ -130,7 +130,7 @@ function version1() {
 test('the update from 1.x keeps every purchase, trip, choice and setting', async () => {
   const old = version1();
   const state = migrate(structuredClone(old));
-  assert.equal(state.v, 2);
+  assert.equal(state.v, 3);
   assert.equal(state.purchases.length, old.purchases.length);
   for (const before of old.purchases) {
     const after = state.purchases.find((p) => p.id === before.id);

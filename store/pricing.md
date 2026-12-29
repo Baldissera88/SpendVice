@@ -9,9 +9,11 @@
 | One active trip | Subscriptions (`subscriptions`) |
 | Categories | Weekly insight (`insights`) |
 | Month budget without alerts | Export (`export`) |
-| | Budget alerts (`budget_alerts`) |
+| Backup, by hand and automatic | Budget alerts (`budget_alerts`) |
+| Refunds, taught formats, receipts | Statement import (`import`) |
+| | Home screen widget (`widget`) |
 
-In 2.0 everything is unlocked (`settings.pro = true`, `proSource = 'early'`) and nothing is sold.
+In 2.1 everything is still unlocked and nothing is sold. Google Play Billing is built in but switched off; [billing-setup.md](billing-setup.md) says how to set it up and switch it on.
 
 Recommendation: keep the full backup file free, even though CSV export is Pro. Users should never have to pay to keep their own data.
 
@@ -38,17 +40,9 @@ A trial is not needed: the free tier already does the core job.
 2. **The GitHub releases.** A public APK with everything unlocked competes with a paid Play version. Decide whether releases stop, stay as the free tier, or stay unlocked.
 3. **Early-access users.** Decide whether they keep Pro for good. Promise nothing until decided.
 
-## Adding Play Billing
+## Play Billing
 
-- A small native Capacitor plugin around the Google Play Billing Library (use the version Play requires at that time): query products, start purchase, acknowledge, query owned purchases at start and on resume. Unacknowledged purchases are understood to be refunded after three days (verify).
-- Create the products in the Play Console; set up a payments profile for payouts.
-- Set `settings.pro` from the owned purchases with `proSource = 'play'`, and cache it for offline use.
-- A migration that handles `proSource: 'early'` according to decision 3.
-- Keep it so that importing a backup never changes `pro` or `proSource` (true today), or a shared backup unlocks Pro.
-- Handle pending, refunded and (for subscriptions) expired and paused purchases.
-- Without a server, verification happens on the device and can be bypassed. For this price level that is an acceptable trade-off; a server would end the "no server" promise.
-- A "Restore purchase" button, and price text taken from Play, never hard-coded.
-- Update the privacy policy, re-check the Data safety form, and test with licence testers on a testing track.
+Built in 2.1 and switched off (`BILLING_ENFORCED = false` in `www/js/billing.js`). The setup, the switch, the test plan and the limits of checking purchases without a server are in [billing-setup.md](billing-setup.md). The decisions above are still open.
 
 ## PROPOSAL: licence wording for paid Pro features
 

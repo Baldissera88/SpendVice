@@ -6,6 +6,8 @@ import { t, tn } from '../i18n/index.js';
 import { monthOf, monthName, isoDate, daysAgo } from '../dates.js';
 import { byDay, sum, inMonth, inTrip } from '../totals.js';
 import { purchaseRow, pendingNote, addButton, markFresh } from './common.js';
+import { unmatchedSection } from './refund-parts.js';
+import { editPurchase } from './edit.js';
 
 // Long lists are drawn a piece at a time.
 const CHUNK = 100;
@@ -95,6 +97,7 @@ export function purchases(ctx) {
   return h('div', {},
     h('h1', {}, t('purchases.title')),
     addButton(ctx),
+    unmatchedSection(ctx, editPurchase),
     state.purchases.length ? h('div', { class: 'gap' },
       h('div', { class: 'search' }, icon('search'), h('input', {
         type: 'search', name: 'query', autocomplete: 'off', enterkeyhint: 'search', value: filter.query || '',

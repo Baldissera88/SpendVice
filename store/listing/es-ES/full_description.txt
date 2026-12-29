@@ -20,9 +20,14 @@ ADEMÁS
 • Presupuestos mensuales y de viaje con avisos
 • Anotación manual de pagos en efectivo
 • Exportación a CSV y copia de seguridad
+• Enséñale un banco que no conoce: toca una vez el importe y el comercio
+• Las devoluciones se restan de la compra a la que corresponden
+• Importación de extractos bancarios desde un archivo CSV (Pro)
+• Avisos de recibo y un widget para la pantalla de inicio (widget en Pro)
+• Copia de seguridad diaria y automática en la carpeta que elijas, con frase de contraseña opcional
 
 PRIVACIDAD
-Tus compras se guardan en el móvil. La única petición de red de la app va a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Sin analítica ni anuncios. Las exportaciones y los resúmenes solo salen del móvil cuando tú los compartes.
+Tus compras se guardan en el móvil. El código propio de la app solo hace peticiones a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Sin analítica ni anuncios. La biblioteca de facturación de Google Play, que se usa al abrir la página Pro, puede enviar a Google sus propios datos de diagnóstico. Los archivos salen del móvil cuando los compartes o si otra app sincroniza la carpeta de copias que hayas elegido.
 
 POR QUÉ PIDE ACCESO A LAS NOTIFICACIONES
 El acceso a notificaciones de Android abarca todas. SpendVice comprueba qué app envió cada una y solo lee el contenido de las apps que hayas elegido. Las últimas 100 de ellas se guardan en el móvil para que veas por qué falta una compra. Puedes retirar el acceso cuando quieras.
@@ -36,7 +41,7 @@ CONVIENE SABER
 
 GRATIS Y PRO
 Gratis: registro automático, conversión, categorías, un viaje activo y presupuesto mensual.
-Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto.
+Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto. Pro incluye además la importación de extractos y el widget.
 Durante el acceso anticipado todo Pro está desbloqueado y la app no cobra nada.
 
 Idiomas: español, inglés, danés, sueco, noruego, alemán, francés y chino simplificado.

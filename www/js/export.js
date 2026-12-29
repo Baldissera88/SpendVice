@@ -3,6 +3,7 @@
 import { categoryName } from './categories.js';
 import { isoDate, timeOfDay } from './dates.js';
 import { t, decimalSeparator } from './i18n/index.js';
+import { net } from './refunds.js';
 
 /**
  * A spreadsheet file the locale's Excel opens directly: a BOM, the locale's decimal
@@ -27,7 +28,7 @@ export function toCsv(purchases, trips, home) {
       date, timeOfDay(p.at), field(p.merchant), field(categoryName(p.category)), number(p.amount), p.currency,
       // Home currency paid per unit of the currency.
       Number.isFinite(p.home) && p.amount ? number(p.home / p.amount, 4) : '',
-      number(p.home), field(p.source ? p.source.label : t('export.manual')),
+      number(net(p)), field(p.source ? p.source.label : t('export.manual')),
       field(trips.filter((x) => date >= x.from && date <= x.to).map((x) => x.name).join(', ')), field(p.note),
     ].join(separator);
   });

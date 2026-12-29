@@ -20,9 +20,14 @@ DU FÅR OCKSÅ
 • Månads- och resebudgetar med varningar
 • Manuell inmatning av kontantköp
 • CSV-export och säkerhetskopia
+• Lär appen en bank den inte känner till: tryck på beloppet och butiken en gång
+• Återbetalningar dras av från köpet de hör till
+• Import av kontoutdrag från en CSV-fil (Pro)
+• Kvittonotiser och en widget på hemskärmen (widgeten ingår i Pro)
+• Automatisk daglig säkerhetskopia till en mapp du väljer, med valfri lösenfras
 
 INTEGRITET
-Dina köp sparas i din telefon. Appens enda nätverksanrop går till en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Ingen spårning, ingen reklam. Exporter och sammanfattningar lämnar telefonen bara när du själv delar dem.
+Dina köp sparas i din telefon. Appens egen kod anropar bara en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Ingen spårning, ingen reklam. Google Plays betalningsbibliotek, som används när du öppnar Pro-sidan, kan skicka egna diagnostikdata till Google. Filer lämnar telefonen när du delar dem, eller om en annan app synkroniserar den mapp för säkerhetskopior du valt.
 
 VARFÖR NOTISÅTKOMST
 Androids notisåtkomst gäller alla notiser. SpendVice kontrollerar vilken app som skickat varje notis och läser bara innehållet från de appar du har valt. De senaste 100 av dem sparas i telefonen så att du kan se varför ett köp saknas. Du kan när som helst stänga av åtkomsten.
@@ -36,7 +41,7 @@ BRA ATT VETA
 
 GRATIS OCH PRO
 Gratis: automatisk loggning, omräkning, kategorier, en aktiv resa och månadsbudget.
-Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar.
+Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar. I Pro ingår även import av kontoutdrag och widgeten på hemskärmen.
 Under tidig åtkomst är alla Pro-funktioner upplåsta och appen tar inte emot någon betalning.
 
 Språk: svenska, engelska, danska, norska, tyska, spanska, franska och förenklad kinesiska.

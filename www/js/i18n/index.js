@@ -44,9 +44,67 @@ import travelDe from './parts/travel.de.js';
 import travelEs from './parts/travel.es.js';
 import travelFr from './parts/travel.fr.js';
 import travelZh from './parts/travel.zh.js';
+import teachEn from './parts/teach.en.js';
+import teachDa from './parts/teach.da.js';
+import teachSv from './parts/teach.sv.js';
+import teachNb from './parts/teach.nb.js';
+import teachDe from './parts/teach.de.js';
+import teachEs from './parts/teach.es.js';
+import teachFr from './parts/teach.fr.js';
+import teachZh from './parts/teach.zh.js';
+import importEn from './parts/import.en.js';
+import importDa from './parts/import.da.js';
+import importSv from './parts/import.sv.js';
+import importNb from './parts/import.nb.js';
+import importDe from './parts/import.de.js';
+import importEs from './parts/import.es.js';
+import importFr from './parts/import.fr.js';
+import importZh from './parts/import.zh.js';
+import backupEn from './parts/backup.en.js';
+import backupDa from './parts/backup.da.js';
+import backupSv from './parts/backup.sv.js';
+import backupNb from './parts/backup.nb.js';
+import backupDe from './parts/backup.de.js';
+import backupEs from './parts/backup.es.js';
+import backupFr from './parts/backup.fr.js';
+import backupZh from './parts/backup.zh.js';
+import refundEn from './parts/refund.en.js';
+import refundDa from './parts/refund.da.js';
+import refundSv from './parts/refund.sv.js';
+import refundNb from './parts/refund.nb.js';
+import refundDe from './parts/refund.de.js';
+import refundEs from './parts/refund.es.js';
+import refundFr from './parts/refund.fr.js';
+import refundZh from './parts/refund.zh.js';
+import receiptEn from './parts/receipt.en.js';
+import receiptDa from './parts/receipt.da.js';
+import receiptSv from './parts/receipt.sv.js';
+import receiptNb from './parts/receipt.nb.js';
+import receiptDe from './parts/receipt.de.js';
+import receiptEs from './parts/receipt.es.js';
+import receiptFr from './parts/receipt.fr.js';
+import receiptZh from './parts/receipt.zh.js';
+import widgetEn from './parts/widget.en.js';
+import widgetDa from './parts/widget.da.js';
+import widgetSv from './parts/widget.sv.js';
+import widgetNb from './parts/widget.nb.js';
+import widgetDe from './parts/widget.de.js';
+import widgetEs from './parts/widget.es.js';
+import widgetFr from './parts/widget.fr.js';
+import widgetZh from './parts/widget.zh.js';
+import billingEn from './parts/billing.en.js';
+import billingDa from './parts/billing.da.js';
+import billingSv from './parts/billing.sv.js';
+import billingNb from './parts/billing.nb.js';
+import billingDe from './parts/billing.de.js';
+import billingEs from './parts/billing.es.js';
+import billingFr from './parts/billing.fr.js';
+import billingZh from './parts/billing.zh.js';
 
 export const LANGUAGES = ['en', 'da', 'sv', 'nb', 'de', 'es', 'fr', 'zh'];
-export const PARTS = ['subs', 'insights', 'split', 'travel'];
+export const PARTS = [
+  'subs', 'insights', 'split', 'travel', 'teach', 'import', 'backup', 'refund', 'receipt', 'widget', 'billing',
+];
 
 /** Each language's own name, for the picker. */
 export const LANGUAGE_NAMES = {
@@ -55,14 +113,22 @@ export const LANGUAGE_NAMES = {
 };
 
 export const DICTS = {
-  en: { ...en, ...subsEn, ...insightsEn, ...splitEn, ...travelEn },
-  da: { ...da, ...subsDa, ...insightsDa, ...splitDa, ...travelDa },
-  sv: { ...sv, ...subsSv, ...insightsSv, ...splitSv, ...travelSv },
-  nb: { ...nb, ...subsNb, ...insightsNb, ...splitNb, ...travelNb },
-  de: { ...de, ...subsDe, ...insightsDe, ...splitDe, ...travelDe },
-  es: { ...es, ...subsEs, ...insightsEs, ...splitEs, ...travelEs },
-  fr: { ...fr, ...subsFr, ...insightsFr, ...splitFr, ...travelFr },
-  zh: { ...zh, ...subsZh, ...insightsZh, ...splitZh, ...travelZh },
+  en: { ...en, ...subsEn, ...insightsEn, ...splitEn, ...travelEn,
+    ...teachEn, ...importEn, ...backupEn, ...refundEn, ...receiptEn, ...widgetEn, ...billingEn },
+  da: { ...da, ...subsDa, ...insightsDa, ...splitDa, ...travelDa,
+    ...teachDa, ...importDa, ...backupDa, ...refundDa, ...receiptDa, ...widgetDa, ...billingDa },
+  sv: { ...sv, ...subsSv, ...insightsSv, ...splitSv, ...travelSv,
+    ...teachSv, ...importSv, ...backupSv, ...refundSv, ...receiptSv, ...widgetSv, ...billingSv },
+  nb: { ...nb, ...subsNb, ...insightsNb, ...splitNb, ...travelNb,
+    ...teachNb, ...importNb, ...backupNb, ...refundNb, ...receiptNb, ...widgetNb, ...billingNb },
+  de: { ...de, ...subsDe, ...insightsDe, ...splitDe, ...travelDe,
+    ...teachDe, ...importDe, ...backupDe, ...refundDe, ...receiptDe, ...widgetDe, ...billingDe },
+  es: { ...es, ...subsEs, ...insightsEs, ...splitEs, ...travelEs,
+    ...teachEs, ...importEs, ...backupEs, ...refundEs, ...receiptEs, ...widgetEs, ...billingEs },
+  fr: { ...fr, ...subsFr, ...insightsFr, ...splitFr, ...travelFr,
+    ...teachFr, ...importFr, ...backupFr, ...refundFr, ...receiptFr, ...widgetFr, ...billingFr },
+  zh: { ...zh, ...subsZh, ...insightsZh, ...splitZh, ...travelZh,
+    ...teachZh, ...importZh, ...backupZh, ...refundZh, ...receiptZh, ...widgetZh, ...billingZh },
 };
 
 const DEFAULT_TAG = { en: 'en-GB', da: 'da-DK', sv: 'sv-SE', nb: 'nb-NO', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', zh: 'zh-CN' };

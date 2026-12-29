@@ -6,6 +6,7 @@ import { t, tn, fmtMoney, fmtNumber, locale } from '../i18n/index.js';
 import { timeOfDay } from '../dates.js';
 import { Spend } from '../native.js';
 import { editPurchase } from './edit.js';
+import { refundBadge } from './refund-parts.js';
 
 /** The category as a small tinted glyph. Its name is always written next to it. */
 export const catGlyph = (id) => h('span', { class: `cat cat-${id}`, 'aria-hidden': 'true' }, icon(id));
@@ -32,7 +33,8 @@ export function purchaseRow(ctx, p, when = timeOfDay(p.at)) {
     catGlyph(p.category),
     h('span', { class: 'what' },
       h('strong', {}, p.merchant || t('common.unknownShop')),
-      h('small', {}, `${when} · ${categoryName(p.category)}`)),
+      h('small', {}, `${when} · ${categoryName(p.category)}`),
+      refundBadge(p)),
     h('span', { class: 'sum' }, h('strong', {}, amount), detail ? h('small', {}, detail) : null),
   ));
 }

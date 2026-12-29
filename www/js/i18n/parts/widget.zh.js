@@ -1,0 +1,17 @@
+export default {
+  'widget.title': '主屏幕小组件',
+  'widget.intro': '在主屏幕显示今日和本月支出。旅行期间还会显示今日剩余。',
+  'widget.hide': '在小组件上隐藏金额',
+  'widget.hideHint': '小组件将用••••代替数字。',
+  'widget.howTitle': '添加方法',
+  'widget.how1': '长按主屏幕的空白处。',
+  'widget.how2': '选择“小组件”，找到SpendVice。',
+  'widget.how3': '将小号（2×1）或大号（4×2）小组件拖到主屏幕。',
+  'widget.how4': '之后长按小组件即可调整大小。',
+  'widget.privacy': '能看到你主屏幕的人，就能看到小组件显示的内容。如果介意，请开启“隐藏金额”。',
+  'widget.today': '今天',
+  'widget.month': '本月',
+  'widget.left': '今日剩余',
+  'widget.over': '今日超支',
+  'widget.hidden': '金额已隐藏',
+};

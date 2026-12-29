@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': 'Receipts and widget',
+  'receipt.heading': 'Purchase receipts',
+  'receipt.intro': 'A quiet notification each time a purchase is recorded, so you can see at once that it was caught.',
+  'receipt.toggle': 'Show a receipt for each purchase',
+  'receipt.toggleHint': 'Tap it to open the purchase, or pick a category with its buttons.',
+  'receipt.stateOn': 'Receipts are on',
+  'receipt.stateOff': 'Receipts are off',
+  'receipt.stateNoPermission': 'Android does not allow notifications from SpendVice',
+  'receipt.stateChannel': 'The receipt notifications are turned off in Android',
+  'receipt.stillBlocked': 'Android still blocks notifications. Open the app settings and allow them.',
+  'receipt.allow': 'Allow notifications',
+  'receipt.openSettings': 'Open app settings',
+  'receipt.privacy': 'A receipt shows the amount and the shop. It can be read on the lock screen unless your phone is set to hide sensitive notification content there.',
+  'receipt.channel': 'Purchase receipts',
+  'receipt.text': 'Recorded: {amount} · {shop}',
+  'receipt.textNoShop': 'Recorded: {amount}',
+};

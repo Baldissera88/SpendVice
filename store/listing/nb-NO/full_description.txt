@@ -20,9 +20,14 @@ DU FÅR OGSÅ
 • Måneds- og reisebudsjetter med varsler
 • Manuell registrering av kontantkjøp
 • CSV-eksport og sikkerhetskopi
+• Lær appen en bank den ikke kjenner: trykk på beløpet og butikken én gang
+• Refusjoner trekkes fra kjøpet de hører til
+• Import av kontoutskrift fra en CSV-fil (Pro)
+• Kvitteringsvarsler og en widget på startskjermen (widgeten er Pro)
+• Automatisk daglig sikkerhetskopi til en mappe du velger, med valgfri passordfrase
 
 PERSONVERN
-Kjøpene dine lagres på telefonen. Appens eneste nettverkskall går til en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Ingen sporing, ingen reklame. Eksporter og sammendrag forlater telefonen bare når du selv deler dem.
+Kjøpene dine lagres på telefonen. Appens egen kode kaller bare en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Ingen sporing, ingen reklame. Google Plays betalingsbibliotek, som brukes når du åpner Pro-siden, kan sende egne diagnosedata til Google. Filer forlater telefonen når du deler dem, eller hvis en annen app synkroniserer mappen for sikkerhetskopier du har valgt.
 
 HVORFOR VARSELTILGANG
 Androids varseltilgang gjelder alle varsler. SpendVice sjekker hvilken app hvert varsel kommer fra, og leser bare innholdet fra appene du har valgt. De siste 100 av dem lagres på telefonen, så du kan se hvorfor et kjøp mangler. Du kan slå av tilgangen når som helst.
@@ -36,7 +41,7 @@ GREIT Å VITE
 
 GRATIS OG PRO
 Gratis: automatisk logging, omregning, kategorier, én aktiv reise og månedsbudsjett.
-Pro: ubegrenset antall reiser, deling, abonnementer, ukens oversikt, CSV-eksport og budsjettvarsler.
+Pro: ubegrenset antall reiser, deling, abonnementer, ukens oversikt, CSV-eksport og budsjettvarsler. Pro har også import av kontoutskrift og widgeten på startskjermen.
 I tidlig tilgang er alle Pro-funksjoner låst opp, og appen tar ikke imot betaling.
 
 Språk: norsk, engelsk, dansk, svensk, tysk, spansk, fransk og forenklet kinesisk.

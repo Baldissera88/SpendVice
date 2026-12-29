@@ -136,9 +136,14 @@ test('every translatable Android string exists in every language', () => {
     .filter(([, , rest]) => !translatable || !rest.includes('translatable="false"')).map((m) => m[1]).sort();
   const wanted = names('values', true);
   assert.deepEqual(wanted, ['budget_channel', 'listener_label']);
-  const languages = readdirSync(new URL(`../${res}`, import.meta.url)).filter((d) => /^values-/.test(d));
+  // values-night is the dark theme, not a language.
+  const languages = readdirSync(new URL(`../${res}`, import.meta.url)).filter((d) => /^values-/.test(d) && d !== 'values-night');
   assert.equal(languages.length, 7);
   for (const dir of languages) assert.deepEqual(names(dir, false), wanted, dir);
+  const widget = (dir) => [...read(`${res}/${dir}/widget_strings.xml`).matchAll(/<string name="(\w+)"([^>]*)>/g)]
+    .filter(([, , rest]) => !rest.includes('translatable="false"')).map((m) => m[1]).sort();
+  assert.ok(widget('values').length);
+  for (const dir of languages) assert.deepEqual(widget(dir), widget('values'), dir);
 });
 
 test('the workflow publishes a release only for a build signed with the real key', () => {

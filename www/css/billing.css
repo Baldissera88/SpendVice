@@ -1,0 +1,7 @@
+/* Buying Pro. Colours come from the tokens in app.css. */
+
+.billing { display: flex; flex-direction: column; gap: var(--s2); }
+.billing p { margin: 0; }
+.billing-price { font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.billing-message:empty { display: none; }
+.billing .btn { width: 100%; margin: 0; }

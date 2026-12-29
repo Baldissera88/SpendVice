@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.util.List;
 import java.util.UUID;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Reads notifications from the apps the owner picked and records the payments among them. */
@@ -73,7 +74,10 @@ public class PurchaseListener extends NotificationListenerService {
         }
     }
 
-    /** Returns true when a new purchase was recorded. Old notifications (live = false) raise no budget warning. */
+    /**
+     * Returns true when a new purchase was recorded (a refund is not one). Old notifications
+     * (live = false) raise no budget warning and no receipt.
+     */
     private boolean handle(StatusBarNotification sbn, boolean live) throws Exception {
         if (sbn == null) return false;
         String pkg = sbn.getPackageName();
@@ -91,7 +95,19 @@ public class PurchaseListener extends NotificationListenerService {
         if (title.isEmpty() && text.isEmpty()) return false;
 
         String home = Inbox.home(this);
-        PurchaseParser.Parsed parsed = PurchaseParser.parse(title, text, home);
+        // A format the user has taught the app comes first: they have looked at this app's
+        // notifications themselves, also when the rule says "this is not a purchase".
+        PurchaseParser.Parsed parsed = null;
+        Refunds.Refund refund = null;
+        String rule = null;
+        UserRules.Match match = taught(pkg, title, text, home);
+        if (match != null) {
+            parsed = match.parsed;
+            rule = match.ruleId;
+        } else {
+            parsed = PurchaseParser.parse(title, text, home);
+            if (parsed == null) refund = refund(title, text, home);
+        }
         JSONObject entry = new JSONObject();
         entry.put("pkg", pkg);
         entry.put("appLabel", label(pkg));
@@ -99,9 +115,13 @@ public class PurchaseListener extends NotificationListenerService {
         entry.put("text", text);
         entry.put("postedAt", sbn.getPostTime());
         entry.put("when", notification.when);
-        entry.put("parsed", parsed != null);
+        entry.put("parsed", parsed != null || refund != null);
+        // The log says which of the two it was.
+        if (refund != null) entry.put("kind", "refund");
         String key = SamePayment.key(pkg, notification.when > 0 ? notification.when : sbn.getPostTime(), title, text);
-        if (parsed == null) {
+        // Names the entry in the log, for example for teaching its format.
+        entry.put("id", key);
+        if (parsed == null && refund == null) {
             Inbox.record(this, entry, null, key, false);
             return false;
         }
@@ -115,14 +135,18 @@ public class PurchaseListener extends NotificationListenerService {
         // An app that posts a notification again keeps the time of the payment in "when".
         long when = notification.when;
         item.put("postedAt", when > 0 && when < sbn.getPostTime() ? when : sbn.getPostTime());
-        item.put("amount", parsed.amount);
-        item.put("currency", parsed.currency);
-        item.put("merchant", parsed.merchant);
-        if (parsed.home > 0) {
-            item.put("home", parsed.home);
-            // The web app ignores the amount if the home currency has changed in the meantime.
-            item.put("homeCurrency", home);
+        if (refund != null) {
+            item.put("kind", "refund");
+            putMoney(item, refund.amount, refund.currency, refund.merchant, refund.home, home);
+            // Its own key, so that it is never taken for the purchase it pays back.
+            if (Inbox.record(this, entry, item, "refund:" + key, false) != null && live) {
+                SpendPlugin.purchaseRecorded(item);
+                takeOffWidget(item);
+            }
+            return false;
         }
+        putMoney(item, parsed.amount, parsed.currency, parsed.merchant, parsed.home, home);
+        if (rule != null) item.put("rule", rule);
         boolean canAlert = live && NotificationManagerCompat.from(this).areNotificationsEnabled();
         List<String> alerts = Inbox.record(this, entry, item, key, canAlert);
         // Seen before, or the app has already told about this payment.
@@ -130,9 +154,67 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             for (String message : alerts) alert(message);
         } finally {
-            if (live) SpendPlugin.purchaseRecorded(item);
+            if (live) {
+                SpendPlugin.purchaseRecorded(item);
+                announce(item);
+            }
         }
         return true;
+    }
+
+    private static void putMoney(JSONObject item, double amount, String currency, String merchant, double charged,
+            String home) throws JSONException {
+        item.put("amount", amount);
+        item.put("currency", currency);
+        item.put("merchant", merchant);
+        if (charged > 0) {
+            item.put("home", charged);
+            // The web app ignores the amount if the home currency has changed in the meantime.
+            item.put("homeCurrency", home);
+        }
+    }
+
+    // The features are kept apart: a fault in one of them must not cost a purchase.
+
+    private static Refunds.Refund refund(String title, String text, String home) {
+        try {
+            return Refunds.parse(title, text, home);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not look for a refund", error);
+            return null;
+        }
+    }
+
+    private UserRules.Match taught(String pkg, String title, String text, String home) {
+        try {
+            return RuleStore.parse(this, pkg, title, text, home);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not use the taught formats", error);
+            return null;
+        }
+    }
+
+    /** The receipt first, then the widget, which may show what the receipt step stored. */
+    private void announce(JSONObject item) {
+        try {
+            ReceiptNotifier.purchase(this, item);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not post the receipt", error);
+        }
+        try {
+            SpendWidgetProvider.refresh(this);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not refresh the widget", error);
+        }
+    }
+
+    private void takeOffWidget(JSONObject item) {
+        try {
+            SpendWidgetProvider.takeBack(this, item);
+            SpendWidgetProvider.refresh(this);
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Could not refresh the widget", error);
+        }
     }
 
     private static String string(Bundle extras, String key) {

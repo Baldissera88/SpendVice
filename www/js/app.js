@@ -19,8 +19,17 @@ import { settings } from './views/settings.js';
 import { subscriptions } from './views/subscriptions.js';
 import { split } from './views/split.js';
 import { pro } from './views/pro.js';
+import { editPurchase } from './views/edit.js';
+import { onBoot, onSync, onChanged, runHooks } from './hooks.js';
+// The feature modules register their hooks when they are imported.
+import './rules.js';
+import './import.js';
+import './backup-auto.js';
+import './refunds.js';
+import './receipts.js';
+import './billing.js';
 
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 
 const VIEWS = { home, purchases, trips, insights, settings, subscriptions, split, pro };
 // The tab that stays lit on a page that is not a tab itself.
@@ -107,6 +116,11 @@ async function sync() {
     toast(t('error.save'));
   }
   if (count) dirty = true;
+  if (await runHooks(onSync, ctx)) {
+    applySubscriptions(ctx.state);
+    await ctx.save();
+    dirty = true;
+  }
   const { state } = ctx;
   // Pending purchases need a rate; the bank's amounts are compared with the reference rate.
   const waiting = state.purchases.filter((p) => p.pending || p.homeSource === 'bank').map((p) => isoDate(p.at));
@@ -117,6 +131,7 @@ async function sync() {
   if (fetched || converted || marked) await ctx.save();
   await pushBudget();
   if (dirty || converted || marked) await render();
+  await runHooks(onChanged, ctx);
 }
 
 /** The texts that are part of index.html, and the dot on the Insights tab. */
@@ -164,6 +179,23 @@ async function render() {
   }
 }
 
+/**
+ * '#purchases/<id>' opens the edit sheet of that purchase, once. The id is the purchase's own
+ * or that of a notification it came from (item.id in the listener's inbox).
+ */
+async function openLinked() {
+  const id = ctx.param();
+  // Nothing is linked to while the first run is showing.
+  if (document.body.dataset.route !== 'purchases' || ctx.route() !== 'purchases' || !id) return;
+  history.replaceState(null, '', '#purchases');
+  shownRoute = 'purchases/';
+  const find = () => ctx.state.purchases.find((p) => p.id === id || p.mergedFrom.includes(id));
+  // After a start from a notification the purchase may still be in the listener's inbox.
+  if (!find()) await ctx.sync();
+  const purchase = find();
+  if (purchase && ctx.route() === 'purchases') editPurchase(ctx, purchase);
+}
+
 async function boot() {
   setLocale();
   try {
@@ -185,7 +217,7 @@ async function boot() {
   window.addEventListener('hashchange', () => {
     // The Android back button must not leave a dialog hanging over another screen.
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    render();
+    render().then(openLinked);
   });
   Spend.addListener('purchase', () => ctx.sync());
   document.addEventListener('visibilitychange', () => {
@@ -198,7 +230,10 @@ async function boot() {
     ctx.sync();
   });
   await render();
+  // Not awaited: a slow hook must not hold back the first sync.
+  for (const hook of onBoot) runHooks([hook], ctx);
   ctx.sync();
+  openLinked();
 }
 
 boot();

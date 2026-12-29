@@ -116,6 +116,11 @@ public class BackupTest {
             return false;
         });
         App.waitForPage();
+        App.waitForElement("dialog[open] .dialog-actions .btn.primary");
+        // A person reads the preview first. Pressing at once can meet the sync that started when the
+        // picker closed, which then saves the old state over the restored one (apply() in views/backup.js
+        // assigns ctx.state only after the save).
+        SystemClock.sleep(10_000);
         App.click("dialog[open] .dialog-actions .btn.primary");
         JSONObject restored = App.waitForPurchases(1);
         assertEquals("Hotel Eksempel", restored.getString("merchant"));

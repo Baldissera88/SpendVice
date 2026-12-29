@@ -17,9 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 26 is the oldest Android the app supports.
+        # Images older than these carry a WebView too old for the web app (docs/TESTING.md).
         include:
-          - { api: '26', target: google_apis }
+          - { api: '31', target: google_apis }
+          - { api: '33', target: google_apis }
           - { api: '34', target: google_apis }
           - { api: '36', target: google_apis }
           - { api: '37.0', target: google_apis_ps16k }
@@ -117,7 +118,11 @@ jobs:
           for name in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
               for case in ET.parse(name).getroot().iter('testcase'):
                   bad = case.find('failure')
-                  state = 'FAIL' if bad is not None else 'SKIP' if case.find('skipped') is not None else 'PASS'
+                  skipped = case.find('skipped') is not None
+                  # The orchestrator reports a failed assumption as a failure.
+                  if bad is not None and 'AssumptionViolatedException' in (bad.text or ''):
+                      bad, skipped = None, True
+                  state = 'FAIL' if bad is not None else 'SKIP' if skipped else 'PASS'
                   print('RESULT', state, case.get('classname').split('.')[-1], case.get('name'), case.get('time'))
                   if bad is not None:
                       print('\n'.join((bad.text or '').splitlines()[:25]))

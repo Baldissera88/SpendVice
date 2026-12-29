@@ -221,9 +221,11 @@ final class App {
                 Log.e("SVTEST", "SpendVice is not on screen");
                 return;
             }
+            log("webview", text("navigator.userAgent"));
             log("route", text("document.body.dataset.route"));
             log("page", text("document.body.innerText"));
-            log("state", state().toString());
+            // Opening the database before the app has made its store would break it.
+            if (is("document.body.dataset.route")) log("state", state().toString());
             log("raw log", String.valueOf(plugin("Spend.rawLog()")));
             log("watched", String.valueOf(plugin("Spend.getWatched()")));
             log("status", String.valueOf(plugin("Spend.status()")));

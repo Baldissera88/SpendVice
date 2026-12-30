@@ -11,6 +11,7 @@ import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,6 +53,12 @@ public class LockPlugin extends Plugin {
     private static final String TEXT_BUTTON = "button";
     private static final String TEXT_OTHER = "other";
     private static final int DEFAULT_TIMEOUT = 60;
+    private static final String TAG = "SpendViceLock";
+    /** A cancel this soon after asking is the system's: nobody has seen the question yet. */
+    private static final long INSTANT_MS = 500;
+    private static final long RETRY_MS = 500;
+    /** How long to wait for window focus before asking without it. */
+    private static final long FOCUS_WAIT_MS = 1500;
 
     // BiometricPrompt error codes that mean "not now"; any other error falls back to the screen lock.
     private static final int ERROR_TIMEOUT = 3;
@@ -70,6 +77,10 @@ public class LockPlugin extends Plugin {
     private boolean prompted;
     private boolean resumed;
     private int attempt;
+    private long askedAt;
+    /** An instant cancel has been answered by asking again, once until the app is next left. */
+    private boolean retried;
+    private final Runnable askAnyway = () -> askByItself(false);
     /** A call that needs the phone to confirm, and what it changes then (null: not asked for). */
     private PluginCall pending;
     private Boolean pendingEnabled;
@@ -84,6 +95,15 @@ public class LockPlugin extends Plugin {
         expire();
         applyWindow();
         if (locked()) cover();
+        // The window gets its focus after onResume: the question is asked then.
+        Activity activity = getActivity();
+        if (activity != null) {
+            activity.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focused -> {
+                note(focused ? "focus" : "blur");
+                if (focused) askByItself(true);
+            });
+        }
+        note("load");
     }
 
     @Override
@@ -92,6 +112,7 @@ public class LockPlugin extends Plugin {
         expire();
         stoppedAt = -1;
         refresh();
+        note("start");
     }
 
     @Override
@@ -100,12 +121,16 @@ public class LockPlugin extends Plugin {
         checkScreenLock();
         applyWindow();
         refresh();
-        if (locked() && !authenticating && !prompted) authenticate();
+        note("resume");
+        askByItself(true);
+        // Should something else keep the focus, ask all the same.
+        later(FOCUS_WAIT_MS);
     }
 
     @Override
     protected void handleOnPause() {
         resumed = false;
+        note("pause");
         // The picture Android keeps for the list of recent apps is taken around now.
         Activity activity = getActivity();
         if (activity != null && enabled()) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -116,21 +141,28 @@ public class LockPlugin extends Plugin {
         if (unlocked) stoppedAt = SystemClock.elapsedRealtime();
         // A prompt that is a screen of its own also stops the app; it must not be asked for twice.
         if (!authenticating) prompted = false;
+        retried = false;
         if (enabled() && unlocked && timeout() == 0) {
             unlocked = false;
             refresh();
         }
+        note("stop");
     }
 
     /** A new tap on the icon, the tile or a notification asks again. */
     @Override
     protected void handleOnNewIntent(Intent intent) {
         if (!authenticating) prompted = false;
+        retried = false;
+        note("newIntent");
+        // Asks here too, should the intent arrive after onResume.
+        if (resumed) later(FOCUS_WAIT_MS);
     }
 
     @Override
     protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_CREDENTIAL) return;
+        note("credential result=" + resultCode);
         if (resultCode == Activity.RESULT_OK) succeeded();
         else failed();
     }
@@ -357,6 +389,26 @@ public class LockPlugin extends Plugin {
 
     // ---------- Asking the phone ----------
 
+    /** Asks without being told to: once each time the app comes to the front (see prompted). */
+    private void askByItself(boolean needsFocus) {
+        Activity activity = getActivity();
+        if (activity == null || !resumed || (needsFocus && !activity.hasWindowFocus())) return;
+        if (locked() && !authenticating && !prompted) authenticate();
+    }
+
+    private void later(long delay) {
+        Activity activity = getActivity();
+        if (activity == null) return;
+        View view = activity.getWindow().getDecorView();
+        view.removeCallbacks(askAnyway);
+        view.postDelayed(askAnyway, delay);
+    }
+
+    private void note(String event) {
+        Log.i(TAG, event + " locked=" + locked() + " prompted=" + prompted
+            + " authenticating=" + authenticating + " resumed=" + resumed);
+    }
+
     /** Unlocking confirms only that: a change still waiting from before is dropped. */
     private void askToUnlock() {
         settle(false);
@@ -376,6 +428,8 @@ public class LockPlugin extends Plugin {
         cancelPrompt();
         authenticating = true;
         prompted = true;
+        askedAt = SystemClock.elapsedRealtime();
+        note("ask");
         if (Build.VERSION.SDK_INT >= 28) {
             try {
                 signal = new CancellationSignal();
@@ -420,6 +474,7 @@ public class LockPlugin extends Plugin {
         settle(true);
         applyWindow();
         refresh();
+        note("success");
     }
 
     private void failed() {
@@ -448,7 +503,15 @@ public class LockPlugin extends Plugin {
 
     private void promptError(int from, int code) {
         if (from != attempt) return;
-        if (!resumed) {
+        note("error code=" + code);
+        // Cancelled before anyone could answer, as while the app is still on its way to the front.
+        if (!retried && (code == ERROR_CANCELED || code == ERROR_USER_CANCELED)
+                && SystemClock.elapsedRealtime() - askedAt < INSTANT_MS) {
+            retried = true;
+            prompted = false;
+            failed();
+            later(RETRY_MS);
+        } else if (!resumed) {
             // Ask again on return only if the system took the prompt away because the app was left.
             // A cancel by the person can arrive this early too (the PIN screen is a screen of its
             // own on some phones): asking again then would bring it back after every Back.

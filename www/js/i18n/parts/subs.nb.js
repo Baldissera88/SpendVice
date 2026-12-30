@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} butikker du har valgt bort',
   'subs.restore': 'Regn med igjen',
   'subs.emptyTitle': 'Ingen abonnementer funnet ennå',
-  'subs.emptyText': 'De dukker opp her av seg selv når samme butikk trekker omtrent samme beløp med jevne mellomrom: fra andre måned, kvartal eller år, eller tredje uke. Steder du går av vane, som matbutikker og kafeer, krever ett trekk til.',
+  'subs.emptyText': 'De dukker opp når samme butikk har trukket penger noen ganger med jevne mellomrom.',
   'subs.emptyManual': 'Vet du om et allerede? Åpne kjøpet og velg «Merk som abonnement».',
   'subs.isPart': 'Regnes som et abonnement ({cadence}).',
   'subs.mark': 'Merk som abonnement',

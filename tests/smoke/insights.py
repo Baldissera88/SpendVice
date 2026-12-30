@@ -75,7 +75,7 @@ def insight_and_subscriptions(browser, url):
         expect(week.locator(".facts")).to_contain_text("Corner Coffee")
         expect(week.locator(".facts li", has_text="Dage uden køb")).to_contain_text("1")
         # 138.40 paid, 200 SEK at 1.5 per krone is 133.33.
-        expect(week.locator(".facts li", has_text="valutatillæg")).to_contain_text(money("5,07 kr."))
+        expect(week.locator(".facts li", has_text="valutagebyr")).to_contain_text(money("5,07 kr."))
         expect(page.locator('a[href="#subscriptions"]')).to_contain_text(money("3 aktive · 164,00 kr. om måneden"))
 
         expect(page.locator(".trend .column")).to_have_count(6)

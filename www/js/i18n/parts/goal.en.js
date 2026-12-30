@@ -4,7 +4,7 @@ export default {
   'goal.hint': 'A monthly limit for a category, or for everything',
   'goal.summary.one': '{n} goal this month',
   'goal.summary.other': '{n} goals this month',
-  'goal.difference': 'The month budget is one limit with warnings. Goals are your own targets, also per category, followed month by month without notifications.',
+  'goal.difference': 'The monthly budget is one limit with warnings. Goals are your own targets, also per category, followed month by month without notifications.',
   'goal.empty': 'No goals yet. Set a limit for a category or for everything, and see how each month goes.',
   'goal.add': 'Add a goal',
   'goal.newTitle': 'New goal',

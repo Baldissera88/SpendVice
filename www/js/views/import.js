@@ -7,6 +7,7 @@ import { can, proLock } from '../pro.js';
 import { isoDate } from '../dates.js';
 import {
   MAX_BYTES, readStatement, mappingFor, mappingComplete, parseRows, planImport, commitImport, undoImport, clean,
+  isBareWithdrawal,
 } from '../import.js';
 import { backLink } from './common.js';
 
@@ -307,24 +308,35 @@ function itemRow(ctx, item) {
   const sum = row.problem ? null : h('span', { class: `sum ${row.out ? '' : 'in'}` }, h('strong', {}, amountOf(row)),
     row.orig ? h('small', {}, fmtMoney(row.orig.amount, row.orig.currency)) : null);
   if (!choice) return h('li', {}, what, sum);
+  // What a screen reader hears: the line as it is read on screen, not as it is in the file.
+  const spoken = `${name}, ${fmtDate(row.date, { day: 'numeric', month: 'long' })}, ${amountOf(row)}`;
   const box = h('input', {
-    type: 'checkbox', checked: include, value: row.id, 'aria-label': `${name}, ${row.date}, ${row.amount} (${row.line})`,
+    type: 'checkbox', checked: include, value: row.id, 'aria-label': spoken,
     onchange: async () => {
       session.overrides[row.id] = box.checked;
       await ctx.render();
     },
   });
   const line = h('label', {}, box, what, sum);
-  if (!row.withdrawal || item.action === 'new') return h('li', {}, line);
-  // The way out when a shop was taken for a cash machine.
-  return h('li', { class: 'imp-withdrawal' }, line, h('button', {
-    type: 'button', class: 'btn small quiet', 'data-purchase': row.id,
-    'aria-label': `${t('import.asPurchase')}: ${name}, ${row.date}, ${row.amount} (${row.line})`,
+  const other = (label, attr, onclick) => h('li', { class: 'imp-withdrawal' }, line, h('button', {
+    type: 'button', class: 'btn small quiet', [attr]: row.id, 'aria-label': `${label}: ${spoken}`,
     onclick: async () => {
-      session.overrides[row.id] = 'purchase';
+      onclick();
       await ctx.render();
     },
-  }, t('import.asPurchase')));
+  }, label));
+  // The way out when a shop was taken for a cash machine.
+  if (row.withdrawal && item.action !== 'new') {
+    return other(t('import.asPurchase'), 'data-purchase', () => { session.overrides[row.id] = 'purchase'; });
+  }
+  // And the way in for a line that only says "Withdrawal": from then on it is read as one.
+  if (row.out && isBareWithdrawal(row.text)) {
+    return other(t('ux.wasCash'), 'data-cash', () => {
+      session.rows = session.rows.map((r) => (r.id === row.id ? { ...r, withdrawal: true, kind: 'transfer' } : r));
+      delete session.overrides[row.id];
+    });
+  }
+  return h('li', {}, line);
 }
 
 function section(ctx, key, items, open = false) {

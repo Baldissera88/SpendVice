@@ -4,7 +4,12 @@
 
 /* The number that matters today */
 .tv-hero { margin: 4px 0 14px; }
-.tv-big { display: block; font-size: clamp(2.2rem, 12vw, 3rem); line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.tv-big { display: block; font-size: clamp(2.2rem, 12vw, 3rem); line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin: 2px 0 8px; white-space: nowrap; }
+/* Large text: the figure is set smaller instead of breaking. */
+.tv-hero, .tv-conv { container-type: inline-size; }
+@container (max-width: 15.4em) { .tv-big { font-size: min(3rem, 9.5cqw); } }
+@container (max-width: 12.5em) { .tv-big { font-size: 8cqw; } }
+@container (max-width: 11em) { .tv-big { font-size: 7.2cqw; } }
 .tv-hero.over .tv-big, .tv-hero.over .tv-label { color: var(--danger); }
 .tv-sub { display: block; color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
 
@@ -16,20 +21,24 @@
 .tv-entry { display: flex; align-items: center; gap: 8px; }
 .tv-entry input[type="text"].tv-input { flex: 1; min-width: 0; min-height: 60px; font-size: 1.8rem; font-weight: 800; background: var(--surface); }
 .tv-unit { font-weight: 800; color: var(--muted); }
-.tv-result { display: block; font-size: clamp(1.8rem, 9vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: end; padding: 6px 2px; overflow-wrap: anywhere; }
-.tv-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.tv-chip { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 2px; cursor: pointer; }
+.tv-result { display: block; font-size: clamp(1.8rem, 9vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: end; padding: 6px 2px; white-space: nowrap; }
+@container (max-width: 13.5em) { .tv-result { font-size: min(2.4rem, 9cqw); } }
+@container (max-width: 11em) { .tv-result { font-size: 6.5cqw; } }
+.tv-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.2em, 1fr)); gap: 6px; }
+.tv-chip { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 2px; cursor: pointer; }
 
 /* Totals, rates, days */
-.tv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 10px; }
-.tv-tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+/* A tile is at least as wide as its figure, so a long one takes a row of its own. */
+.tv-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; container-type: inline-size; }
+.tv-tile { flex: 1 1 130px; min-width: min-content; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .tv-tile span { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.25; }
-.tv-tile strong { display: block; font-size: clamp(1.05rem, 5.5vw, 1.35rem); font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
+.tv-tile strong { display: block; font-size: clamp(1.05rem, 5.5vw, 1.35rem); font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+@container (max-width: 11em) { .tv-tile strong { font-size: 6.2cqw; } }
 .tv-rates { margin-top: 16px; }
 .tv-fee dd { color: var(--warn); }
 .tv-chart { margin-top: 16px; }
-.tv-plot { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 110px; border-bottom: 1px solid var(--line); }
-.tv-day { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.tv-plot { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 0; height: 110px; border-bottom: 1px solid var(--line); }
+.tv-day { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; background: none; cursor: pointer; }
 .tv-day i { display: block; width: 100%; max-width: 28px; background: var(--accent); border-radius: 4px 4px 0 0; }
 .tv-day.high i { background: var(--warn); }
 .tv-day.today { background: var(--surface-2); border-radius: 4px 4px 0 0; }
@@ -52,17 +61,17 @@
 .sp-people li.me { padding-right: 16px; background: var(--surface-2); }
 .sp-people button { width: 48px; height: 48px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; }
 .sp-transfers, .sp-rows { list-style: none; padding: 0; margin: 0 0 10px; }
-.sp-transfers li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-.sp-transfers .btn { flex: none; }
-.sp-line { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.sp-transfers li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sp-transfers .btn { flex: none; max-width: 100%; margin-inline-start: auto; }
+.sp-line { flex: 1 1 6em; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .sp-line small { display: block; font-weight: 400; }
 .sp-settled { color: var(--done); font-weight: 800; }
 .sp-mine { border-top: 1px solid var(--line); padding-top: 10px; }
 .sp-row { display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.sp-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-weight: 700; overflow-wrap: anywhere; }
+.sp-who { flex: 1 1 6em; min-width: 0; display: flex; align-items: center; gap: 10px; font-weight: 700; overflow-wrap: anywhere; }
 label.sp-who { min-height: 44px; cursor: pointer; }
 .sp-who input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
-.sp-amount { min-width: 4.5em; text-align: end; }
+.sp-amount { min-width: 4.5em; margin-inline-start: auto; text-align: end; white-space: nowrap; }
 .sp-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .sp-stepper strong { min-width: 1.6em; text-align: center; }
 .sp-stepper button { width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.3rem; cursor: pointer; }

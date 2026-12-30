@@ -16,14 +16,14 @@ Plans, not promises. No dates.
 
 - Teach a new bank format by tapping the amount and the shop.
 - Bank statement import from a CSV file, on the device, with duplicate matching.
-- Refunds taken off the purchase they belong to.
+- Money back taken off the purchase it belongs to.
 - Automatic backup to a chosen folder, optionally encrypted.
 - Receipt notifications and a home screen widget.
 - Google Play Billing for Pro, built and switched off (see [store/billing-setup.md](store/billing-setup.md)).
 
 ## 2.2
 
-- A cash wallet with withdrawal recognition.
+- Cash, with withdrawal recognition.
 - Renewal reminders, spending goals and a year in review.
 - A Quick Settings tile and app icon shortcuts.
 - Google Play icon, feature graphic and screenshots.
@@ -53,6 +53,6 @@ Plans, not promises. No dates.
 
 ## Not planned
 
-- **A server or account.** It would end the promise that purchases stay on the phone.
+- **A server or account.** It would end the promise that SpendVice sends your purchases nowhere.
 - **Bank connections** (open banking), for the same reason and because of the regulation involved.
 - **Automatic logging on iOS.** iOS does not let an app read other apps' notifications. An iPhone version could only offer manual entry and file import, which is a different product.

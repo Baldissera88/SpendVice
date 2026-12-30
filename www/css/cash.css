@@ -31,7 +31,7 @@ section.cash-home .cash-buy { flex: none; min-height: 48px; margin-inline-start:
 .cash-start { display: inline-flex; align-items: center; gap: var(--s1); min-height: 48px; margin-bottom: var(--s2); padding-inline: var(--s1); color: var(--accent); text-decoration: none; }
 /* In the wallet's own history a long amount goes under the name instead of squeezing it. */
 .cash-page .purchase { flex-wrap: wrap; row-gap: 2px; }
-.cash-page .purchase .what { flex: 1 1 7rem; }
+.cash-page .purchase .what { flex: 1 1 7em; }
 .cash-page .purchase .sum { max-width: none; margin-inline-start: auto; }
 
 .cash-trip { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s2) 0 var(--s3); margin-bottom: var(--s3); }

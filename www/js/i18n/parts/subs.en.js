@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} shops you have left out',
   'subs.restore': 'Count again',
   'subs.emptyTitle': 'No subscriptions found yet',
-  'subs.emptyText': 'They appear here by themselves when the same shop charges about the same amount at a steady interval: from the second month, quarter or year, or the third week. Shops you visit by habit, such as supermarkets and cafés, need one charge more.',
+  'subs.emptyText': 'They show up after the same shop has charged you a few times at regular intervals.',
   'subs.emptyManual': 'Know one already? Open the purchase and choose “Mark as subscription”.',
   'subs.isPart': 'Counted as a subscription ({cadence}).',
   'subs.mark': 'Mark as subscription',

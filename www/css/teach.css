@@ -27,9 +27,15 @@
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text);
   font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere;
 }
-.tok.punct { min-width: 30px; padding-inline: 6px; background: transparent; color: var(--muted); }
+.tok.punct { position: relative; z-index: 1; min-width: 30px; padding-inline: 6px; background: transparent; color: var(--muted); }
+/* 30 px to look at, 44 px to hit. */
+.tok.punct::after { content: ""; position: absolute; inset: -1px -8px; }
 .tok.amount, .tok.marked { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .tok.shop { background: var(--c-shopping); border-color: var(--c-shopping); color: var(--surface); }
+/* Amount and shop differ by more than colour: one straight line under the amount, two under the shop.
+   The buttons that pick them carry the same marks. */
+.tok.amount, .pick.amount small { text-decoration: underline solid; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.tok.shop, .pick.shop small { text-decoration: underline double; text-underline-offset: 3px; }
 .teach-hint { margin: calc(-1 * var(--s1)) 0 var(--s2); }
 .teach-currency { margin-top: var(--s2); }
 

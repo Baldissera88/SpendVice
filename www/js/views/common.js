@@ -5,8 +5,21 @@ import { categoryName } from '../categories.js';
 import { t, tn, fmtMoney, fmtNumber, locale } from '../i18n/index.js';
 import { timeOfDay } from '../dates.js';
 import { Spend } from '../native.js';
+import { onBoot } from '../hooks.js';
 import { editPurchase } from './edit.js';
 import { refundBadge } from './refund-parts.js';
+
+/** The class that sets a long figure smaller, so that it stays on one line inside its card. */
+export const figureSize = (text) => (text.length > 14 ? ' wider' : text.length > 11 ? ' wide' : '');
+
+/** A share in per cent; something too small to round to 1 % is "<1 %", never "0 %". */
+export function shareOf(ratio) {
+  const percent = (n) => fmtNumber(n, { style: 'percent', maximumFractionDigits: 0 });
+  return ratio !== 0 && Math.abs(ratio) < 0.005 ? `<${percent(0.01)}` : percent(ratio);
+}
+
+/** Whether a currency fee, as a share of the amount, is big enough to be worth telling. */
+export const feeMatters = (ratio) => Math.abs(ratio) >= 0.005;
 
 /** The category as a small tinted glyph. Its name is always written next to it. */
 export const catGlyph = (id) => h('span', { class: `cat cat-${id}`, 'aria-hidden': 'true' }, icon(id));
@@ -78,18 +91,21 @@ export const likelyPaymentApps = (apps) => apps.filter((a) => LIKELY.test(a.labe
 export function appPicker(apps, selected, onChange = () => {}) {
   // Chosen apps first, then the ones that look like payment apps.
   const rank = (a) => (selected.has(a.pkg) ? 0 : LIKELY.test(a.label) ? 1 : 2);
+  // The package name is only shown to tell two apps with the same name apart.
+  const labels = apps.map((a) => a.label);
+  const shared = new Set(labels.filter((label, i) => labels.indexOf(label) !== i));
   const rows = [...apps].sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label, locale())).map((app) => h('label', { class: 'choice' },
     h('input', {
-      type: 'checkbox', value: app.pkg, checked: selected.has(app.pkg), 'aria-label': app.label,
+      type: 'checkbox', value: app.pkg, checked: selected.has(app.pkg), 'aria-label': shared.has(app.label) ? `${app.label} (${app.pkg})` : app.label,
       onchange: (e) => {
         if (e.target.checked) selected.add(app.pkg);
         else selected.delete(app.pkg);
         onChange();
       },
     }),
-    h('span', {}, h('strong', {}, app.label), h('small', {}, app.pkg)),
+    h('span', {}, h('strong', {}, app.label), shared.has(app.label) ? h('small', {}, app.pkg) : null),
   ));
-  const list = h('div', { class: 'stack scroll' }, rows);
+  const list = h('div', { class: 'stack' }, rows);
   const search = h('input', {
     type: 'text', name: 'app-search', autocomplete: 'off', placeholder: t('apps.search'), 'aria-label': t('apps.search'),
     oninput: () => {
@@ -106,7 +122,7 @@ export async function installedApps() {
 }
 
 /** Explains the extra step Android 13 and later needs for apps installed from a file. */
-export const restrictedHelp = () => h('details', {},
+export const restrictedHelp = ({ open = false, ontoggle } = {}) => h('details', { open, ontoggle },
   h('summary', {}, t('access.restrictedSummary')),
   h('p', { class: 'small' }, t('access.restrictedText')),
   h('ol', { class: 'small' },
@@ -119,3 +135,61 @@ export const restrictedHelp = () => h('details', {},
 
 /** A link back from a page that is not one of the tabs. */
 export const backLink = (route, label) => h('a', { class: 'back', href: `#${route}` }, `‹ ${label}`);
+
+// ---------- Notification access given or taken while the app is open ----------
+
+// What says on the first run, in Settings and on Home that access is missing.
+const MISSING = '.onboarding .state.off, #access .state.off, .notice.warning[href="#settings"]';
+const POLL_MS = 2000;
+
+/**
+ * The return from Android's settings does not always come with a visibilitychange. Focus and
+ * pageshow are listened for too, and while a page says that access is missing the phone is asked
+ * again every other second.
+ */
+function watchAccess(ctx) {
+  const main = document.getElementById('main');
+  let timer = null;
+  let asking = false;
+  const wanted = () => document.visibilityState === 'visible' && !ctx.status.access && !!main.querySelector(MISSING);
+
+  async function look() {
+    if (asking) return;
+    asking = true;
+    try {
+      const { access } = await Spend.status();
+      // Only a change is acted on. The sync redraws the page and keeps the focus and typed text.
+      if (access !== ctx.status.access) await ctx.sync();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      asking = false;
+      plan();
+    }
+  }
+
+  /** Starts or stops the asking to match what is on the screen. */
+  function plan() {
+    if (!wanted()) {
+      clearTimeout(timer);
+      timer = null;
+    } else {
+      timer ??= setTimeout(() => {
+        timer = null;
+        look();
+      }, POLL_MS);
+    }
+  }
+
+  // Every page is put in <main> as a whole.
+  new MutationObserver(plan).observe(main, { childList: true });
+  document.addEventListener('visibilitychange', plan);
+  for (const type of ['focus', 'pageshow']) {
+    window.addEventListener(type, () => {
+      if (document.visibilityState === 'visible') look();
+    });
+  }
+  plan();
+}
+
+onBoot.push(watchAccess);

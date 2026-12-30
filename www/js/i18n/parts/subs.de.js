@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} Händler ausgeschlossen',
   'subs.restore': 'Wieder zählen',
   'subs.emptyTitle': 'Noch keine Abos gefunden',
-  'subs.emptyText': 'Sie erscheinen hier von selbst, wenn derselbe Händler in festen Abständen etwa denselben Betrag abbucht: ab dem zweiten Monat, Quartal oder Jahr bzw. ab der dritten Woche. Läden, die du aus Gewohnheit besuchst, etwa Supermärkte und Cafés, brauchen eine Abbuchung mehr.',
+  'subs.emptyText': 'Sie erscheinen, wenn derselbe Händler ein paarmal in festen Abständen abgebucht hat.',
   'subs.emptyManual': 'Kennst du schon eines? Öffne den Kauf und wähle „Als Abo markieren“.',
   'subs.isPart': 'Zählt als Abo ({cadence}).',
   'subs.mark': 'Als Abo markieren',

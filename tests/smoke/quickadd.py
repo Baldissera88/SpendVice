@@ -30,7 +30,9 @@ def scenarios(browser, url):
 
         # No amount: nothing is saved.
         page.locator("dialog button[type=submit]").click()
-        expect(page.locator("#toast")).to_have_class("toast show")
+        expect(page.locator(AMOUNT)).to_have_attribute("aria-invalid", "true")
+        expect(page.locator("dialog .ux-error")).to_be_visible()
+        expect(page.locator(AMOUNT)).to_be_focused()
         expect(page.locator(AMOUNT)).to_be_visible()
 
         # One tap saves, then another can be added.

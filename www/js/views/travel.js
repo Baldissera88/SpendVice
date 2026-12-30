@@ -9,7 +9,7 @@ import { categoryName } from '../categories.js';
 import {
   tripStats, localCurrency, bankRate, converterRate, quickAmounts, suggestTrip, tripSummary, recentlyEnded,
 } from '../travel.js';
-import { budgetBar, pendingNote } from './common.js';
+import { budgetBar, pendingNote, figureSize } from './common.js';
 import { editTrip } from './trips.js';
 import { cashTripLine } from './cash.js';
 
@@ -120,7 +120,7 @@ function hero(ctx, stats) {
   if (stats.allowance === null) {
     return h('div', { class: 'tv-hero' },
       h('span', { class: 'tv-label' }, t('travel.spentToday')),
-      h('strong', { class: 'tv-big' }, ctx.money(stats.today)),
+      h('strong', { class: `tv-big${figureSize(ctx.money(stats.today))}` }, ctx.money(stats.today)),
       h('span', { class: 'tv-sub' }, t('travel.noBudget')));
   }
   const over = stats.todayLeft < 0;
@@ -128,7 +128,7 @@ function hero(ctx, stats) {
   fill.style.width = `${stats.allowance > 0 ? Math.min(100, (stats.today / stats.allowance) * 100) : 100}%`;
   return h('div', { class: `tv-hero ${over ? 'over' : ''}` },
     h('span', { class: 'tv-label' }, over ? t('travel.overToday') : t('travel.leftToday')),
-    h('strong', { class: 'tv-big' }, ctx.money(Math.abs(stats.todayLeft))),
+    h('strong', { class: `tv-big${figureSize(ctx.money(Math.abs(stats.todayLeft)))}` }, ctx.money(Math.abs(stats.todayLeft))),
     h('span', { class: `bar ${over ? 'over' : ''}` }, fill),
     h('span', { class: 'tv-sub' }, t(stats.dailyBudget ? 'travel.todayOf' : 'travel.todayOfShare',
       { spent: ctx.money(stats.today), limit: ctx.money(stats.allowance) })));
@@ -225,24 +225,62 @@ function rates(ctx, trip, currency) {
     h('p', { class: 'muted small' }, bank.fees ? tn('travel.rate.based', bank.fees.count) : t('travel.rate.waiting')));
 }
 
-/** One bar per day, with the daily budget as a dashed line. Tap a bar for its amount. */
+/**
+ * One bar per day, with a day's budget as a dashed line. Tap a bar for its amount, or step through
+ * the days with the buttons and arrow keys: the bars are narrower than a finger.
+ */
 function chart(ctx, stats) {
   // Long trips show the last weeks.
   const upTo = stats.days.filter((d) => !d.future).length;
   const days = stats.days.slice(Math.max(0, Math.min(upTo - 31, stats.days.length - 31)), Math.max(31, upTo));
   const max = Math.max(stats.dayLimit ?? 0, ...days.map((d) => d.total), 1);
   const today = isoDate();
-  const text = (d) => `${t('common.pair', { label: fmtDate(d.date, DAY), value: ctx.money(d.total) })}${stats.dayLimit && d.total > stats.dayLimit ? ` · ${t('travel.chart.over')}` : ''}`;
-  const readout = h('p', { class: 'small tv-readout', 'aria-live': 'polite' }, text(days.find((d) => d.date === today) ?? days[0]));
-  const plot = h('div', { class: 'tv-plot' }, days.map((d) => {
+  // Without a daily budget the line is the total divided by the days, which is not today's share.
+  const average = !stats.dailyBudget;
+  const over = (d) => !!stats.dayLimit && d.total > stats.dayLimit;
+  const text = (d) => `${t('common.pair', { label: fmtDate(d.date, DAY), value: ctx.money(d.total) })}${over(d) ? ` · ${t(average ? 'ux.chart.overAverage' : 'travel.chart.over')}` : ''}`;
+  let at = Math.max(0, days.findIndex((d) => d.date === today));
+  const last = days.filter((d) => !d.future).length - 1;
+  const readout = h('p', { class: 'small tv-readout', 'aria-live': 'polite' }, text(days[at]));
+  const bars = days.map((d, i) => {
     const bar = h('i');
     bar.style.height = `${(d.total / max) * 100}%`;
     return h('button', {
       type: 'button', 'aria-label': text(d), disabled: d.future,
-      class: `tv-day ${d.date === today ? 'today' : ''} ${stats.dayLimit && d.total > stats.dayLimit ? 'high' : ''}`,
-      onclick: () => { readout.textContent = text(d); },
+      class: `tv-day ${d.date === today ? 'today' : ''} ${over(d) ? 'high' : ''}`,
+      onclick: () => show(i),
     }, bar);
-  }));
+  });
+  const step = (by, sign, label) => h('button', {
+    type: 'button', class: 'btn ux-step', 'aria-label': label, onclick: () => show(at + by),
+  }, sign);
+  const prev = step(-1, '‹', t('ux.day.prev'));
+  const next = step(1, '›', t('ux.day.next'));
+  function ends() {
+    prev.disabled = at <= 0;
+    next.disabled = at >= last;
+  }
+  function show(i) {
+    const pressed = document.activeElement;
+    bars[at].classList.remove('ux-selected');
+    at = Math.max(0, Math.min(i, last));
+    bars[at].classList.add('ux-selected');
+    readout.textContent = text(days[at]);
+    ends();
+    // A button that has just been switched off would drop the focus.
+    if (pressed === prev && prev.disabled) next.focus();
+    if (pressed === next && next.disabled) prev.focus();
+  }
+  ends();
+  const plot = h('div', {
+    class: 'tv-plot',
+    onkeydown: (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      show(at + (e.key === 'ArrowLeft' ? -1 : 1));
+      bars[at].focus();
+    },
+  }, bars);
   if (stats.dayLimit) {
     const limit = h('span', { class: 'tv-limit', 'aria-hidden': 'true' });
     limit.style.bottom = `${(stats.dayLimit / max) * 100}%`;
@@ -253,8 +291,8 @@ function chart(ctx, stats) {
     plot,
     h('p', { class: 'row between muted small tv-axis' },
       h('span', {}, fmtDate(days[0].date, SHORT)), h('span', {}, fmtDate(days.at(-1).date, SHORT))),
-    readout,
-    stats.dayLimit ? h('p', { class: 'muted small' }, t('travel.chart.limit', { amount: ctx.money(stats.dayLimit) })) : null);
+    h('div', { class: 'ux-stepper' }, prev, readout, next),
+    stats.dayLimit ? h('p', { class: 'muted small' }, t(average ? 'ux.chart.average' : 'travel.chart.limit', { amount: ctx.money(stats.dayLimit) })) : null);
 }
 
 function activeCard(ctx, trip) {

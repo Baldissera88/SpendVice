@@ -29,6 +29,7 @@ public final class RefundCases {
         chinese(out);
         withPurchaseWords(out);
         negatives(out);
+        periodAfterShop(out);
         check(out, "a purchase is no refund", Refunds.parse("Eksempel Bank", "You paid 45 kr at Corner Deli", "DKK") == null);
         check(out, "a wallet account called Refunds is no refund",
             Refunds.parse("Corner Deli", "$4.20 with Refunds & Fun", "USD") == null);
@@ -114,6 +115,20 @@ public final class RefundCases {
         is(out, "DKK", "Banken", "Kortkøb på 89 kr. er returneret", 89, "DKK", "");
         is(out, "EUR", "Bank", "Zahlung von 9,00 € an Sample Markt wurde zurückgebucht", 9, "EUR", "");
         is(out, "EUR", "Banco", "Anulación de compra: 9,00 € en Tienda Ejemplo", 9, "EUR", "");
+    }
+
+    /** The shop reads as it does for the purchase it pays back. */
+    private static void periodAfterShop(List<String> out) {
+        is(out, "DKK", "Bank", "Refund of 45,00 DKK from Eksempel Marked today", 45, "DKK", "Eksempel Marked");
+        is(out, "GBP", "Bank", "Refund of £12.00 from Sampleco this week", 12, "GBP", "Sampleco");
+        is(out, "DKK", "Eksempel Bank", "Refundering på 45 kr. fra Eksempel Marked i dag", 45, "DKK", "Eksempel Marked");
+        is(out, "SEK", "Banken", "Återbetalning 45 kr från Exempel Butik idag", 45, "SEK", "Exempel Butik");
+        is(out, "NOK", "Banken", "Refusjon på 45 kr fra Eksempel Butikk i dag", 45, "NOK", "Eksempel Butikk");
+        is(out, "EUR", "Bank", "Rückerstattung von 9,00 € von Beispiel Laden heute", 9, "EUR", "Beispiel Laden");
+        is(out, "EUR", "Banco", "Reembolso de 9,00 € de Tienda Ejemplo hoy", 9, "EUR", "Tienda Ejemplo");
+        is(out, "EUR", "Banque", "Remboursement de 9,00 € de Boutique Exemple aujourd'hui", 9, "EUR", "Boutique Exemple");
+        is(out, "CNY", "示例银行", "退款45.00元 商户: 示例商店今天", 45, "CNY", "示例商店今天");
+        is(out, "DKK", "Bank", "Refund of 45,00 DKK from bar today", 45, "DKK", "bar today");
     }
 
     private static void negatives(List<String> out) {

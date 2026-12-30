@@ -9,7 +9,7 @@ import { can, proLock } from '../pro.js';
 import { weekInsight, hasUnseenWeek, weekOf, lastWeek, addDays, monthTrend } from '../insights.js';
 import { findSubscriptions, subscriptionTotals } from '../subscriptions.js';
 import { net } from '../refunds.js';
-import { pendingNote, catGlyph } from './common.js';
+import { pendingNote, catGlyph, figureSize, shareOf, feeMatters } from './common.js';
 import { editPurchase } from './edit.js';
 import { goalsLink } from './goals.js';
 import { yearLink } from './year.js';
@@ -46,7 +46,7 @@ const fact = (label, value, detail, onclick) => h('li', {},
     h('span', { class: 'fact-value' }, h('strong', {}, value), detail ? h('small', {}, detail) : null)));
 
 function feeFact(ctx, fees) {
-  if (!fees.count) return null;
+  if (!fees.count || !feeMatters(fees.pct)) return null;
   const better = fees.fee < 0;
   return fact(t(better ? 'insights.feeSaved' : 'insights.fees'), ctx.money(Math.abs(fees.fee)),
     tn(better ? 'insights.feeSavedOn' : 'insights.feeOn', fees.count, { pct: fmtNumber(Math.abs(fees.pct), { style: 'percent', maximumFractionDigits: 1 }) }));
@@ -68,7 +68,7 @@ function weekCard(ctx) {
   return h('section', { class: 'card week' },
     h('p', { class: 'eyebrow' }, `${t('insights.week')} · ${range(week)}`),
     h('h2', { class: 'headline' }, headlineText(ctx, week.headline)),
-    week.count ? h('p', { class: 'figure numbers', id: 'week-total' }, ctx.money(week.total)) : null,
+    week.count ? h('p', { class: `figure numbers${figureSize(ctx.money(week.total))}`, id: 'week-total' }, ctx.money(week.total)) : null,
     week.count ? h('p', { class: 'muted small' }, tn('common.purchases', week.count)) : null,
     pendingNote(week.pending),
     week.previous !== null ? h('ul', { class: 'compare' },
@@ -172,7 +172,7 @@ function categoryCard(ctx, month) {
       },
       h('span', { class: 'row between wrap' },
         h('span', { class: 'name' }, catGlyph(c.id), categoryName(c.id)),
-        h('strong', { class: 'numbers' }, `${ctx.money(c.total)} · ${percent((c.total / total.total) || 0)}`)),
+        h('strong', { class: 'numbers' }, `${ctx.money(c.total)} · ${shareOf((c.total / total.total) || 0)}`)),
       bar(c.total, rows[0].total)))))
       : h('p', { class: 'muted' }, t('insights.emptyMonth')));
 }

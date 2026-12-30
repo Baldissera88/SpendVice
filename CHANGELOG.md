@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 2.3.0 | 2026-12-30 | App lock and screen privacy, Back inside the app, large text, faster with years of data, safer restore |
 | 2.2.0 | 2026-12-29 | Cash, renewal reminders, goals, year in review, quick add |
 | 2.1.0 | 2026-12-29 | Teach a bank, statement import, refunds, automatic backup, receipts and widget |
 | 2.0.0 | 2026-12-29 | Any home currency, eight languages, travel mode, split, subscriptions, weekly insight |
@@ -10,6 +11,39 @@
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 2.3.0
+
+### Added
+
+- App lock and screen privacy under **Settings**, free for everyone: lock with the phone's own screen lock (fingerprint, face, PIN or pattern), immediately or after 1, 5 or 15 minutes, and an option to hide the app in recent apps and block screenshots. Links from the tile, shortcuts, receipts and reminders wait until the app is unlocked.
+- A new permission, `USE_BIOMETRIC` (a normal permission, so there is no prompt). Android checks the fingerprint and the like; the app never sees or stores it and keeps only the chosen lock and screen privacy settings on the phone, not in backups. The lock does not encrypt data or backup files.
+
+### Changed
+
+- Android's Back button and gesture go back inside the app and close sheets, asking before discarding typed text, instead of leaving the app.
+- Lists and figures hold up at 150 % and 200 % system font size, the selected state is clearer, and form errors are shown at the field.
+- On first run the settings button is the primary one until notification access is given.
+- The wording is unified in all eight languages: backup, money back, currency fee, Split costs, summary, monthly budget, ECB rate, estimate, message type you've taught and cash.
+- The privacy policy covers the app lock.
+- SpendVice needs Android System WebView 98 or newer. On an older one it shows a page that asks you to update it, where 2.2.0 showed a blank or broken screen.
+- On Android 12 and later the app's data is left out of cloud backup and of phone-to-phone transfer, so copies leave the phone only if you share them or choose a synced backup folder.
+- While a screen says that notification access is missing, the status is checked every two seconds, so the page follows when you come back from Android's settings.
+- Statement import: a row that only says "Withdrawal" gets a **This was cash** button.
+- Error lines in the system log name the kind of error only, never its text.
+- Faster with years of data. With 15,000 made-up purchases over five years, measured in a desktop browser and not on a phone: the Trips page opens in 46 ms (was 664), adding a purchase takes 110 ms (was 557), and reading 50 new notifications takes 134 ms (was 442). The purchases list draws 40 rows at a time. Details: [store/perf-report.md](store/perf-report.md).
+- Run on Android emulators before release: Android 13, 14, 16 and 17 (first run, reading notifications from another app, Back, backup and restore, widgets, the tile, reminders and an upgrade from 2.0.0), the app lock on Android 14 and 16, and the page for an old WebView on Android 12. Not run on real phones. Details: [docs/TESTING.md](docs/TESTING.md).
+
+### Fixed
+
+- Splitting by amounts no longer shows a wrong home-currency figure while you type.
+- Bank summaries such as "You've spent £12.50 today" or "Du har brugt 450,00 kr. i dag" are no longer recorded as purchases.
+- A trailing "today" or German verb no longer ends up in the shop name, for purchases and for money back.
+- A purchase added just before the app was closed or reloaded could be lost. Writes are now completed explicitly.
+- A restored backup could be overwritten by the data it replaced when exchange rates arrived at the same moment. A purchase that arrives during a restore is kept.
+- A purchase that arrived while a restore or **Delete all data** was asking for confirmation could be lost. The phone now holds it until the question is answered.
+- A withdrawal already in your cash could be counted again as a purchase when its statement was imported again.
+- The currency fee on the Insights page could be missing until the next page change when exchange rates arrived late.
 
 ## 2.2.0
 

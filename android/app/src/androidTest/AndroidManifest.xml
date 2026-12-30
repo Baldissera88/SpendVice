@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test APK doubles as "another app": a made-up bank that posts payment notifications. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application android:label="Eksempel Bank">
+
+        <!-- A launcher icon, so that the app picker of SpendVice lists it. -->
+        <activity
+            android:name="dk.baldissera.spendvice.fakebank.FakeBankActivity"
+            android:label="Eksempel Bank"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Runs in the test APK's own process, so the notification comes from its package. -->
+        <receiver
+            android:name="dk.baldissera.spendvice.fakebank.FakeBankReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

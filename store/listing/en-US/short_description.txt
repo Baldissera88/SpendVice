@@ -1,1 +1,1 @@
-Logs purchases from payment notifications, in your own currency. On your phone.
+Logs purchases from payment notifications, in your own currency. No server.

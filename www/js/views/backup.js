@@ -90,29 +90,82 @@ function preview(ctx, backup, passphrase) {
   });
 }
 
+/**
+ * A sheet that can not be closed, so that nothing is typed into a page that is about to be
+ * replaced. Returns what takes it away again.
+ */
+function busy(text) {
+  // Marked as unsaved input, so that a link from outside does not move the page either.
+  const node = h('dialog', { class: 'dialog', 'aria-label': text, 'data-busy': true, 'data-dirty': true },
+    h('p', { role: 'status', tabindex: '-1', autofocus: true }, text));
+  let over = false;
+  node.addEventListener('cancel', (e) => e.preventDefault());
+  node.addEventListener('close', () => { if (!over) node.showModal(); });
+  document.body.append(node);
+  node.showModal();
+  return () => {
+    if (over) return;
+    over = true;
+    // A message shown meanwhile must not leave the page with the sheet.
+    const box = document.getElementById('toast');
+    if (box && node.contains(box)) document.body.append(box);
+    node.close();
+    node.remove();
+  };
+}
+
 async function apply(ctx, backup, passphrase) {
   const inSetup = !ctx.state.settings.watchedSetupDone;
   // A protected backup is never followed by unprotected ones. A passphrase this phone already
   // uses stays; otherwise the key is made from the one that opened the file.
   const adopt = passphrase && !(ctx.state.backup.encrypted && await keyStore.get());
   if (adopt) await keyStore.set(await createKey(passphrase));
-  const state = keepPhoneSettings(backup.state, ctx.state);
-  // Restored in the first run, this phone still has to be set up.
-  if (inSetup) state.settings.watchedSetupDone = false;
-  // Today's file may hold more than what was just restored: the next backup goes beside it.
-  state.backup = { ...state.backup };
-  delete state.backup.lastId;
-  delete state.backup.lastName;
-  delete state.backup.lastHash;
-  if (passphrase) {
-    state.backup.encrypted = true;
-    if (state.backup.error === 'KEY') {
-      delete state.backup.error;
-      delete state.backup.failedSince;
+  // A sync that is under way works on the old state and saves it: it has to finish first. Nothing
+  // may be awaited between this and the line that puts the new state in ctx, so that the next sync
+  // starts from it. No automatic backup of the state that is going away is started meanwhile.
+  const done = busy(t('backup.busy'));
+  const release = holdBackups();
+  // Notifications stay in the phone's inbox until the new state is stored (app.js).
+  ctx.replacing = true;
+  let state;
+  try {
+    await ctx.sync();
+    const before = ctx.state;
+    state = keepPhoneSettings(backup.state, before);
+    // Restored in the first run, this phone still has to be set up.
+    if (inSetup) state.settings.watchedSetupDone = false;
+    // Today's file may hold more than what was just restored: the next backup goes beside it.
+    state.backup = { ...state.backup };
+    delete state.backup.lastId;
+    delete state.backup.lastName;
+    delete state.backup.lastHash;
+    if (passphrase) {
+      state.backup.encrypted = true;
+      if (state.backup.error === 'KEY') {
+        delete state.backup.error;
+        delete state.backup.failedSince;
+      }
     }
+    // In ctx before the write is waited for: whatever is saved from here on is the new state.
+    ctx.state = state;
+    release();
+    try {
+      await saveState(state);
+    } catch (error) {
+      ctx.state = before;
+      // Written again, as a sync may have stored the new one meanwhile; what waited in the inbox
+      // goes into the state that stays.
+      ctx.save();
+      done();
+      ctx.render();
+      ctx.sync();
+      throw error;
+    }
+  } finally {
+    release();
+    ctx.replacing = false;
+    done();
   }
-  await saveState(state);
-  ctx.state = state;
   setLocale(state.settings.language);
   ctx.applyTheme();
   ctx.chosen = null;
@@ -129,31 +182,53 @@ async function apply(ctx, backup, passphrase) {
   ctx.sync();
 }
 
+/**
+ * Runs `work`, during which the state may be replaced. Purchases that arrive wait in the phone's
+ * inbox, and then go into whichever state is left.
+ */
+async function holdingInbox(ctx, work) {
+  const was = ctx.replacing;
+  ctx.replacing = true;
+  try {
+    return await work();
+  } finally {
+    ctx.replacing = was;
+    if (!was) ctx.sync();
+  }
+}
+
 /** Takes the text of a backup file through passphrase, preview and replacement. */
-export async function restoreText(ctx, text) {
+export const restoreText = (ctx, text) => holdingInbox(ctx, () => restore(ctx, text));
+
+async function restore(ctx, text) {
+  let replacing = false;
   try {
     const opened = isEncrypted(text) ? await unlock(text) : { backup: readBackup(text), passphrase: null };
     if (opened && await preview(ctx, opened.backup, opened.passphrase)) {
+      replacing = true;
       await apply(ctx, opened.backup, opened.passphrase);
       return true;
     }
   } catch (error) {
     if (!(error instanceof BackupError)) console.warn('restore failed', error?.name);
-    await failedDialog(error instanceof BackupError ? error.message : t('backup.readFailed'));
+    // Past the preview the file has been read: it is storing it that failed.
+    await failedDialog(error instanceof BackupError ? error.message : t(replacing ? 'error.save' : 'backup.readFailed'));
   }
   return false;
 }
 
 /** Reads a file of the backup folder or one picked by hand, and restores it. */
-async function restoreFrom(ctx, read) {
-  let text;
-  try {
-    text = await read();
-  } catch (error) {
-    await failedDialog(error?.code === 'TOO_LARGE' ? t('backup.tooLarge') : t('backup.readFailed'));
-    return false;
-  }
-  return typeof text === 'string' && restoreText(ctx, text);
+function restoreFrom(ctx, read) {
+  return holdingInbox(ctx, async () => {
+    let text;
+    try {
+      text = await read();
+    } catch (error) {
+      await failedDialog(error?.code === 'TOO_LARGE' ? t('backup.tooLarge') : t('backup.readFailed'));
+      return false;
+    }
+    return typeof text === 'string' && restoreText(ctx, text);
+  });
 }
 
 /** The button that opens a file: Android's picker on the phone, a file input in a browser. */

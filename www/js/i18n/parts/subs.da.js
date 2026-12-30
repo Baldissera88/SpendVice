@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} butikker, du har valgt fra',
   'subs.restore': 'Tæl med igen',
   'subs.emptyTitle': 'Ingen abonnementer fundet endnu',
-  'subs.emptyText': 'De dukker selv op her, når samme butik trækker nogenlunde samme beløb med faste mellemrum: fra anden måned, andet kvartal eller andet år, eller fra tredje uge. Steder, du kommer af vane, fx supermarkeder og caféer, kræver ét træk mere.',
+  'subs.emptyText': 'De dukker op, når samme butik har trukket et par gange med faste mellemrum.',
   'subs.emptyManual': 'Kender du allerede et? Åbn købet, og vælg “Markér som abonnement”.',
   'subs.isPart': 'Tælles som et abonnement ({cadence}).',
   'subs.mark': 'Markér som abonnement',

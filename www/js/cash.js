@@ -5,7 +5,7 @@
 // purchases paid with cash, plus refunds the user has entered by hand on those (handed back over
 // the counter). Sums are made in minor units (cents, øre), so that they come out exactly.
 
-import { convert, estimateRatesFor, latestRates, ratesFor, toHome, round2 } from './money.js';
+import { convert, estimateRatesFor, latestRates, rateLookup, ratesFor, toHome, round2 } from './money.js';
 import { categorize } from './categories.js';
 import { isoDate, daysBetween, daysAgo, endOfDay } from './dates.js';
 import { localCurrency } from './travel.js';
@@ -368,10 +368,12 @@ export function takeStatementWithdrawals(state, plan, matched = []) {
     const before = new Map(state.cash.entries.map((e) => [e.id, {
       amount: e.amount, currency: e.currency, home: e.home, ...(e.homeSource ? { homeSource: e.homeSource } : {}),
     }]));
+    // A line that was noted before changes nothing, and undoing this import must not take it off.
+    const noted = state.cash.entries.some((e) => e.mergedFrom?.includes(row.id));
     const { entry } = applyCash(state, statementItem(state, row));
     if (!entry) continue;
     if (!before.has(entry.id)) made.push(entry.id);
-    else if (entry.mergedFrom.at(-1) === row.id) matched.push({ id: entry.id, row: row.id, before: before.get(entry.id) });
+    else if (!noted && entry.mergedFrom.at(-1) === row.id) matched.push({ id: entry.id, row: row.id, before: before.get(entry.id) });
   }
   return made;
 }
@@ -515,10 +517,11 @@ export function priceCash(state) {
   const currencies = new Set(cashPurchases(state).map((p) => p.currency).filter((c) => c !== home));
   for (const currency of currencies) {
     const { used, lastRate } = walk(state, currency);
+    const perHomeOn = rateLookup(estimateRatesFor(state), currency);
     for (const [p, { cost, units }] of used) {
       if (p.homeSource === 'manual') continue;
       const date = isoDate(p.at);
-      const perHome = latestRates(estimateRatesFor(state), date)[currency];
+      const perHome = perHomeOn(date);
       const fallback = perHome > 0 ? 1 / perHome : lastRate;
       const gross = cents(p.amount);
       const net = Math.max(0, gross - cents(handedBack(p)));

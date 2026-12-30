@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} commerçants écartés',
   'subs.restore': 'Recompter',
   'subs.emptyTitle': 'Aucun abonnement détecté',
-  'subs.emptyText': 'Ils apparaissent ici d’eux-mêmes quand un même commerçant prélève à peu près le même montant à intervalles réguliers : à partir du deuxième mois, trimestre ou an, ou de la troisième semaine. Les lieux que vous fréquentez par habitude, comme les supermarchés et les cafés, demandent un prélèvement de plus.',
+  'subs.emptyText': 'Ils apparaissent quand un même commerçant a prélevé plusieurs fois à intervalles réguliers.',
   'subs.emptyManual': 'Vous en connaissez déjà un ? Ouvrez l’achat et choisissez « Marquer comme abonnement ».',
   'subs.isPart': 'Compté comme abonnement ({cadence}).',
   'subs.mark': 'Marquer comme abonnement',

@@ -1,7 +1,7 @@
 SpendVice note ce que vous payez à votre place. Quand une application de paiement ou bancaire que vous avez choisie affiche une notification de paiement, SpendVice lit le commerçant et le montant puis enregistre l'achat. Aucun identifiant bancaire, aucun compte SpendVice, aucun serveur.
 
 VOTRE DEVISE
-Choisissez votre devise principale. Les achats en devises sont convertis au taux de référence du jour de la Banque centrale européenne, avec des frais de change facultatifs. Si votre banque indique le montant réellement débité, c'est lui qui compte.
+Choisissez votre devise principale. Les achats en devises sont convertis au taux du jour de la Banque centrale européenne (BCE), avec des frais de change facultatifs. Si votre banque indique le montant réellement débité, c'est lui qui compte.
 
 MODE VOYAGE
 Donnez à un voyage des dates et un budget. Voyez la dépense du jour, ce qu'il reste par jour, le taux réellement appliqué par votre banque et utilisez le convertisseur rapide.
@@ -18,7 +18,7 @@ La semaine comparée aux précédentes : plus gros achat, grandes catégories et
 ÉGALEMENT
 • Des catégories qui retiennent votre choix
 • Budgets mensuels et de voyage avec alertes
-• Portefeuille d’espèces : les retraits ne comptent pas comme dépenses, et vous pouvez compter le reste
+• Espèces : les retraits ne comptent pas comme dépenses, et vous pouvez compter le reste
 • Ajoutez un achat depuis les Réglages rapides ou en maintenant l’icône de l’application
 • Rappel avant le renouvellement d’un abonnement (Pro)
 • Objectifs de dépenses et bilan de l’année (Pro)
@@ -28,6 +28,7 @@ La semaine comparée aux précédentes : plus gros achat, grandes catégories et
 • Import de relevés bancaires depuis un fichier CSV (Pro)
 • Notifications de reçu et widget d'accueil (Pro)
 • Sauvegarde quotidienne automatique dans le dossier de votre choix, avec phrase secrète en option
+• Verrouillage de l’application par celui de l’écran, et blocage des captures en option
 
 CONFIDENTIALITÉ
 Vos achats sont enregistrés sur votre téléphone. Le code de l'application n'interroge que un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Ni mesure d'audience ni publicité. La bibliothèque de facturation de Google Play, utilisée à l'ouverture de la page Pro, peut envoyer à Google ses propres données de diagnostic. Les fichiers quittent le téléphone quand vous les partagez, ou si une autre application synchronise le dossier de sauvegarde choisi.
@@ -39,11 +40,11 @@ BON À SAVOIR
 • Seuls les achats qui déclenchent une notification sont enregistrés. Ajoutez vous-même les espèces et les paiements sans notification.
 • Les banques rédigent leurs notifications différemment selon les pays. Celles qui ne sont pas reconnues apparaissent dans l'application.
 • Les montants convertis sont des estimations, sauf si la banque indique le montant débité.
-• Certaines devises n'ont pas de taux de référence : saisissez ces montants.
+• Certaines devises n'ont pas de taux BCE : saisissez ces montants.
 • Android uniquement.
 
 GRATUIT ET PRO
-Gratuit : saisie automatique, conversion, catégories, un voyage actif, budget mensuel, portefeuille d’espèces et ajout rapide.
+Gratuit : saisie automatique, conversion, catégories, un voyage à la fois, budget mensuel, espèces et ajout rapide.
 Pro : voyages illimités, partage, abonnements, bilan hebdomadaire, export CSV, alertes de budget, import de relevés, widget, rappels de renouvellement, objectifs et bilan de l’année.
 Pendant l'accès anticipé, tout Pro est débloqué et l'application n'encaisse aucun paiement.
 

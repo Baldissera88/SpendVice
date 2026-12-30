@@ -6,7 +6,7 @@ export default {
   'split.noTrips': '请先创建旅行，再在此分摊费用。',
   'split.you': '你',
   'split.people': '谁和你同行？',
-  'split.peopleEmpty': '添加与你分摊费用的人。姓名仅保存在本机。',
+  'split.peopleEmpty': '添加与你分摊费用的人。SpendVice 不会把他们的姓名发送到任何地方。',
   'split.personName': '同伴姓名',
   'split.add': '添加',
   'split.addPerson': '添加同伴',
@@ -72,6 +72,6 @@ export default {
   'split.needPeople': '请先添加同伴。',
   'split.badSum': '各项金额之和必须等于消费金额。',
   'split.nobody': '请至少选择一位分摊人。',
-  'split.control': '与同伴分摊',
+  'split.control': '分摊费用',
   'split.controlHint': '属于{name}',
 };

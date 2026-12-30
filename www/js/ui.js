@@ -105,8 +105,17 @@ export function dialog({ title, text, body, actions = [{ label: t('common.ok'), 
       node.remove();
       resolve(result);
     });
+    // Always there, so that a screen reader is listening before an error is put in it.
+    node.append(h('p', { class: 'sr-only ux-live', 'aria-live': 'polite' }));
     document.body.append(node);
     node.showModal();
+    // Before onOpen and the caller fill anything in: back.js notes what the fields started with.
+    node.dispatchEvent(new Event('sheet-open', { bubbles: true }));
+    // Before something that cannot be taken back, the safe way out has the focus.
+    if (actions.some((a) => a.kind === 'danger')) {
+      const safe = actions.findIndex((a) => a.kind !== 'danger');
+      node.querySelectorAll('.dialog-actions > .btn')[safe]?.focus();
+    }
     onOpen?.(node);
   });
 }
@@ -151,8 +160,67 @@ export const icon = (name) => h('svg', { class: 'icon', viewBox: '0 0 24 24', 'a
 /** What a list says when there is nothing in it. */
 export const emptyState = (name, text) => h('div', { class: 'empty' }, icon(name), h('p', {}, text));
 
+let fieldCount = 0;
+
+const describe = (control, id) => {
+  const before = control.getAttribute('aria-describedby');
+  control.setAttribute('aria-describedby', before ? `${before} ${id}` : id);
+};
+
 export function field(label, control, hint) {
-  return h('label', { class: 'field' }, h('span', { class: 'label' }, label), control, hint ? h('span', { class: 'hint' }, hint) : null);
+  const n = ++fieldCount;
+  const name = h('span', { class: 'label', id: `ux-label-${n}` }, label);
+  const help = hint ? h('span', { class: 'hint', id: `ux-hint-${n}` }, hint) : null;
+  // Named by the label alone: the hint, and an error under the field, only describe it.
+  if (control.matches?.('input, select, textarea') && !control.hasAttribute('aria-label')) {
+    control.setAttribute('aria-labelledby', name.id);
+  }
+  if (help) describe(control, help.id);
+  return h('label', { class: 'field' }, name, control, help);
+}
+
+const fieldErrors = new WeakMap();
+let errorCount = 0;
+
+export function clearFieldError(input) {
+  fieldErrors.get(input)?.();
+}
+
+/**
+ * A message under `input`, which is marked invalid and focused. It goes when the user edits the
+ * field, or anything inside `watch`. `after` puts the message somewhere else than at the field.
+ */
+export function fieldError(input, text, { after, watch = input } = {}) {
+  clearFieldError(input);
+  const sheet = input.closest('dialog');
+  const node = h('span', { class: 'ux-error', id: `ux-error-${++errorCount}`, role: sheet ? null : 'alert' }, text);
+  const box = input.closest('.field');
+  if (after) after.after(node);
+  else if (box) box.append(node);
+  else (input.closest('.row') ?? input).after(node);
+  const before = input.getAttribute('aria-describedby');
+  describe(input, node.id);
+  input.setAttribute('aria-invalid', 'true');
+  const live = sheet?.querySelector(':scope > .ux-live');
+  const clear = () => {
+    fieldErrors.delete(input);
+    for (const type of ['input', 'change']) watch.removeEventListener(type, clear);
+    node.remove();
+    input.removeAttribute('aria-invalid');
+    if (before) input.setAttribute('aria-describedby', before);
+    else input.removeAttribute('aria-describedby');
+    if (live) live.textContent = '';
+  };
+  fieldErrors.set(input, clear);
+  for (const type of ['input', 'change']) watch.addEventListener(type, clear);
+  input.focus();
+  // With its label, when there is room for both.
+  (box ?? node).scrollIntoView({ block: 'nearest' });
+  // Emptied first and filled a moment later, so that the same message is read again.
+  if (live) {
+    live.textContent = '';
+    setTimeout(() => { if (node.isConnected) live.textContent = text; }, 50);
+  }
 }
 
 export const select = (attrs, options) => h('select', attrs, options.map(([value, label]) => h('option', { value }, label)));

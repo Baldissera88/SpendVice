@@ -1,6 +1,6 @@
 // Local calendar dates as 'yyyy-mm-dd' strings.
 
-import { fmtDate } from './i18n/index.js';
+import { fmtDate, forgetFormats } from './i18n/index.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -27,9 +27,57 @@ export function clampTime(value) {
   return ms >= low && ms <= high ? value : new Date(Math.min(high, Math.max(low, ms))).toISOString();
 }
 
+const localDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// Every screen asks for the day of every purchase, several times over. Reading the text of a time is
+// the slow part, so the answer is kept by that text. It holds for one time zone: see forgetDates.
+const days = new Map();
+const MAX_DAYS = 200_000;
+
+/** To be called when the phone's time zone has changed. */
+export function forgetDates() {
+  days.clear();
+  noons.clear();
+  times.clear();
+  forgetFormats();
+}
+
+const noons = new Map();
+
+/** Noon of 'yyyy-mm-dd' in ms, local time, kept as above. */
+function noon(day) {
+  let ms = noons.get(day);
+  if (ms === undefined) {
+    ms = new Date(`${day}T12:00:00`).getTime();
+    if (noons.size >= MAX_DAYS) noons.clear();
+    noons.set(day, ms);
+  }
+  return ms;
+}
+
 export function isoDate(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  if (date instanceof Date) return localDay(date);
+  if (typeof date !== 'string') return localDay(new Date(date));
+  let day = days.get(date);
+  if (day === undefined) {
+    day = localDay(new Date(date));
+    if (days.size >= MAX_DAYS) days.clear();
+    days.set(date, day);
+  }
+  return day;
+}
+
+const times = new Map();
+
+/** `Date.parse`, remembered, for loops over every purchase. */
+export function timeOf(at) {
+  let ms = times.get(at);
+  if (ms === undefined) {
+    ms = Date.parse(at);
+    if (times.size >= MAX_DAYS) times.clear();
+    times.set(at, ms);
+  }
+  return ms;
 }
 
 export const timeOfDay = (date) => {
@@ -40,7 +88,7 @@ export const timeOfDay = (date) => {
 export const monthOf = (date) => isoDate(date).slice(0, 7);
 
 /** Whole days from a to b, both 'yyyy-mm-dd'. */
-export const daysBetween = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
+export const daysBetween = (a, b) => Math.round((noon(b) - noon(a)) / 86400000);
 
 export const startOfDay = (iso) => new Date(`${iso}T00:00:00`).getTime();
 export const endOfDay = (iso) => new Date(`${iso}T23:59:59.999`).getTime();

@@ -142,7 +142,8 @@ def finish_setup(page):
     """Clicks through the three steps of the first run, in any language."""
     for step in range(3):
         expect(page.locator(".onboarding .eyebrow")).to_contain_text(str(step + 1))
-        page.locator(".onboarding > .btn.primary").click()
+        # Step 3 without notification access goes on with its quiet button.
+        page.locator(".onboarding > :is(.btn.primary, .ux-finish)").click()
     page.wait_for_function("document.body.dataset.route === 'home'")
 
 

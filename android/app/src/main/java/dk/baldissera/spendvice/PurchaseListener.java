@@ -49,7 +49,7 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             active = listener.getActiveNotifications();
         } catch (Exception error) {
-            Log.w(TAG, "Could not read the active notifications", error);
+            Log.w(TAG, "Could not read the active notifications: " + error.getClass().getSimpleName());
             return -1;
         }
         int recorded = 0;
@@ -58,7 +58,7 @@ public class PurchaseListener extends NotificationListenerService {
             try {
                 if (listener.handle(sbn, false)) recorded++;
             } catch (Exception error) {
-                Log.e(TAG, "Could not handle a notification", error);
+                Log.e(TAG, "Could not handle a notification: " + error.getClass().getSimpleName());
             }
         }
         return recorded;
@@ -70,7 +70,7 @@ public class PurchaseListener extends NotificationListenerService {
             handle(sbn, true);
         } catch (Exception error) {
             // The service must survive anything another app puts in a notification.
-            Log.e(TAG, "Could not handle a notification", error);
+            Log.e(TAG, "Could not handle a notification: " + error.getClass().getSimpleName());
         }
     }
 
@@ -95,6 +95,7 @@ public class PurchaseListener extends NotificationListenerService {
         if (title.isEmpty() && text.isEmpty()) return false;
 
         String home = Inbox.home(this);
+        String app = label(pkg);
         // A format the user has taught the app comes first: they have looked at this app's
         // notifications themselves, also when the rule says "this is not a purchase".
         PurchaseParser.Parsed parsed = null;
@@ -109,13 +110,13 @@ public class PurchaseListener extends NotificationListenerService {
             // Before the purchases: cash out of a machine reads like one.
             cash = withdrawal(title, text, home);
             if (cash == null) {
-                parsed = PurchaseParser.parse(title, text, home);
+                parsed = PurchaseParser.parse(title, text, home, app);
                 if (parsed == null) refund = refund(title, text, home);
             }
         }
         JSONObject entry = new JSONObject();
         entry.put("pkg", pkg);
-        entry.put("appLabel", label(pkg));
+        entry.put("appLabel", app);
         entry.put("title", title);
         entry.put("text", text);
         entry.put("postedAt", sbn.getPostTime());
@@ -197,7 +198,7 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             return Refunds.parse(title, text, home);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not look for a refund", error);
+            Log.e(TAG, "Could not look for a refund: " + error.getClass().getSimpleName());
             return null;
         }
     }
@@ -206,7 +207,7 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             return Withdrawals.parse(title, text, home);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not look for a cash withdrawal", error);
+            Log.e(TAG, "Could not look for a cash withdrawal: " + error.getClass().getSimpleName());
             return null;
         }
     }
@@ -215,7 +216,7 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             return RuleStore.parse(this, pkg, title, text, home);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not use the taught formats", error);
+            Log.e(TAG, "Could not use the taught formats: " + error.getClass().getSimpleName());
             return null;
         }
     }
@@ -225,12 +226,12 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             ReceiptNotifier.purchase(this, item);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not post the receipt", error);
+            Log.e(TAG, "Could not post the receipt: " + error.getClass().getSimpleName());
         }
         try {
             SpendWidgetProvider.refresh(this);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not refresh the widget", error);
+            Log.e(TAG, "Could not refresh the widget: " + error.getClass().getSimpleName());
         }
     }
 
@@ -239,7 +240,7 @@ public class PurchaseListener extends NotificationListenerService {
             SpendWidgetProvider.takeBack(this, item);
             SpendWidgetProvider.refresh(this);
         } catch (RuntimeException error) {
-            Log.e(TAG, "Could not refresh the widget", error);
+            Log.e(TAG, "Could not refresh the widget: " + error.getClass().getSimpleName());
         }
     }
 
@@ -278,7 +279,7 @@ public class PurchaseListener extends NotificationListenerService {
         try {
             NotificationManagerCompat.from(this).notify(message.hashCode(), notification);
         } catch (SecurityException denied) {
-            Log.w(TAG, "Notifications are not allowed", denied);
+            Log.w(TAG, "Notifications are not allowed: " + denied.getClass().getSimpleName());
         }
     }
 }

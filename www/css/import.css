@@ -31,7 +31,8 @@
 .imp-list .sum { max-width: 100%; margin-inline-start: auto; }
 .imp-list small { color: var(--muted); font-size: var(--t-small); }
 .imp-list .sum.in strong { color: var(--done); }
-.imp-list input:not(:checked) ~ .sum { opacity: 0.6; }
+/* An unticked row is set quieter, but stays readable. */
+.imp-list input:not(:checked) ~ .sum strong { color: var(--muted); font-weight: 400; }
 .imp-history .btn { flex: none; max-width: 45%; }
 
 .imp-raw { overflow-x: auto; margin-top: var(--s3); border: 1px solid var(--line); border-radius: var(--r-s); }

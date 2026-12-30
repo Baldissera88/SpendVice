@@ -1,7 +1,7 @@
 // First run: home currency, the notification disclosure and consent, and which apps to watch.
 // The disclosure, the consent record and the privacy policy page are shared with settings.
 
-import { h, toast, field, dateText, icon } from '../ui.js';
+import { h, toast, field, dateText } from '../ui.js';
 import { Spend } from '../native.js';
 import { t, tn, language } from '../i18n/index.js';
 import { homePicker } from './region.js';
@@ -60,12 +60,12 @@ export const policyLink = () => h('a', { class: 'back', href: '#settings/privacy
 export const disclosure = () => h('div', { class: 'disclosure' },
   h('p', {}, t('consent.access')),
   ['what', 'why', 'where', 'sent'].map((part) => [
-    h('h3', {}, t(`consent.${part}Title`)),
+    h('h2', {}, t(`consent.${part}Title`)),
     h('p', {}, t(`consent.${part}`)),
   ]));
 
 // The policy's sections and how many paragraphs each has.
-export const POLICY = [['reads', 3], ['stored', 12], ['leaves', 5], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
+export const POLICY = [['reads', 3], ['stored', 13], ['leaves', 5], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
 const POLICY_URL = 'https://baldissera88.github.io/SpendVice/';
 
 /** The policy as part of the app, readable without a network. */
@@ -82,6 +82,32 @@ export function privacyPage() {
 }
 
 let shown = null;
+
+// Whether the help for a greyed out switch is unfolded on step 3.
+let helpOpen = false;
+let onReturn = null;
+
+// A return to the app is told by any of these; not every Android version sends the first.
+const listenReturn = (on) => {
+  const method = on ? 'addEventListener' : 'removeEventListener';
+  document[method]('visibilitychange', onReturn);
+  window[method]('focus', onReturn);
+  window[method]('pageshow', onReturn);
+};
+
+/** Unfolds that help when the user comes back from Android's settings without access. */
+function watchReturn(ctx) {
+  listenReturn(false);
+  onReturn = async () => {
+    if (document.visibilityState !== 'visible') return;
+    listenReturn(false);
+    await ctx.sync();
+    if (ctx.status.access) return;
+    helpOpen = true;
+    await ctx.render();
+  };
+  listenReturn(true);
+}
 
 /** A new screen of the first run starts at the top; a re-render of the same one stays put. */
 function fromTop(screen) {
@@ -121,11 +147,7 @@ export async function setup(ctx) {
     return h('div', { class: 'onboarding' },
       progress,
       h('h1', {}, t('setup.welcome')),
-      h('section', { class: 'slip' },
-        h('p', { class: 'welcome-line' }, t('setup.lead')),
-        h('ul', { class: 'points' },
-          h('li', {}, icon('bolt'), h('span', {}, t('setup.how'))),
-          h('li', {}, icon('lock'), h('span', {}, t('setup.private'))))),
+      h('section', { class: 'slip' }, h('p', { class: 'welcome-line' }, t('ux.promise'))),
       h('section', { class: 'card' }, field(t('settings.homeCurrency'), homePicker(ctx), t('settings.homeHint'))),
       next(t('common.next'), to(2)),
       restoreOffer(ctx));
@@ -164,14 +186,15 @@ export async function setup(ctx) {
       h('p', { class: `state ${access ? 'on' : 'off'}`, role: 'status' }, access ? t('access.on') : t('access.off')),
       access ? null : h('p', {}, t('setup.accessHow')),
       access ? null : h('button', {
-        type: 'button', class: 'btn big',
-        onclick: async () => { await Spend.openAccessSettings(); await ctx.sync(); },
+        type: 'button', class: 'btn primary big',
+        onclick: async () => { watchReturn(ctx); await Spend.openAccessSettings(); await ctx.sync(); },
       }, t('setup.openSettings')),
-      access ? null : restrictedHelp()),
+      access ? null : restrictedHelp({ open: helpOpen, ontoggle: (e) => { helpOpen = e.target.open; } })),
     h('section', { class: 'card' },
       h('p', {}, t('setup.appsText')),
       appPicker(apps, ctx.chosen)),
-    next(t('setup.done'), async () => {
+    // Without access nothing is logged by itself, so going on is the quieter choice.
+    h('button', { type: 'button', class: `btn big ux-finish ${access ? 'primary' : 'quiet'}`, onclick: async () => {
       await finish(ctx, [...ctx.chosen]);
       if (ctx.state.settings.alerts) {
         ctx.status.alerts = (await Spend.requestAlerts()).alerts;
@@ -182,6 +205,6 @@ export async function setup(ctx) {
       else toast(ctx.status.access ? t('setup.ready') : t('setup.readyNoAccess'));
       ctx.go('home');
       ctx.sync();
-    }),
+    } }, access ? t('setup.done') : t('ux.continueManual')),
     back(2));
 }

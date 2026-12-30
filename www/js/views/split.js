@@ -1,12 +1,12 @@
 // Splitting a trip's costs: #split/<tripId>, and the split editor of one purchase.
 
-import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText } from '../ui.js';
+import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText, fieldError, clearFieldError } from '../ui.js';
 import { t, tn, fmtDate, fmtMoney, fmtNumber } from '../i18n/index.js';
 import { can, proLock, requirePro } from '../pro.js';
 import { inTrip, newestFirst } from '../totals.js';
 import {
-  ME, METHODS, addPerson, balances, digits, distribute, fromMinor, isStale, knownNames, memberIds, peopleOf, removePerson,
-  removeSettlement, removeSplit, saveSplit, settle, settlementMinor, shareMinors, splitOf, splitRestEqually, toMinor,
+  ME, METHODS, NAME_MAX, addPerson, balances, digits, distribute, fromMinor, isStale, knownNames, memberIds, peopleOf, removePerson,
+  liveShares, removeSettlement, removeSplit, saveSplit, settle, settlementMinor, shareMinors, splitOf, splitRestEqually, toMinor,
   transfers, tripSplits, tripsForPurchase,
 } from '../split.js';
 import { backLink, pendingNote, catGlyph } from './common.js';
@@ -30,11 +30,16 @@ function sentence(ctx, { from, to, amount }, shared = false) {
 /** A small form that adds a companion to the trip. */
 function addPersonRow(ctx, trip, done) {
   const input = h('input', {
-    type: 'text', name: 'person', autocomplete: 'off', maxlength: 30, enterkeyhint: 'done',
+    type: 'text', name: 'person', autocomplete: 'off', maxlength: NAME_MAX, enterkeyhint: 'done',
     'aria-label': t('split.personName'), placeholder: t('trips.name'),
   });
+  // Typing just stops at the limit, so it is said.
+  const limit = h('p', { class: 'muted small ux-limit', role: 'status' });
+  input.addEventListener('input', () => {
+    limit.textContent = input.value.length >= NAME_MAX ? t('ux.nameLimit', { max: NAME_MAX }) : '';
+  });
   const add = async (name) => {
-    if (!addPerson(ctx.state, trip.id, name)) { toast(t('split.badName')); return; }
+    if (!addPerson(ctx.state, trip.id, name)) { fieldError(input, t('split.badName')); return; }
     await ctx.save();
     done();
   };
@@ -42,6 +47,7 @@ function addPersonRow(ctx, trip, done) {
   return h('div', {},
     h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); add(input.value); } },
       input, h('button', { type: 'submit', class: 'btn' }, t('split.add'))),
+    limit,
     known.length ? h('div', { class: 'row wrap' }, known.map((n) => h('button', {
       type: 'button', class: 'btn small', onclick: () => add(n),
     }, `+ ${n}`))) : null);
@@ -76,13 +82,18 @@ export function splitDialog(ctx, purchase, trip) {
         return [id, value > 0 ? toMinor(value, local) : 0];
       }));
 
+      // The control that carries the error of the last try to save.
+      let flagged = null;
+
       function draw() {
         const members = memberIds(ctx.state, trip.id);
         const amounts = new Map();
         const status = h('p', { class: 'sp-status', 'aria-live': 'polite' });
         const update = () => {
+          if (flagged) clearFieldError(flagged);
+          flagged = null;
           const now = parts();
-          const inHome = shareMinors({ parts: now }, purchase, ctx.home(), members);
+          const inHome = liveShares({ method: draft.method, parts: now }, purchase, ctx.home(), members);
           const ids = members.filter((id) => now[id] > 0);
           const inLocal = distribute(toMinor(purchase.amount, local), ids.map((id) => now[id]));
           for (const [id, node] of amounts) {
@@ -141,7 +152,11 @@ export function splitDialog(ctx, purchase, trip) {
             name: 'payer', value: draft.payer, onchange: (e) => { draft.payer = e.target.value; },
           }, members.map((id) => [id, nameOf(ctx, id)]))),
           h('div', { class: 'segments', role: 'radiogroup', 'aria-label': t('split.method') }, METHODS.map((m) => h('label', {},
-            h('input', { type: 'radio', name: 'method', value: m, checked: draft.method === m, onchange: () => { draft.method = m; draw(); } }),
+            h('input', { type: 'radio', name: 'method', value: m, checked: draft.method === m, onchange: () => {
+              draft.method = m;
+              draw();
+              box.querySelector(`input[name=method][value=${m}]`).focus();
+            } }),
             h('span', {}, t(`split.method.${m}`))))),
           draft.method === 'exact' ? h('p', { class: 'muted small' }, t('split.exactHint', { currency: local })) : '',
           h('ul', { class: 'sp-rows' }, rows),
@@ -150,13 +165,25 @@ export function splitDialog(ctx, purchase, trip) {
             addPersonRow(ctx, trip, () => {
               draft.inIt.add(peopleOf(ctx.state, trip.id).at(-1).id);
               draw();
+              // The sheet is drawn anew: on to the newcomer, whose row is the last.
+              box.querySelector('.sp-rows > :last-child').querySelector('input, .sp-stepper button:last-child').focus();
             })),
           h('button', {
             type: 'button', class: 'btn primary big',
             onclick: async () => {
-              if (members.length < 2) { toast(t('split.needPeople')); return; }
+              if (members.length < 2) {
+                const person = box.querySelector('input[name=person]');
+                person.closest('details').open = true;
+                fieldError(person, t('split.needPeople'));
+                return;
+              }
               const check = saveSplit(ctx.state, purchase, { tripId: trip.id, payer: draft.payer, method: draft.method, parts: parts() });
-              if (!check.ok) { toast(t(check.error === 'sum' ? 'split.badSum' : 'split.nobody')); return; }
+              if (!check.ok) {
+                const rowList = box.querySelector('.sp-rows');
+                flagged = rowList.querySelector(draft.method === 'shares' ? '.sp-stepper button:last-child' : 'input');
+                fieldError(flagged, t(check.error === 'sum' ? 'split.badSum' : 'split.nobody'), { after: status, watch: rowList });
+                return;
+              }
               close(true);
               await ctx.changed();
             },
@@ -228,7 +255,7 @@ function settleDialog(ctx, trip, transfer) {
           e.preventDefault();
           const value = parseNum(input.value);
           const amount = input.value === full ? transfer.amount : value > 0 ? toMinor(value, ctx.home()) : 0;
-          if (!settle(ctx.state, trip, { ...transfer, amount })) { toast(t('split.badAmount')); return; }
+          if (!settle(ctx.state, trip, { ...transfer, amount })) { fieldError(input, t('split.badAmount')); return; }
           close(true);
           await ctx.changed();
         },

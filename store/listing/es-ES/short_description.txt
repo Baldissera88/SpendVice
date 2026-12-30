@@ -1,1 +1,1 @@
-Anota tus compras desde los avisos de pago, en tu moneda. Todo en tu móvil.
+Anota tus compras desde los avisos de pago, en tu moneda. Sin servidor.

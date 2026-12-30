@@ -59,7 +59,7 @@ def one_language(browser, url, code, locale):
         for step in (1, 2, 3):
             expect(page.locator(".onboarding .eyebrow")).to_contain_text(str(step))
             check(page, f"{code} setup {step}")
-            page.locator(".onboarding > .btn.primary").click()
+            page.locator(".onboarding > :is(.btn.primary, .ux-finish)").click()
         page.wait_for_function("document.body.dataset.route === 'home'")
         assert page.evaluate("document.documentElement.lang").startswith(code)
         state = stored(page)

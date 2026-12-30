@@ -1,1 +1,1 @@
-Logger kjøp fra betalingsvarsler, i din egen valuta. Alt blir på telefonen.
+Logger kjøp fra betalingsvarsler, i din egen valuta. Ingen server.

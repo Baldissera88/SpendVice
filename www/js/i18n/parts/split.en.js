@@ -7,7 +7,7 @@ export default {
   'split.noTrips': 'Create a trip first, then split its costs here.',
   'split.you': 'You',
   'split.people': 'Who is with you?',
-  'split.peopleEmpty': 'Add the people you share costs with. Names stay on this phone.',
+  'split.peopleEmpty': 'Add the people you share costs with. SpendVice sends their names nowhere.',
   'split.personName': 'Name of a companion',
   'split.add': 'Add',
   'split.addPerson': 'Add a companion',
@@ -73,6 +73,6 @@ export default {
   'split.needPeople': 'Add a companion first.',
   'split.badSum': 'The amounts must add up to the purchase.',
   'split.nobody': 'Choose at least one who shares it.',
-  'split.control': 'Split with companions',
+  'split.control': 'Split costs',
   'split.controlHint': 'Part of {name}',
 };

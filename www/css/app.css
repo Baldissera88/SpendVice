@@ -78,7 +78,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom)); }
 body {
   margin: 0;
   background: var(--bg);
@@ -127,6 +127,8 @@ body[data-route="setup"] { padding-bottom: calc(var(--s4) + env(safe-area-inset-
 
 .card { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--e1); padding: var(--s4); margin-bottom: var(--s3); }
 .card > :last-child { margin-bottom: 0; }
+/* Containers: figures below ask how wide they are in ems, which shrinks as the text grows. */
+.card, .slip { container-type: inline-size; }
 a.card { text-decoration: none; }
 .hero h2 { font-size: 1.5rem; }
 
@@ -140,9 +142,9 @@ a.card { text-decoration: none; }
 }
 .slip > :last-child { margin-bottom: 0; }
 .slip .label-line { display: block; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
-.slip .hero-number { display: block; font-size: var(--t-hero); font-weight: 800; line-height: 1.08; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin: 2px 0; }
+.slip .hero-number { display: block; font-size: var(--t-hero); font-weight: 800; line-height: 1.08; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; white-space: nowrap; margin: 2px 0; }
 .slip-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s3); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--slip-track); }
-.slip-row strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.slip-row strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; margin-inline-start: auto; }
 .slip-row span::first-letter { text-transform: uppercase; }
 .slip .budget-section { margin-top: var(--s4); }
 .slip .budget-section h2 { font-size: var(--t-small); font-weight: 650; color: var(--muted); margin-bottom: var(--s2); }
@@ -154,6 +156,22 @@ a.card { text-decoration: none; }
 .slip.compact .hero-number { font-size: 1.35rem; letter-spacing: -0.02em; }
 .slip.compact .slip-row { margin-top: var(--s2); padding-top: var(--s2); }
 .slip.compact .budget-section h2 { color: var(--muted); }
+/* Large text: a figure stays on one line and is set smaller. The steps are reached at about
+   130 %, 160 % and 180 % text on a 390 px phone. .wide and .wider mark long figures. */
+@container (max-width: 15.4em) {
+  .slip:not(.compact) .hero-number { font-size: min(var(--t-hero), 11cqw); }
+  .slip:not(.compact) .hero-number.wide { font-size: 8.5cqw; }
+  .slip:not(.compact) .hero-number.wider { font-size: 7cqw; }
+}
+@container (max-width: 12.5em) {
+  .slip:not(.compact) .hero-number.wide { font-size: 7cqw; }
+}
+@container (max-width: 11em) {
+  .slip:not(.compact) .hero-number { font-size: 9cqw; }
+  .slip:not(.compact) .hero-number.wide { font-size: 6.4cqw; }
+  .slip:not(.compact) .hero-number.wider { font-size: 5.6cqw; }
+  .slip-row strong { font-size: min(1.35rem, 6.4cqw); }
+}
 
 .row { display: flex; gap: var(--s2); align-items: center; margin-bottom: 10px; }
 .row.between { justify-content: space-between; flex-wrap: wrap; }
@@ -212,7 +230,7 @@ select { text-overflow: ellipsis; }
 .segments label { flex: 1; min-width: 0; position: relative; }
 .segments input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .segments span { display: grid; place-items: center; min-height: 48px; border-radius: var(--r-s); font-weight: 650; text-align: center; padding: 2px var(--s1); overflow-wrap: anywhere; hyphens: auto; transition: background var(--fast); }
-.segments input:checked + span { background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / 0.18); }
+.segments input:checked + span { background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 0.18); }
 .segments input:focus-visible + span { outline: 3px solid var(--focus); }
 
 summary { min-height: 48px; display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-weight: 650; list-style: none; border-radius: var(--r-s); }
@@ -256,13 +274,14 @@ section > .state { display: flex; width: fit-content; }
 
 .purchases, .breakdown, .log { list-style: none; padding: 0; margin: 0; }
 .purchases li + li { border-top: 1px solid var(--line); }
-.purchase { display: flex; width: 100%; align-items: center; gap: var(--s3); min-height: 62px; padding: 10px 0; background: none; border: 0; border-radius: var(--r-s); color: inherit; text-align: start; cursor: pointer; }
-.what { flex: 1; min-width: 0; }
+.purchase { display: flex; flex-wrap: wrap; row-gap: 2px; width: 100%; align-items: center; gap: var(--s3); min-height: 62px; padding: 10px 0; background: none; border: 0; border-radius: var(--r-s); color: inherit; text-align: start; cursor: pointer; }
+.what { flex: 1 1 6em; min-width: 0; }
 .what strong, .what small { display: block; overflow-wrap: anywhere; }
 .sum strong, .sum small { display: block; overflow-wrap: break-word; }
 .what strong { font-weight: 650; }
-/* The amount is never squeezed or broken; the name beside it gives way. */
-.sum { text-align: end; min-width: min-content; max-width: 55%; font-variant-numeric: tabular-nums; }
+/* The amount is never squeezed or broken. The name beside it gives way, down to a few characters;
+   after that the amount takes a line of its own. */
+.sum { text-align: end; min-width: min-content; max-width: 100%; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .sum strong { white-space: nowrap; font-weight: 700; }
 .purchase small { color: var(--muted); font-size: var(--t-small); font-weight: 400; }
 .purchases li.fresh { animation: arrive var(--mid) var(--ease); }
@@ -318,7 +337,8 @@ section > .state { display: flex; width: fit-content; }
 .breakdown .name .cat { width: 30px; height: 30px; }
 .breakdown .name .cat::before { border-radius: 10px; }
 .breakdown .name .icon { width: 16px; height: 16px; }
-.breakdown strong { margin-inline-start: auto; }
+/* Wraps at the spaces around the dot; the amount and the percentage each stay whole. */
+.breakdown strong { margin-inline-start: auto; white-space: normal; text-align: end; }
 .plain { display: block; width: 100%; min-height: 48px; padding: 0; background: none; border: 0; color: inherit; text-align: start; cursor: pointer; }
 
 .log li { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -326,9 +346,9 @@ section > .state { display: flex; width: fit-content; }
 .log + .btn { margin-top: var(--s2); }
 
 dl { margin: 0 0 10px; }
-.kv { display: flex; justify-content: space-between; gap: var(--s3); padding: 9px 0; border-top: 1px solid var(--line); }
-.kv dt { color: var(--muted); min-width: 0; overflow-wrap: break-word; hyphens: auto; }
-.kv dd { margin: 0; font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
+.kv { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s3); padding: 9px 0; border-top: 1px solid var(--line); }
+.kv dt { flex: 1 1 6em; color: var(--muted); min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.kv dd { max-width: 100%; margin: 0; margin-inline-start: auto; font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
 footer { text-align: center; padding: var(--s2) 0 var(--s4); }
 footer p { margin: 0; }
 
@@ -370,7 +390,6 @@ h2.section { margin: var(--s5) 0 var(--s3); font-size: 1.2rem; }
 
 @media (max-width: 360px) {
   .purchase { gap: var(--s2); }
-  .sum { max-width: 44%; }
   .purchase .cat { width: 30px; height: 30px; }
   .purchase .cat::before { border-radius: 10px; }
   .purchase .cat .icon { width: 16px; height: 16px; }
@@ -401,8 +420,12 @@ body[data-route="setup"] .toast { bottom: calc(var(--s5) + env(safe-area-inset-b
 .dialog .toast { top: calc(var(--s3) + env(safe-area-inset-top)); bottom: auto; }
 
 .tabs { position: fixed; z-index: 5; inset-inline: 0; bottom: 0; display: flex; justify-content: center; background: var(--surface); border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.tabs a { flex: 1; min-width: 0; max-width: 120px; min-height: var(--tabs-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--s1) 2px; text-align: center; text-decoration: none; color: var(--muted); font-size: 0.72rem; line-height: 1.15; font-weight: 650; overflow-wrap: anywhere; }
-.tabs a span { min-height: 1.15em; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tabs a { flex: 1; min-width: 0; max-width: 120px; min-height: var(--tabs-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--s1) 2px; text-align: center; text-decoration: none; color: var(--muted); font-size: 0.72rem; line-height: 1.15; font-weight: 650; container-type: inline-size; }
+/* A label never breaks inside a word: with large text it grows less, and as a last resort is cut with dots. */
+.tabs a span { min-height: 1.15em; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal; word-break: normal; text-overflow: ellipsis; }
+@container (max-width: 6.8em) { .tabs a span { font-size: 15cqw; } }
+@container (max-width: 5.6em) { .tabs a span { font-size: 12.5cqw; } }
+@container (max-width: 4.6em) { .tabs a span { font-size: 10.5cqw; } }
 .tabs a[aria-current="page"] { color: var(--text); font-weight: 750; }
 .tabs svg { width: 52px; height: 30px; padding: 4px 15px; border-radius: var(--r-pill); stroke-width: 1.8; flex: none; transition: background var(--fast); }
 .tabs a[aria-current="page"] svg { background: var(--accent); color: var(--accent-ink); }

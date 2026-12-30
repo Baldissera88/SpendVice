@@ -8,12 +8,15 @@
 //
 // The owner of the phone is the member 'me'. Purchases without a split are simply theirs.
 
+import { memo } from './perf.js';
 import { latestRates, ratesFor, round2 } from './money.js';
 import { inTrip } from './totals.js';
 import { net as netOf } from './refunds.js';
 
 export const ME = 'me';
 export const METHODS = ['equal', 'shares', 'exact'];
+/** The longest name of a companion. */
+export const NAME_MAX = 30;
 // Above this many open balances the search for the fewest transfers gets too slow.
 const EXACT_LIMIT = 16;
 
@@ -56,7 +59,7 @@ export const memberIds = (state, tripId) => [ME, ...peopleOf(state, tripId).map(
 
 /** Returns the new person, or null for an empty or taken name. */
 export function addPerson(state, tripId, name) {
-  const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX);
   const same = (a) => a.toLocaleLowerCase() === clean.toLocaleLowerCase();
   if (!clean || peopleOf(state, tripId).some((p) => same(p.name))) return null;
   const person = { id: newId(), name: clean, tripId };
@@ -104,7 +107,7 @@ function purchaseFor(state, key, split, byId) {
 
 /** [{key, split, purchase}] of a trip; splits whose purchase no longer exists are left out. */
 export function tripSplits(state, trip) {
-  const byId = new Map(state.purchases.map((p) => [p.id, p]));
+  const byId = memo(state, 'purchases-by-id', () => new Map(state.purchases.map((p) => [p.id, p])));
   const seen = new Set();
   const out = [];
   for (const [key, split] of Object.entries(state.splits)) {
@@ -187,6 +190,20 @@ export function shareMinors(split, purchase, home, members) {
   // Exact amounts that no longer add up (the purchase was edited) keep their proportions.
   const values = distribute(toMinor(netOf(purchase), home), ids.map((id) => split.parts[id]));
   return Object.fromEntries(ids.map((id, i) => [id, values[i]]));
+}
+
+/**
+ * The home amounts shown while a split is being typed. Exact parts that do not add up to the
+ * purchase yet are each worth their own share of it; once they do, this is what gets saved.
+ */
+export function liveShares(split, purchase, home, members) {
+  if (split.method !== 'exact' || !Number.isFinite(purchase.home) || validateSplit(split, purchase).ok) {
+    return shareMinors(split, purchase, home, members);
+  }
+  const whole = toMinor(purchase.amount, purchase.currency);
+  const total = toMinor(netOf(purchase), home);
+  return Object.fromEntries(members.filter((id) => split.parts[id] > 0)
+    .map((id) => [id, Math.round((total * split.parts[id]) / whole)]));
 }
 
 /** True when exact amounts no longer match the purchase. */

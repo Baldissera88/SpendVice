@@ -106,7 +106,7 @@ def restored_rules(browser, url, folder):
         dialog = page.locator("dialog")
         expect(dialog.locator(".backup-plain")).to_contain_text("ikke krypteret")
         expect(dialog).to_contain_text("Eksempel Sparekasse")
-        expect(dialog).to_contain_text("“ikke et køb”-format er for bredt")
+        expect(dialog).to_contain_text("“ikke et køb”-beskedtype er for bred")
         # The label next to the long range of dates is not broken inside the word.
         lines = page.evaluate("""() => [...document.querySelectorAll('dialog .kv dt')].map((e) => {
             const range = document.createRange(); range.selectNodeContents(e);

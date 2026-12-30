@@ -211,6 +211,61 @@ public final class PurchaseParser {
         "(?<!\\p{L})(?:saldo|balance|solde(?!s)|kontostand|rådighed|disponib|disponible|verfügbar|available)|余额(?!宝|支付)", FLAGS);
     private static final int BALANCE_REACH = 40;
 
+    // A spending summary, "you have spent 450 kr. this month", is no purchase: it would count
+    // everything twice. But a lost purchase is worse, so it is only dropped when nothing in the
+    // notification could be a shop: the title is a bank, a wallet, the app itself or the summary,
+    // and the only words are the amount and those below.
+    private static final String PERIOD_WORDS =
+        "today(?:['’]s)?|this (?:week|month|year)(?:['’]s)?|so far|in total"
+            + "|i ?dag|(?:i )?denne (?:uge|uke[n]?|uka|måned(?:en)?)|i år|indtil (?:nu|videre)|hittil|så langt|i alt|totalt"
+            + "|dagens|ugens|ukens|månedens|månadens|veckans"
+            + "|den här (?:veckan|månaden)|denna (?:vecka[n]?|månad(?:en)?)|hittills"
+            + "|heute|(?:in )?diese[rn]? [Ww]oche|diesen [Mm]onat|in diesem (?:[Mm]onat|[Jj]ahr)|dieses [Jj]ahr|bisher|insgesamt"
+            + "|hoy|esta semana|este (?:mes|año)|hasta ahora|en total"
+            + "|aujourd['’]hui|cette (?:semaine|année)|ce mois(?:-ci)?|jusqu['’]ici|au total";
+    private static final String PERIOD_HAN = "今天|今日|本周|本月|今年|目前|共计|合计|总计";
+    private static final Pattern PERIOD = Pattern.compile(
+        "(?<!\\p{L})(?:" + PERIOD_WORDS + ")(?!\\p{L})|" + PERIOD_HAN, FLAGS);
+    private static final Pattern SPENDING = Pattern.compile(
+        "(?<!\\p{L})(?:spent|spend(?:ing)?|brugt|brukt|forbrug|forbruk|spenderat|använt|gjort av med|utgifter"
+            + "|ausgegeben|ausgaben|gastad[oa]s?|gastaste|gastos?|dépensée?|dépenses)(?!\\p{L})|消费|支出|花费|花了",
+        FLAGS);
+    private static final Pattern SUMMARY_FILLER = Pattern.compile(
+        "(?<!\\p{L})(?:you(?:['’]ve| have)?|your|already|now|a total of|is|du hast|du har|har du|du|dit|ditt|din|er|är|allerede|nu|nå|redan"
+            + "|hast du|sie haben|haben sie|deine|ihre|schon|bereits|has|ha|llevas|tu as|tus?|ya"
+            + "|vous avez|avez-vous|as-tu|vos|tes|déjà)(?!\\p{L})"
+            + "|(?-i:at (?:least|most|all))(?!\\p{L})|您|你|已经|已|累计|一共|总共|共|了",
+        FLAGS);
+    // Banks and wallets whose name does not say so, as a whole title. Used by the summary veto only.
+    private static final Set<String> SENDERS = set(
+        "monzo", "starling", "bunq", "curve", "chase", "monese", "vivid", "nubank", "boursorama", "boursobank", "ing", "dkb",
+        "comdirect", "swedbank", "seb", "handelsbanken", "danske", "jyske", "dnb", "sparebank 1", "bbva", "caixabank",
+        "santander", "cash app", "wechat", "微信");
+    // "今天消费100元" alone is how some banks report one purchase, so a day needs one of these too.
+    private static final Pattern CHINESE_DAY = Pattern.compile("今天|今日");
+    private static final Pattern CHINESE_SUM = Pattern.compile("累计|共|合计|总计|已|花|支出");
+    private static final Pattern SENTENCE_END = Pattern.compile(
+        "[.!?](?= \\p{Lu})|[!?。\n]| [-–—·•|] |(?<=[\\u4e00-\\u9fff]), ");
+
+    private static final Pattern LEFTOVER = Pattern.compile("[\\p{L}\\d]");
+
+    // "You've spent £5 at Example Shop": the shop is in the text, the title is the bank's.
+    private static final Pattern SPENT_AT = Pattern.compile(
+        "^(?i:you(?:['’]ve| have)? spent) " + EITHER + " (?i:at) (?=[\\p{Lu}\\d])");
+    // "at least £5", "at all": no shop.
+    private static final Pattern AT_NOTHING = Pattern.compile("^(?:least|most|all)(?!\\p{L})");
+
+    // What can follow a shop's name in a sentence: a period, or the German verb. Only in small
+    // letters and only at the very end, so that "Example Today" and "Hoy Bar" keep their names.
+    private static final Pattern NAME_TAIL = Pattern.compile(
+        "(?<=\\S)(?: +(?:" + PERIOD_WORDS + "|bezahlt|ausgegeben|gezahlt|abgebucht))+$");
+    // In front of it must be something that stands as a name by itself: "bar hoy" stays whole.
+    private static final Pattern NAME_ENOUGH = Pattern.compile("(?<!\\p{L})\\p{Lu}|\\S +\\S");
+    // Chinese has no spaces, so "便利店今日" is only cut when the payment is told right after it.
+    private static final Pattern HAN_TAIL = Pattern.compile("(?<=\\S) *(?:" + PERIOD_HAN + ")$");
+    private static final Pattern PAYMENT_FOLLOWS = Pattern.compile(
+        "^[ ,.]*(?:消费|支付|付款|交易|支出|退款|退回|\\d{1,2}[:点时])");
+
     private PurchaseParser() {}
 
     private static final class Amount {
@@ -225,6 +280,11 @@ public final class PurchaseParser {
      *             which of two amounts is the one the bank charged. Null or empty means DKK.
      */
     public static Parsed parse(String title, String text, String home) {
+        return parse(title, text, home, null);
+    }
+
+    /** As above, knowing the name of the app that posted the notification. */
+    public static Parsed parse(String title, String text, String home, String app) {
         String own = home == null || home.trim().isEmpty() ? "DKK" : home.trim().toUpperCase(Locale.ROOT);
         String head = clean(title);
         String body = clean(text);
@@ -239,7 +299,7 @@ public final class PurchaseParser {
             if (IGNORE.matcher(said).find() || REFUSED.matcher(wallet.group(5)).find()) return null;
             if (Refunds.vetoesPurchase(head, body.substring(0, wallet.start(5)))) return null;
         } else if (IGNORE.matcher(all).find() || FROM_SOMEONE.matcher(head).find() || FROM_SOMEONE.matcher(body).find()
-                || Refunds.vetoesPurchase(head, body)) {
+                || Refunds.vetoesPurchase(head, body) || isSummary(head, body, own, clean(app))) {
             return null;
         }
 
@@ -325,6 +385,49 @@ public final class PurchaseParser {
             .replaceAll("(?<=\\d)’(?=\\d{3})", "'")
             .replaceAll("\\s+", " ")
             .trim();
+    }
+
+    /** Whether the amount that would be read is what was spent over a period, with no shop named. */
+    private static boolean isSummary(String head, String body, String own, String app) {
+        boolean inTitle = hasAmount(head);
+        // With the summary in the title, any text may name the shop. Otherwise the title may.
+        if (inTitle ? LEFTOVER.matcher(body).find() : mayBeShop(head, app)) return false;
+        String value = inTitle ? head : body;
+        Amount found = firstAmount(value, own);
+        if (found == null) return false;
+        for (String part : new String[] {head, body}) {
+            if (!after(LABELLED, part).isEmpty() || !after(STRONG, part).isEmpty()) return false;
+        }
+        int from = 0;
+        int to = value.length();
+        Matcher end = SENTENCE_END.matcher(value);
+        while (end.find()) {
+            if (end.end() <= found.start) {
+                from = end.end();
+            } else if (end.start() >= found.end) {
+                to = end.start();
+                break;
+            }
+        }
+        // "... today - Example Shop": text beside the sentence may name the shop.
+        if (LEFTOVER.matcher(value.substring(0, from) + value.substring(to)).find()) return false;
+        String after = value.substring(found.end, to);
+        // "人民币812.50元" names the currency twice.
+        if (after.startsWith("元")) after = after.substring(1);
+        String said = value.substring(from, found.start) + " " + after;
+        if (!PERIOD.matcher(said).find() || !SPENDING.matcher(said).find()) return false;
+        if (CHINESE_DAY.matcher(said).find() && !CHINESE_SUM.matcher(said).find()) return false;
+        for (Pattern words : new Pattern[] {PERIOD, SPENDING, SUMMARY_FILLER}) {
+            said = words.matcher(said).replaceAll(" ");
+        }
+        return !LEFTOVER.matcher(said).find();
+    }
+
+    private static boolean mayBeShop(String title, String app) {
+        String name = title.replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$", "");
+        String lower = name.toLowerCase(Locale.ROOT);
+        return !(name.isEmpty() || title.equalsIgnoreCase(app) || GENERIC_TITLES.contains(lower) || SENDERS.contains(lower)
+            || BANKISH.matcher(name).find() || BANK_NAME.matcher(name).find());
     }
 
     private static boolean isBalance(String head, String all, int amountAt) {
@@ -471,6 +574,14 @@ public final class PurchaseParser {
         String name = title.replaceAll("^[^\\p{L}\\p{N}€$£¥+-]+", "").trim();
         boolean generic = GENERIC_TITLES.contains(name.toLowerCase(Locale.ROOT))
             || (walletShape ? BANK_NAME : BANKISH).matcher(name).find();
+        if (!walletShape) {
+            Matcher spent = SPENT_AT.matcher(body);
+            if (spent.find()) {
+                String rest = body.substring(spent.end());
+                String shop = withoutTail(cut(rest), rest);
+                if (!shop.isEmpty() && !NOT_A_MERCHANT.matcher(shop).find() && !hasAmount(shop)) return trim(shop);
+            }
+        }
         // In a wallet-style text the title is the shop, even one with "1 Euro" in its name.
         if (!name.isEmpty() && !generic && (walletShape || (!hasAmount(name) && hasAmount(body) && !startsLikeSentence(name)))) {
             return trim(name);
@@ -497,12 +608,32 @@ public final class PurchaseParser {
     private static String after(Pattern pattern, String part) {
         Matcher m = pattern.matcher(part);
         while (m.find()) {
-            String candidate = cut(part.substring(m.end()));
+            String rest = part.substring(m.end());
+            String candidate = cut(rest);
+            if (pattern == STRONG && AT_NOTHING.matcher(candidate).find()) continue;
+            candidate = withoutTail(candidate, rest);
             if (!candidate.isEmpty() && !NOT_A_MERCHANT.matcher(candidate).find() && !hasAmount(candidate)) {
                 return trim(candidate);
             }
         }
         return "";
+    }
+
+    /**
+     * The name without a period or a verb after it.
+     *
+     * @param from the text the name was cut from, starting with it
+     */
+    static String withoutTail(String name, String from) {
+        Matcher han = HAN_TAIL.matcher(name);
+        if (han.find()) {
+            String after = from.substring(from.indexOf(name) + name.length());
+            return PAYMENT_FOLLOWS.matcher(after).find() ? name.substring(0, han.start()) : name;
+        }
+        Matcher tail = NAME_TAIL.matcher(name);
+        if (!tail.find()) return name;
+        String front = name.substring(0, tail.start());
+        return NAME_ENOUGH.matcher(front).find() ? front : name;
     }
 
     private static boolean startsLikeSentence(String title) {

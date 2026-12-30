@@ -27,7 +27,7 @@ export default {
   'goal.used': '{pct} % af {limit}',
   'goal.left': '{amount} tilbage',
   'goal.card': 'Mål denne måned',
-  'goal.pace.ok': 'Du er godt på vej.',
+  'goal.pace.ok': 'Du holder dig under grænsen.',
   'goal.pace.early': 'Det er for tidligt på måneden at sige.',
   'goal.pace.pace': 'I det tempo runder du grænsen den {date}.',
   'goal.pace.reached': 'Du er præcis på grænsen.',

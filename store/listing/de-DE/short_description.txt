@@ -1,1 +1,1 @@
-Erfasst Käufe aus Zahlungsmitteilungen in deiner Währung. Alles bleibt am Handy.
+Erfasst Käufe aus Zahlungsmitteilungen in deiner Währung. Ohne Server.

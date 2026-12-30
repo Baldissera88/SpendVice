@@ -307,14 +307,14 @@ public final class Refunds {
         for (String part : parts) {
             Matcher label = PurchaseParser.LABELLED.matcher(part);
             if (label.find()) {
-                String name = name(part.substring(label.end()));
+                String name = name(part.substring(label.end()), part != title);
                 if (!name.isEmpty()) return name;
             }
         }
         for (String part : parts) {
             Matcher subject = SUBJECT.matcher(part);
             if (subject.find()) {
-                String name = name(subject.group(1));
+                String name = name(subject.group(1), part != title);
                 if (!name.isEmpty()) return name;
             }
         }
@@ -322,7 +322,7 @@ public final class Refunds {
             for (String part : parts) {
                 Matcher m = word.matcher(part);
                 while (m.find()) {
-                    String name = name(part.substring(m.end()));
+                    String name = name(part.substring(m.end()), part != title);
                     if (!name.isEmpty()) return name;
                 }
             }
@@ -331,14 +331,16 @@ public final class Refunds {
         String name = title.replaceAll("^[^\\p{L}\\p{N}]+", "").trim();
         if (PurchaseParser.GENERIC_TITLES.contains(name.toLowerCase(Locale.ROOT))
             || PurchaseParser.BANKISH.matcher(name).find()) return "";
-        return name(name);
+        return name(name, false);
     }
 
     /** The shop's name at the start of the value, or "" when it does not look like one. */
-    private static String name(String value) {
+    private static String name(String value, boolean inText) {
         String name = PurchaseParser.cut(value);
         Matcher end = NAME_END.matcher(name);
         if (end.find()) name = name.substring(0, end.start()).trim();
+        // As for a purchase, so that the two show the same shop. A title is left as it is.
+        if (inText) name = PurchaseParser.withoutTail(name, value);
         if (name.isEmpty() || NOT_A_SHOP.matcher(name).find() || MONEY_BACK.matcher(name).find()
             || PurchaseParser.NOT_A_MERCHANT.matcher(name).find() || PurchaseParser.hasAmount(name)) return "";
         return PurchaseParser.trim(name);

@@ -1,6 +1,6 @@
 // Trips with dates and an optional budget.
 
-import { h, bar, dialog, confirmDialog, toast, parseNum, field, select, dateText, amountText, emptyState } from '../ui.js';
+import { h, bar, dialog, confirmDialog, parseNum, field, select, dateText, amountText, emptyState, fieldError } from '../ui.js';
 import { t, tn, currencyName } from '../i18n/index.js';
 import { can, canSaveTrip, requirePro } from '../pro.js';
 import { categoryName } from '../categories.js';
@@ -36,9 +36,10 @@ export function editTrip(ctx, trip, preset = {}) {
           e.preventDefault();
           const limit = parseNum(budget.value);
           const perDay = parseNum(daily.value);
-          if (!name.value.trim()) { toast(t('trips.needName')); return; }
-          if (!from.value || !to.value || to.value < from.value) { toast(t('trips.badDates')); return; }
-          if ((budget.value.trim() && !(limit > 0)) || (daily.value.trim() && !(perDay > 0))) { toast(t('trips.badBudget')); return; }
+          if (!name.value.trim()) { fieldError(name, t('trips.needName')); return; }
+          if (!from.value || !to.value || to.value < from.value) { fieldError(from.value ? to : from, t('trips.badDates'), { watch: to.closest('.tv-pair') }); return; }
+          if (budget.value.trim() && !(limit > 0)) { fieldError(budget, t('trips.badBudget')); return; }
+          if (daily.value.trim() && !(perDay > 0)) { fieldError(daily, t('trips.badBudget')); return; }
           const saved = {
             ...trip, id: trip?.id ?? uid(), name: name.value.trim(), from: from.value, to: to.value,
             budget: limit, dailyBudget: perDay, currency: currency.value || null,
@@ -81,37 +82,56 @@ function phaseText(trip) {
   return t(phase === 'active' ? 'travel.active' : 'travel.over');
 }
 
-function tripCard(ctx, trip) {
-  const list = inTrip(ctx.state.purchases, trip);
-  const total = sum(list);
-  const status = tripStatus(ctx.state, trip);
-  const categories = byCategory(list);
+/** A card's lists by day and by category, built when the card is first opened. */
+function tripDetails(ctx, list) {
   const short = { day: 'numeric', month: 'short' };
-  const phase = tripPhase(trip);
-  const open = can(ctx.state, 'split') && peopleOf(ctx.state, trip.id).length ? transfers(balances(ctx.state, trip).net).length : 0;
-  return h('section', { class: `card trip ${phase}` },
-    h('p', { class: `tv-phase ${phase}` }, phaseText(trip)),
-    h('h2', {}, trip.name),
-    h('p', { class: 'eyebrow' }, `${dateText(trip.from, short)} – ${dateText(trip.to)}`),
-    h('dl', {},
-      h('div', { class: 'kv' }, h('dt', {}, t('trips.total')), h('dd', { class: 'numbers' }, ctx.money(total.total))),
-      h('div', { class: 'kv' }, h('dt', {}, t('trips.perDay')), h('dd', { class: 'numbers' }, ctx.money(tripPerDay(ctx.state, trip))))),
-    status ? budgetBar(ctx, status) : null,
-    pendingNote(total.pending),
-    open ? h('p', { class: 'small' }, h('strong', {}, tn('split.open.transfers', open))) : null,
-    phase === 'ended' ? h('button', { type: 'button', class: 'btn primary big gap-below', onclick: () => summaryDialog(ctx, trip) }, t('travel.summary')) : null,
-    list.length ? h('details', {}, h('summary', {}, t('trips.details')),
+  let filled = false;
+  const fill = () => {
+    if (filled) return;
+    filled = true;
+    const categories = byCategory(list);
+    node.append(
       h('h3', {}, t('trips.byDay')),
       h('dl', {}, byDay(list).map((d) => h('div', { class: 'kv' },
         h('dt', {}, dateText(d.date, short)), h('dd', { class: 'numbers' }, ctx.money(d.total))))),
       h('h3', {}, t('trips.byCategory')),
       h('ul', { class: 'breakdown' }, categories.map((c) => h('li', {},
         h('p', { class: 'row between wrap' }, h('span', { class: 'name' }, catGlyph(c.id), categoryName(c.id)), h('strong', { class: 'numbers' }, ctx.money(c.total))),
-        bar(c.total, categories[0].total))))) : null,
+        bar(c.total, categories[0].total)))));
+  };
+  // The click comes before the card opens; `toggle` covers opening it any other way.
+  const node = h('details', { ontoggle: () => { if (node.open) fill(); } },
+    h('summary', { onclick: fill }, t('trips.details')));
+  return node;
+}
+
+function tripCard(ctx, trip) {
+  const list = inTrip(ctx.state.purchases, trip);
+  const total = sum(list);
+  const status = tripStatus(ctx.state, trip, list);
+  const short = { day: 'numeric', month: 'short' };
+  const phase = tripPhase(trip);
+  const open = can(ctx.state, 'split') && peopleOf(ctx.state, trip.id).length ? transfers(balances(ctx.state, trip).net).length : 0;
+  // Every card has the same buttons, so their names say which trip.
+  const named = (action) => t('ux.tripAction', { action, name: trip.name });
+  return h('section', { class: `card trip ${phase}` },
+    h('p', { class: `tv-phase ${phase}` }, phaseText(trip)),
+    h('h2', {}, trip.name),
+    h('p', { class: 'eyebrow' }, `${dateText(trip.from, short)} – ${dateText(trip.to)}`),
+    h('dl', {},
+      h('div', { class: 'kv' }, h('dt', {}, t('trips.total')), h('dd', { class: 'numbers' }, ctx.money(total.total))),
+      h('div', { class: 'kv' }, h('dt', {}, t('trips.perDay')), h('dd', { class: 'numbers' }, ctx.money(tripPerDay(ctx.state, trip, undefined, list))))),
+    status ? budgetBar(ctx, status) : null,
+    pendingNote(total.pending),
+    open ? h('p', { class: 'small' }, h('strong', {}, tn('split.open.transfers', open))) : null,
+    phase === 'ended' ? h('button', {
+      type: 'button', class: 'btn primary big gap-below', 'aria-label': named(t('travel.summary')), onclick: () => summaryDialog(ctx, trip),
+    }, t('travel.summary')) : null,
+    list.length ? tripDetails(ctx, list) : null,
     h('div', { class: 'row wrap trip-actions' },
-      h('button', { type: 'button', class: 'btn', onclick: () => editTrip(ctx, trip) }, t('common.edit')),
-      h('a', { class: 'btn', href: `#split/${encodeURIComponent(trip.id)}` }, t('split.open')),
-      h('button', { type: 'button', class: 'btn', onclick: () => exportCsv(ctx, list, trip.name) }, t('trips.export'))),
+      h('button', { type: 'button', class: 'btn', 'aria-label': named(t('common.edit')), onclick: () => editTrip(ctx, trip) }, t('common.edit')),
+      h('a', { class: 'btn', 'aria-label': named(t('split.open')), href: `#split/${encodeURIComponent(trip.id)}` }, t('split.open')),
+      h('button', { type: 'button', class: 'btn', 'aria-label': named(t('trips.export')), onclick: () => exportCsv(ctx, list, trip.name) }, t('trips.export'))),
   );
 }
 

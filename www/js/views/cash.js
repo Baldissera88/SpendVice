@@ -1,6 +1,6 @@
 // The cash page, and the pieces of cash that show on other screens.
 
-import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText, emptyState } from '../ui.js';
+import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText, emptyState, fieldError } from '../ui.js';
 import { t, fmtMoney, fmtDate, fmtNumber } from '../i18n/index.js';
 import { CATEGORIES, categoryName } from '../categories.js';
 import { CURRENCIES, round2 } from '../money.js';
@@ -12,7 +12,7 @@ import {
   balance, balances, hasCash, cashRate, walletCurrencies, tripCash, leftover, history,
   addMoney, countCash, keepCash, keptCash, spendRest, removeEntry, entryToPurchase, implausibleEstimate, LEFTOVER_DAYS,
 } from '../cash.js';
-import { backLink, catGlyph } from './common.js';
+import { backLink, catGlyph, figureSize } from './common.js';
 import { editPurchase } from './edit.js';
 
 const SHORT = { day: 'numeric', month: 'short' };
@@ -82,7 +82,7 @@ export function quickCash(ctx, currency = walletCurrencies(ctx.state)[0]) {
         onsubmit: async (e) => {
           e.preventDefault();
           const value = parseNum(amount.value);
-          if (!(value > 0)) { toast(t('cash.needAmount')); return; }
+          if (!(value > 0)) { fieldError(amount, t('cash.needAmount')); return; }
           saveEdit(ctx.state, null, {
             at: new Date().toISOString(), merchant: what.value, category, amount: round2(value), currency: code.value,
             note: '', paidWith: 'cash',
@@ -141,9 +141,9 @@ function moneySheet(ctx) {
         onsubmit: async (e) => {
           e.preventDefault();
           const value = parseNum(amount.value);
-          if (!(value > 0)) { toast(t('cash.needAmount')); return; }
+          if (!(value > 0)) { fieldError(amount, t('cash.needAmount')); return; }
           const price = cost.hidden || !paid.value.trim() ? null : parseNum(paid.value);
-          if (!cost.hidden && paid.value.trim() && !(price > 0)) { toast(t('cash.entry.badCost')); return; }
+          if (!cost.hidden && paid.value.trim() && !(price > 0)) { fieldError(paid, t('cash.entry.badCost')); return; }
           addMoney(ctx.state, { amount: out() ? -value : value, currency: code.value, paid: price, note: note.value });
           close(true);
           await ctx.changed();
@@ -260,7 +260,7 @@ function entrySheet(ctx, entry) {
           onsubmit: async (e) => {
             e.preventDefault();
             const value = parseNum(paid.value);
-            if (!(value > 0)) { toast(t('cash.entry.badCost')); return; }
+            if (!(value > 0)) { fieldError(paid, t('cash.entry.badCost')); return; }
             const found = ctx.state.cash.entries.find((x) => x.id === entry.id);
             if (found) Object.assign(found, { home: round2(value), homeSource: 'manual' });
             close(true);
@@ -400,7 +400,7 @@ function wallet(ctx) {
   const text = fmtMoney(amount, currency);
   return h('section', { class: 'slip cash-wallet' },
     h('span', { class: 'label-line' }, t('cash.inWallet')),
-    h('strong', { class: `hero-number${text.length > 14 ? ' wider' : text.length > 11 ? ' wide' : ''}` }, text),
+    h('strong', { class: `hero-number${figureSize(text)}` }, text),
     about ? h('span', { class: 'label-line' }, about) : null,
     rest.map(([code, n]) => h('div', { class: 'slip-row' },
       h('span', { class: 'label-line' }, worth(ctx, n, code) ?? code),

@@ -11,7 +11,7 @@ export default {
   'billing.done': 'Danke. Pro ist jetzt aktiv.',
   'billing.cancelled': 'Der Kauf wurde abgebrochen. Es wurde nichts abgebucht.',
   'billing.error': 'Google Play konnte das nicht abschließen. Versuche es später erneut.',
-  'billing.revoked': 'Google Play meldet keinen Kauf von Pro mehr. Er wurde möglicherweise erstattet.',
+  'billing.revoked': 'Google Play meldet keinen Kauf von Pro mehr. Du hast das Geld möglicherweise zurückbekommen.',
   'billing.restored': 'Dein Kauf wurde wiederhergestellt.',
   'billing.nothing': 'Google Play hat für dieses Konto keinen Kauf von Pro.',
 };

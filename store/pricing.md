@@ -5,12 +5,12 @@
 | Free | Pro |
 | --- | --- |
 | Automatic logging from notifications | Unlimited trips (`trips_unlimited`) |
-| Home-currency conversion | Split with companions (`split`) |
-| One active trip | Subscriptions (`subscriptions`) |
-| Categories | Weekly insight (`insights`) |
-| Month budget without alerts | Export (`export`) |
+| Home-currency conversion | Split costs with companions (`split`) |
+| One trip at a time | Subscriptions (`subscriptions`) |
+| Categories | Weekly summary (`insights`) |
+| Monthly budget without alerts | Export (`export`) |
 | Backup, by hand and automatic | Budget alerts (`budget_alerts`) |
-| Refunds, taught formats, receipts | Statement import (`import`) |
+| Money back, message types you've taught, receipts | Statement import (`import`) |
 | | Home screen widget (`widget`) |
 
 In 2.1 everything is still unlocked and nothing is sold. Google Play Billing is built in but switched off; [billing-setup.md](billing-setup.md) says how to set it up and switch it on.

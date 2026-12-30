@@ -18,7 +18,7 @@ public class ReceiptActionReceiver extends BroadcastReceiver {
         try {
             ReceiptNotifier.correct(context, id, category);
         } catch (JSONException error) {
-            Log.e("SpendVice", "Could not keep the chosen category", error);
+            Log.e("SpendVice", "Could not keep the chosen category: " + error.getClass().getSimpleName());
             return;
         }
         ReceiptNotifier.chosen(context, id, intent.getStringExtra(ReceiptNotifier.EXTRA_TEXT),

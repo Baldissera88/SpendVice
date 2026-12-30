@@ -650,6 +650,13 @@ const TRANSFER_WORDS = /overførsel|overført|overfør til|egen konto|egne konti
 const REFUND_WORDS = /refund|reversal|reversed|chargeback|money back|refusion|refunder|tilbagebetal|tilbageført|returnering|(?<!\p{L})retur(?!\p{L})|kreditnota|kreditering|erstattung|rückbuchung|storno|gutschrift rückgabe|återbetal|återköp|refusjon|tilbakebetal|remboursement|reembolso|devolución|退款/iu;
 const DECLINED = /declin|revert|reject|fail|cancel|denied|afvist|annuller|slettet|reserv|pending|ventende|abgelehnt|storniert|vorgemerkt|nekad|avvist/i;
 
+// The bank's word for a withdrawal with at most a number after it. It may as well be a shop's
+// booking, so it is not taken for cash by itself; the review offers to say that it was.
+const BARE_WITHDRAWAL = /^(?:hævning|uttag|uttak|abhebung|auszahlung|retirada|reintegro|retrait|withdrawal|取款|取现)(?:\s*\d+)?$/iu;
+
+/** Whether the words of a statement row are only "Withdrawal", or that and a number. */
+export const isBareWithdrawal = (text) => BARE_WITHDRAWAL.test(String(text ?? '').trim());
+
 /**
  * The rows of a table as transactions under a mapping. Each is
  * {id, line, date, amount, out, currency, orig, merchant, text, kind} with `amount` positive in
@@ -902,6 +909,11 @@ function previewRefunds(state, items, now) {
 export function planImport(state, rows, overrides = {}, now = Date.now()) {
   const home = state.settings.home;
   const index = indexPurchases(state);
+  // A line that is in the wallet already stays a withdrawal when the statement is read again,
+  // also one that the user had to point out ("This was cash"): it is money, not spending.
+  const inWallet = new Set(state.cash.entries.flatMap((e) => [e.id, ...(e.mergedFrom ?? [])]));
+  const stored = (row) => row.out && !row.problem && inWallet.has(row.id);
+  rows = rows.map((r) => (stored(r) && !r.withdrawal ? { ...r, withdrawal: true, kind: 'transfer' } : r));
   const items = rows.map((row) => ({ row, action: 'skip', include: false, choice: false, reason: row.problem ?? row.kind }));
   const taken = new Set();
   const open = [];
@@ -917,7 +929,7 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
       Object.assign(item, { action: 'matched', include: true, purchase: same, reason: 'again' });
     } else if (refunded.has(row.id)) {
       Object.assign(item, { action: 'matched', reason: 'refundKnown' });
-    } else if (row.out) open.push(item);
+    } else if (row.out && !stored(row)) open.push(item);
   });
 
   // A withdrawal only matches a purchase of the same name: a shop that took the same amount is not it.
@@ -959,7 +971,10 @@ export function planImport(state, rows, overrides = {}, now = Date.now()) {
     // Money back from a shop that was paid before is a refund, whatever the bank calls it.
     if (kind === 'incoming' && paid.get(tokens(row.merchant).join(' '))?.some((b) => b.amount >= row.amount - 0.005
       && dayNumber(row.date) >= b.day && dayNumber(row.date) - b.day <= 90)) kind = 'refund';
-    if (row.withdrawal) {
+    if (row.withdrawal && stored(row)) {
+      // Nothing to choose: as a purchase it would be both in the wallet and spent.
+      Object.assign(item, { include: true, reason: 'withdrawalKnown' });
+    } else if (row.withdrawal) {
       // true: to the wallet. false: left out. 'purchase': it was a shop after all.
       const choice = overrides[row.id];
       if (choice === 'purchase') Object.assign(item, { action: 'new', include: true, choice: true, reason: 'withdrawal' });

@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-1c7a6b">
+  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -22,13 +22,23 @@
 5. **If the switch is greyed out** (Android 13 and later do this to apps installed from a file): try the switch once, go back, press **Open app info**, open the ⋮ menu, choose **Allow restricted settings**, and then grant the access. The wording differs a little between phones.
 6. In each of your payment apps, check that payment notifications are turned on.
 
+**If Google Play Protect blocks the installation:** on some phones it stops the APK with "App blocked to protect your device", because SpendVice can read notifications and was not installed from Google Play. Nothing is wrong with the file. The ways forward are to install from Google Play once the app is published there, or to install from a computer with `adb install -r SpendVice.apk`.
+
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
 
+## What's new in 2.3.0
+
+- **App lock and screen privacy (free):** lock SpendVice with the phone's own screen lock (fingerprint, face, PIN or pattern), at once or after 1, 5 or 15 minutes, and hide it in recent apps and block screenshots. Android does the checking; the app never sees or stores your fingerprint, face, PIN or pattern. The lock does not encrypt your data or backup files.
+- **Back works inside the app:** Android's Back button and gesture go back a page or close a sheet, and ask before discarding text you have typed.
+- **Large text:** lists and figures hold up at 150 % and 200 % system font size, the selected state is clearer, and form errors are shown at the field.
+- **Clearer first start:** the settings button stands out until notification access is given.
+- **Fewer wrong entries:** bank summaries such as "You've spent £12.50 today" are no longer recorded as purchases.
+
 ## What's new in 2.2.0
 
-- **Cash:** withdrawals the app recognises go into a wallet per currency, not into spending. Add cash purchases in two taps, count your wallet, and see what your trip cash really cost. Foreign cash you spend is valued at what it cost you.
+- **Cash:** withdrawals the app recognises are kept as cash per currency, not counted as spending. Add cash purchases in two taps, count your cash, and see what your trip cash really cost. Foreign cash you spend is valued at what it cost you.
 - **Renewal reminders (Pro, off until you turn them on on the Subscriptions page):** a notification 1, 3 or 7 days before a subscription is charged again (yearly ones also 14 days before) and when a price has gone up. Dates are estimates from earlier charges.
 - **Spending goals (Pro):** a monthly limit for a category or for everything, suggested from your recent months, with pace, a card on Home and a kept/missed history.
 - **Year in review (Pro):** your year at a glance (months, categories, shops, trips, subscriptions, currency fees and money back), with a text summary you can share.
@@ -37,8 +47,8 @@ A new APK installs over the old one and keeps your data, as long as both are sig
 ## What's new in 2.1.0
 
 - **Teach a new bank:** if a notification isn't recognised, tap the amount and the shop once, and SpendVice reads that app's messages from then on. Mark messages that aren't purchases, and share a format as a small file.
-- **Import bank statements (Pro):** load a CSV export from your bank. Columns are detected (and can be corrected), purchases you already have are recognised, refunds are taken off, and every import can be undone.
-- **Refunds:** money back is recognised from notifications and statements and taken off the purchase it belongs to, in part or in full; you can also record a refund by hand. Totals, budgets and trips show what you really spent.
+- **Import bank statements (Pro):** load a CSV export from your bank. Columns are detected (and can be corrected), purchases you already have are recognised, money back is taken off, and every import can be undone.
+- **Money back:** it is recognised from notifications and statements and taken off the purchase it belongs to, in part or in full; you can also record money back by hand. Totals, budgets and trips show what you really spent.
 - **Automatic backup:** choose a folder once and SpendVice saves a daily backup there, optionally protected with a passphrase; restore on a new phone from the first screen. Old backups are only deleted if this installation wrote them.
 - **Purchase receipts:** a quiet notification for each recorded purchase, with category buttons.
 - **Home screen widget (Pro, 2×1 and 4×2):** today, this month, and what is left today on a trip; amounts can be hidden.
@@ -48,8 +58,8 @@ A new APK installs over the old one and keeps your data, as long as both are sig
 
 - **Any home currency,** with money, numbers and dates written the way your language does it.
 - **Eight languages:** English, Danish, Swedish, Norwegian, German, Spanish, French and Simplified Chinese.
-- **Travel mode, splitting with companions, subscriptions and a weekly insight.**
-- **A new Home:** today and this month on one card, the month budget, the trip in progress and the latest purchases.
+- **Travel mode, split costs with companions, subscriptions and a weekly summary.**
+- **A new Home:** today and this month on one card, the monthly budget, the trip in progress and the latest purchases.
 - **Search and category chips** on **Purchases**, next to the filters for month and trip.
 - **A consent step** before notification access, and the privacy policy inside the app.
 - **Free and Pro** are prepared. Nothing is sold: in early access everything is unlocked.
@@ -83,19 +93,21 @@ All changes are in the [changelog](CHANGELOG.md).
 
 - **Automatic logging.** Shop and amount are read from the notification. When two apps report the same payment, it is stored once: within three hours for exactly the same amount, within ten minutes when one of them is a home-currency amount close to the estimate.
 - **Earlier purchases.** Payment notifications that are still in the phone's notification list are fetched with their own time. Dismissed ones are added by hand, with shortcuts for today and the two days before.
-- **Your currency.** Purchases in other currencies are converted with the European Central Bank's reference rate of their day, plus an optional currency fee. A purchase made before that day's rate is published (about 16:00 Central European time) uses the latest one and is recalculated afterwards. When your bank's notification states the amount it charged in your home currency, that amount is used instead.
-- **Home.** Today and this month on one card with the month budget, travel mode and the five latest purchases. While a trip runs, its card comes first.
+- **Your currency.** Purchases in other currencies are converted with the European Central Bank (ECB) rate of their day, plus an optional currency fee. A purchase made before that day's rate is published (about 16:00 Central European time) uses the latest one and is recalculated afterwards. When your bank's notification states the amount it charged in your home currency, that amount is used instead.
+- **Home.** Today and this month on one card with the monthly budget, travel mode and the five latest purchases. While a trip runs, its card comes first.
 - **Purchases.** Every purchase by day. Search for a shop, tap a category chip, or filter by month and trip. Correct anything, or add purchases by hand.
-- **Trips and travel mode.** A trip has dates, a total and/or daily budget and a local currency. While it runs, the home page shows what is left today, a converter, spending per day, and the rate your bank really gave you with its fee compared with the reference rate. SpendVice suggests a trip when purchases in a foreign currency appear on two different days. Afterwards there is a summary you can share.
-- **Split with companions.** Add names to a trip, choose who paid and split equally, by shares or by exact amounts. A balance page shows who owes whom with as few transfers as possible, and you can record settlements. Nobody else needs the app, and SpendVice moves no money.
+- **Trips and travel mode.** A trip has dates, a total and/or daily budget and a local currency. While it runs, the home page shows what is left today, a converter, spending per day, and the rate your bank really gave you with its fee compared with the ECB rate. SpendVice suggests a trip when purchases in a foreign currency appear on two different days. Afterwards there is a summary you can share.
+- **Split costs with companions.** Add names to a trip, choose who paid and split equally, by shares or by exact amounts. A balance page shows who owes whom with as few transfers as possible, and you can record settlements. Nobody else needs the app, and SpendVice moves no money.
 - **Subscriptions.** Recurring charges are found in your purchases, with their cadence, next expected date, monthly and yearly cost, price increases and ones that seem to have stopped. Mark one yourself, or say that something is not a subscription.
-- **Insights.** A summary of the last full week compared with the weeks before, and the month split by category with a trend. Your choice of category for a shop is remembered.
-- **Cash.** A wallet per currency, filled by recognised withdrawals and by hand. ATM fees become purchases in the category Fees. A withdrawal seen in a notification and again in a bank statement (on the day or up to four days later, with or without the fee) is counted once. A foreign cash purchase costs what the notes it used cost, oldest first; cash the app never saw come in is valued at the day's rate without the card fee.
+- **Insights.** A weekly summary of the last full week compared with the weeks before, and the month split by category with a trend. Your choice of category for a shop is remembered.
+- **Cash.** Kept per currency, filled by recognised withdrawals and by hand. ATM fees become purchases in the category Fees. A withdrawal seen in a notification and again in a bank statement (on the day or up to four days later, with or without the fee) is counted once. A foreign cash purchase costs what the notes it used cost, oldest first; cash the app never saw come in is valued at the day's rate without the card fee.
 - **Renewal reminders, goals and the year in review.** Planned and worked out on the phone.
 - **Quick add.** A Quick Settings tile and app icon shortcuts.
-- **Budget warnings.** A notification at 80 % and 100 % of a month or trip budget, also when the app is closed.
-- **Refunds.** Money back is taken off the purchase it belongs to, or listed on its own until you link it.
-- **Teach a format.** Show SpendVice where the amount and the shop are in a message it did not recognise. Taught formats are listed under **Settings**. A shared or restored "Not a purchase" format is only accepted if it looks for words of its own.
+- **App lock and screen privacy.** Lock the app with the phone's own screen lock, immediately or after 1, 5 or 15 minutes, hide it in recent apps and block screenshots. Links from the tile, shortcuts, receipts and reminders wait until the app is unlocked. While it is locked, purchases are still recorded, and the widget, receipts and reminders can still show names and amounts.
+- **Back and large text.** Android's Back button and gesture work inside the app, and lists and figures hold up at 150 % and 200 % system font size.
+- **Budget warnings.** A notification at 80 % and 100 % of a monthly or trip budget, also when the app is closed.
+- **Money back.** It is taken off the purchase it belongs to, or listed on its own until you link it.
+- **Teach a message type.** Show SpendVice where the amount and the shop are in a message it did not recognise. Message types you've taught are listed under **Settings**. A shared or restored "Not a purchase" message type is only accepted if it looks for words of its own.
 - **Statement import.** A CSV export from your bank, read on the phone, reviewed before saving.
 - **Receipts and widget.** A notification per recorded purchase, and your totals on the home screen.
 - **Backup and export.** A backup file with everything, including the names used for splitting, saved by hand or daily to a folder you choose, optionally encrypted. CSV with the decimal mark and field separator of your language, dates as `yyyy-mm-dd`.
@@ -107,14 +119,14 @@ SpendVice is an Android app only.
 | Free | Pro |
 | --- | --- |
 | Automatic logging and conversion | Any number of trips |
-| One trip that has not ended, with travel mode | Splitting with companions |
+| One trip that has not ended, with travel mode | Split costs with companions |
 | Categories | Subscriptions |
-| Month budget without warnings | Weekly insight |
+| Monthly budget without warnings | Weekly summary |
 | Backup, by hand and automatic | CSV export and budget warnings |
-| Refunds, taught formats and receipts | Statement import |
-| Cash wallet | Home screen widget |
+| Money back, message types you've taught and receipts | Statement import |
+| Cash | Home screen widget |
 | Quick add (tile and shortcuts) | Renewal reminders |
-| | Spending goals |
+| App lock and screen privacy | Spending goals |
 | | Year in review |
 
 Pro cannot be bought yet. During early access everyone has all of it.
@@ -124,27 +136,29 @@ Pro cannot be bought yet. During early access everyone has all of it.
 - Only purchases that produce a notification from a picked app are seen. Card payments without a notification and cash purchases must be added by hand.
 - Android gives an app the notifications that are showing, not the ones already dismissed, so older purchases can only be fetched while their notification is still in the list.
 - The notification formats of one Danish bank and Google Wallet come from real use. All others, in every language, are assumed and have not been captured from real devices. Banks also change their wording. Notifications that are not recognised appear under **Settings > Latest notifications**.
-- Notifications that mention money coming in, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount. Refunds are taken off a purchase.
-- Cash withdrawal texts, in every language, are assumed formats. The wallet is only as right as what has been added to it.
+- Notifications that mention money coming in, requests, declined payments, or salary are ignored on purpose, and so is a text where the balance comes before any amount. Money back is taken off a purchase.
+- Cash withdrawal texts, in every language, are assumed formats. The cash figure is only as right as what has been added to it.
 - A statement row in your home currency for a withdrawal of foreign notes is matched on an estimate (within 6 %). If the bank adds a fee the notification did not mention, it may be counted twice: untick the row in the import review.
 - Statement rows with a shop-like name, such as a machine called "ATM Café", are read as purchases.
-- Withdrawals in a statement that are more than 30 days old are left out of the wallet unless you tick them.
+- Withdrawals in a statement that are more than 30 days old are left out of your cash unless you tick them.
 - An ATM fee in another currency than the cash is only recorded when the text also gives the home amount. If two apps report one withdrawal differently, both may be kept.
 - Only the next charge of each subscription is planned as a reminder, so the app has to be opened now and then. Force-stopping the app cancels reminders until it is opened again. Android may deliver them late.
 - The tile, a shortcut or a tapped reminder is ignored while the app has a sheet open with unsaved input.
-- A refund does not lower the budget warnings or the widget figures until the app is next opened.
-- A taught format anchors on the words as taught. If a bank puts a changing word before the amount, later messages fall back to the built-in parser.
+- Money back does not lower the budget warnings or the widget figures until the app is next opened.
+- A message type you've taught anchors on the words as taught. If a bank puts a changing word before the amount, later messages fall back to the built-in parser.
 - No real bank export has been tried yet. A statement with an unknown layout opens a screen where you choose the columns.
 - Backups are written only while the app is open. A folder on the phone does not protect against losing the phone.
 - Two notifications from the same app with the same shop and amount within two minutes count as one purchase. Two real purchases that alike must be added by hand.
 - A symbol several currencies share is read in the light of your home currency. `kr` is your own krone or króna, otherwise DKK; `$` your own dollar or peso, otherwise USD; `¥` is read as JPY unless the home currency is CNY. Correct the currency on the purchase if it is wrong.
-- Amounts for foreign purchases are estimates from ECB reference rates unless the bank's own amount was matched. The fee shown by travel mode and the weekly insight can only be worked out for purchases where the bank's amount is known.
+- Amounts for foreign purchases are estimates from ECB rates unless the bank's own amount was matched. The fee shown by travel mode and the weekly summary can only be worked out for purchases where the bank's amount is known.
 - The ECB publishes rates for about 30 currencies. For other purchases (for example in AED, VND, EGP and MAD) type the amount in your home currency yourself. The same goes for every foreign purchase when one of these is your home currency.
 - Splitting does not change your own totals: a purchase a companion paid still counts in your spending, budgets and insights. The balance page shows your own share separately.
 - Subscriptions are recognised from their pattern, so some are found only after two or three charges (three for a shop in the category Other), and a regular habit can look like one.
 - Changing the home currency replaces amounts from the bank or typed by hand with estimates, after you confirm. Budgets are converted at the newest rate; without a network connection they keep their numbers and you are asked to check them.
 
 ## Privacy and data
+
+SpendVice sends your purchases nowhere. Copies leave the phone only if you share them or choose a synced backup folder.
 
 See [Privacy and data](docs/PRIVACY.md).
 

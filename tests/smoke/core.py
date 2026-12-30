@@ -44,7 +44,7 @@ def notifications(page):
     notify(page, "com.example.bank", "Eksempel Bank", "Kortkøb 101,40 kr.", 101.4)
     expect(page.locator(".purchases li")).to_contain_text("101,40 kr.")
     expect(page.locator(".purchases li")).to_have_count(1)
-    expect(page.locator(".purchases li")).to_contain_text("150,00 SEK · bank")
+    expect(page.locator(".purchases li")).to_contain_text("150,00 SEK · bankens kurs")
     notify(page, "dk.example.mobilepay", "MobilePay", "Du har betalt 75 kr. til Alex Eksempel", 75, "DKK", "Alex Eksempel")
     expect(page.locator(".purchases li")).to_have_count(2)
     expect(page.locator(".purchases li").first).to_contain_text("Overførsler")
@@ -79,7 +79,7 @@ def earlier(page):
 def manual_and_edit(page):
     page.get_by_role("button", name="+ Tilføj køb").click()
     page.get_by_role("button", name="Gem").click()
-    expect(page.locator("#toast")).to_have_text("Skriv et beløb, fx 49,95.")
+    expect(page.locator("dialog .ux-error")).to_have_text("Skriv et beløb, fx 49,95.")
     before = page.get_by_label("Dato og tid").input_value()
     page.get_by_role("button", name="I går", exact=True).click()
     yesterday = page.get_by_label("Dato og tid").input_value()
@@ -255,7 +255,7 @@ def another_country(browser, url):
         assert stored(page)["settings"]["home"] == "SEK"
         # A currency without reference rates is warned about, and can be called off.
         page.locator('select[name="home"]').select_option("AED")
-        expect(page.get_by_role("dialog")).to_contain_text("There are no reference rates for AED")
+        expect(page.get_by_role("dialog")).to_contain_text("There are no ECB rates for AED")
         page.get_by_role("button", name="Cancel").click()
         expect(page.locator('select[name="home"]')).to_have_value("SEK")
         page.locator('select[name="home"]').select_option("EUR")

@@ -52,7 +52,7 @@ public class SpendPlugin extends Plugin {
                 NotificationListenerService.requestRebind(new ComponentName(getContext(), PurchaseListener.class));
             }
         } catch (Exception error) {
-            Log.w(TAG, "Could not rebind the listener", error);
+            Log.w(TAG, "Could not rebind the listener: " + error.getClass().getSimpleName());
         }
     }
 
@@ -68,7 +68,7 @@ public class SpendPlugin extends Plugin {
         try {
             plugin.notifyListeners("purchase", JSObject.fromJSONObject(item));
         } catch (Exception error) {
-            Log.w(TAG, "Could not notify the web app", error);
+            Log.w(TAG, "Could not notify the web app: " + error.getClass().getSimpleName());
         }
     }
 
@@ -259,6 +259,7 @@ public class SpendPlugin extends Plugin {
             BillingPlugin.clear(getContext());
             ReminderPlugin.clear(getContext());
             QuickPlugin.clear(getContext());
+            LockPlugin.clear(getContext());
             call.resolve(new JSObject());
         } catch (Exception error) {
             call.reject("Could not delete the data", error);

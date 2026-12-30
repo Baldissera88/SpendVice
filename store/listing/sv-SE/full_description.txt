@@ -1,7 +1,7 @@
 SpendVice antecknar vad du betalar, så att du slipper. När en betalapp eller bankapp som du har valt visar en notis om ett köp läser SpendVice butik och belopp och sparar köpet. Ingen bankinloggning, inget SpendVice-konto, ingen server.
 
 DIN VALUTA
-Välj din hemvaluta. Köp i andra valutor räknas om med Europeiska centralbankens referenskurs för dagen plus ett valfritt valutapåslag. Anger banken vad den faktiskt har dragit används det beloppet.
+Välj din hemvaluta. Köp i andra valutor räknas om med Europeiska centralbankens kurs för dagen (ECB-kursen) plus ett valfritt valutapåslag. Anger banken vad den faktiskt har dragit används det beloppet.
 
 RESELÄGE
 Ge resan datum och budget. Se dagens utgifter, vad som finns kvar per dag, kursen banken faktiskt gav dig och använd snabbomvandlaren.
@@ -24,10 +24,11 @@ DU FÅR OCKSÅ
 • Utgiftsmål och året i backspegeln (Pro)
 • CSV-export och säkerhetskopia
 • Lär appen en bank den inte känner till: tryck på beloppet och butiken en gång
-• Återbetalningar dras av från köpet de hör till
+• Pengar tillbaka dras av från köpet de hör till
 • Import av kontoutdrag från en CSV-fil (Pro)
 • Kvittonotiser och en widget på hemskärmen (widgeten ingår i Pro)
 • Automatisk daglig säkerhetskopia till en mapp du väljer, med valfri lösenfras
+• Applås med telefonens skärmlås och möjlighet att blockera skärmbilder
 
 INTEGRITET
 Dina köp sparas i din telefon. Appens egen kod anropar bara en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Ingen spårning, ingen reklam. Google Plays betalningsbibliotek, som används när du öppnar Pro-sidan, kan skicka egna diagnostikdata till Google. Filer lämnar telefonen när du delar dem, eller om en annan app synkroniserar den mapp för säkerhetskopior du valt.
@@ -39,11 +40,11 @@ BRA ATT VETA
 • Bara köp som ger en notis registreras. Kontanter och kortköp utan notis lägger du till själv.
 • Banker formulerar notiser olika från land till land. Dem SpendVice inte känner igen visas i appen.
 • Omräknade belopp är uppskattningar om inte banken anger det dragna beloppet.
-• Vissa valutor saknar referenskurs. De beloppen skriver du in själv.
+• Vissa valutor saknar ECB-kurs. De beloppen skriver du in själv.
 • Endast för Android.
 
 GRATIS OCH PRO
-Gratis: automatisk loggning, omräkning, kategorier, en aktiv resa, månadsbudget, kontantplånboken och snabbtillägg.
+Gratis: automatisk loggning, omräkning, kategorier, en resa i taget, månadsbudget, kontantplånboken och snabbtillägg.
 Pro: obegränsat antal resor, delning, prenumerationer, veckans överblick, CSV-export och budgetvarningar. I Pro ingår även import av kontoutdrag och widgeten på hemskärmen, påminnelser om förnyelse, utgiftsmål och året i backspegeln.
 Under tidig åtkomst är alla Pro-funktioner upplåsta och appen tar inte emot någon betalning.
 

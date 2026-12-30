@@ -4,16 +4,18 @@ import { CATEGORIES } from './categories.js';
 import { suggestHome } from './money.js';
 import { isoDate } from './dates.js';
 import { t } from './i18n/index.js';
+import { bump } from './perf.js';
 
 const DB_NAME = 'spendvice';
 export const STATE_VERSION = 4;
 let dbPromise = null;
+let db = null;
 
 function open() {
   dbPromise ??= new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore('kv');
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => resolve((db = req.result));
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -21,13 +23,18 @@ function open() {
 
 /** Runs `work(store)` in one transaction and resolves with its request result. */
 async function tx(mode, work) {
-  const db = await open();
+  // With the database open the request is made before this function returns, so that a write is
+  // under way before anything else happens: the screen being drawn, or the app being left.
+  const connection = db ?? await open();
   return new Promise((resolve, reject) => {
-    const t = db.transaction('kv', mode);
+    const t = connection.transaction('kv', mode);
     const request = work(t.objectStore('kv'));
     t.oncomplete = () => resolve(request?.result);
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
+    // Commit at once, without waiting for the page to hear that the request succeeded: a page that
+    // is being closed or reloaded may never hear it, and the change would be lost.
+    if (mode === 'readwrite') t.commit?.();
   });
 }
 
@@ -216,6 +223,10 @@ export async function loadState() {
   return stored ? migrate(stored) : defaultState();
 }
 
-export const saveState = (state) => tx('readwrite', (s) => { s.put(state, 'state'); });
+export const saveState = (state) => {
+  // Whatever is saved has changed: see perf.js.
+  bump();
+  return tx('readwrite', (s) => { s.put(state, 'state'); });
+};
 
 export const clearAll = () => tx('readwrite', (s) => { s.clear(); });

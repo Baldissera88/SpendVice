@@ -115,6 +115,7 @@ def everyday(browser, url):
     with app(browser, url) as (page, _):
         finish_setup(page)
         page.evaluate("window.__spendFake.setAccess(true)")
+        # Someone who starts with cash gets to the cash page from Home.
         expect(page.locator("main a.cash-home")).to_be_visible()
         pictures(page, "empty")
 

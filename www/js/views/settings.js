@@ -17,6 +17,7 @@ import { teachView, teachLink } from './teach.js';
 import { importView } from './import.js';
 import { backupView, backupActions } from './backup.js';
 import { receiptsView } from './receipts.js';
+import { lockView } from './lock.js';
 import {
   disclosure, policyLink, privacyPage, hasConsent, giveConsent, withdrawConsent, consentDate,
 } from './setup.js';
@@ -62,7 +63,7 @@ async function withdraw(ctx) {
 function accessCard(ctx) {
   const consent = hasConsent(ctx.state);
   const { access } = ctx.status;
-  return h('section', { class: 'card', id: 'access' },
+  return h('section', { class: 'card', id: 'access', 'data-key': 'access', tabindex: '-1' },
     h('h2', {}, t('access.title')),
     h('p', { class: `state ${access ? 'on' : 'off'}` }, access ? t('access.on') : t('access.off')),
     consent ? [
@@ -87,7 +88,7 @@ async function appsCard(ctx) {
   const apps = await installedApps();
   const chosen = new Set(ctx.watched);
   const count = () => t('apps.choose', { n: chosen.size });
-  const summary = h('summary', {}, count());
+  const summary = h('summary', { 'data-key': 'apps' }, count());
   const details = h('details', {
     open: ctx.appsOpen, ontoggle: () => { ctx.appsOpen = details.open; },
   }, summary, appPicker(apps, chosen, async () => {
@@ -245,18 +246,26 @@ const featureRow = (route, title) => h('a', { class: 'card link', href: `#settin
 export async function wipe(ctx, { plugin = Spend, clearStore = clearAll, clearFiles = clearExports } = {}) {
   // Stop the reading, then let a running sync finish, so that nothing is written back afterwards.
   await plugin.setWatched({ packages: [] });
-  await ctx.sync();
-  const before = ctx.state;
-  ctx.state = defaultState();
+  // Nothing more is taken from the inbox: what is still there is cleared with it, or, if that
+  // fails, stays for the data that stays.
+  const was = ctx.replacing;
+  ctx.replacing = true;
   try {
-    await plugin.clearAll();
-  } catch (error) {
-    ctx.state = before;
-    throw error;
+    await ctx.sync();
+    const before = ctx.state;
+    ctx.state = defaultState();
+    try {
+      await plugin.clearAll();
+    } catch (error) {
+      ctx.state = before;
+      throw error;
+    }
+    // The plugin clears the cache too, so a failure here does not stop the deletion.
+    await clearFiles().catch((error) => console.error(error));
+    await clearStore();
+  } finally {
+    ctx.replacing = was;
   }
-  // The plugin clears the cache too, so a failure here does not stop the deletion.
-  await clearFiles().catch((error) => console.error(error));
-  await clearStore();
   Object.assign(ctx, {
     watched: [], chosen: null, setupStep: 1, categoryMonth: '', appsOpen: false, logOpen: false,
     filter: { month: '', trip: '', category: '' },
@@ -264,6 +273,19 @@ export async function wipe(ctx, { plugin = Spend, clearStore = clearAll, clearFi
 }
 
 async function deleteAll(ctx) {
+  // A purchase that arrives while this is asked waits in the phone's inbox until it is answered.
+  ctx.replacing = true;
+  let deleted = false;
+  try {
+    deleted = await confirmAndWipe(ctx);
+  } finally {
+    ctx.replacing = false;
+    if (!deleted) ctx.sync();
+  }
+}
+
+/** True when everything was deleted. */
+async function confirmAndWipe(ctx) {
   const word = t('settings.deleteWord');
   let typed = '';
   const matches = () => typed.toLocaleUpperCase() === word.toLocaleUpperCase();
@@ -281,18 +303,19 @@ async function deleteAll(ctx) {
     onOpen: (node) => { node.querySelector('.btn.danger').disabled = true; },
     actions: [{ label: t('settings.deleteYes'), value: 'try', kind: 'danger' }, { label: t('common.cancel'), value: false }],
   });
-  if (ok !== true && !(ok === 'try' && matches())) return;
+  if (ok !== true && !(ok === 'try' && matches())) return false;
   try {
     await wipe(ctx);
   } catch (error) {
     console.error(error);
     toast(t('settings.deleteFailed'));
-    return;
+    return false;
   }
   setLocale(ctx.state.settings.language);
   ctx.applyTheme();
   ctx.go('home');
   toast(t('settings.deleted'));
+  return true;
 }
 
 export async function settings(ctx) {
@@ -303,25 +326,26 @@ export async function settings(ctx) {
   if (page === 'import') return importView(ctx);
   if (page === 'backup') return backupView(ctx);
   if (page === 'receipts') return receiptsView(ctx);
+  if (page === 'lock') return lockView(ctx);
   const { state } = ctx;
   const proText = isPro(state) ? proStatus(state) : t('pro.see');
   return h('div', {},
     h('h1', {}, t('settings.title')),
-    h('p', { class: 'group' }, t('settings.groupRecording')),
+    h('h2', { class: 'group' }, t('settings.groupRecording')),
     accessCard(ctx),
     await appsCard(ctx),
-    h('p', { class: 'group' }, t('settings.groupMoney')),
+    h('h2', { class: 'group' }, t('settings.groupMoney')),
     regionCard(ctx),
     budgetCard(ctx),
     featureRow('receipts', t('receipt.title')),
     h('a', { class: 'card link', href: '#pro' }, h('h2', {}, t('pro.title')), h('p', { class: 'muted small' }, proText)),
-    h('p', { class: 'group' }, t('settings.groupPurchases')),
+    h('h2', { class: 'group' }, t('settings.groupPurchases')),
     earlierCard(ctx),
     await logCard(ctx),
     featureRow('teach', t('teach.title')),
     featureRow('import', t('import.title')),
     exportCard(ctx),
-    h('p', { class: 'group' }, t('settings.groupApp')),
+    h('h2', { class: 'group' }, t('settings.groupApp')),
     h('section', { class: 'card' },
       h('h2', {}, t('settings.appearance')),
       h('div', { class: 'segments' }, [['auto', t('settings.themeAuto')], ['light', t('settings.themeLight')], ['dark', t('settings.themeDark')]].map(([value, label]) => h('label', {},
@@ -331,6 +355,7 @@ export async function settings(ctx) {
         }),
         h('span', {}, label)))),
     ),
+    featureRow('lock', t('lock.title')),
     featureRow('backup', t('backup.title')),
     dataCard(ctx),
     h('footer', { class: 'muted small' },

@@ -26,7 +26,7 @@ export default {
   'subs.ignored.other': '已排除{n}个商家',
   'subs.restore': '重新计入',
   'subs.emptyTitle': '尚未发现订阅',
-  'subs.emptyText': '当同一商家按固定间隔扣取大致相同的金额时，订阅会自动显示在这里：按月、按季、按年扣款的从第二次起，按周扣款的从第三周起。超市、咖啡店等你习惯性光顾的商家还需多一次扣款。',
+  'subs.emptyText': '同一商家按固定间隔扣款几次后，就会显示在这里。',
   'subs.emptyManual': '已经知道某项订阅？打开那笔消费，选择“标记为订阅”。',
   'subs.isPart': '已计为订阅（{cadence}）。',
   'subs.mark': '标记为订阅',

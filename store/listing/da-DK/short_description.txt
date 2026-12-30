@@ -1,1 +1,1 @@
-Registrerer køb fra betalingsnotifikationer, i din valuta. Alt på telefonen.
+Registrerer køb fra betalingsnotifikationer, i din valuta. Ingen server.

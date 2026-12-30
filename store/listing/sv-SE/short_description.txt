@@ -1,1 +1,1 @@
-Loggar köp från betalningsnotiser, i din egen valuta. Allt stannar i mobilen.
+Loggar köp från betalningsnotiser, i din egen valuta. Ingen server.

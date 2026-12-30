@@ -6,10 +6,11 @@ import { Spend } from './native.js';
 import { ensureRates } from './rates.js';
 import { collect, retryPending, applyRates } from './ingest.js';
 import { budgetForNative } from './totals.js';
-import { isoDate } from './dates.js';
+import { isoDate, forgetDates } from './dates.js';
 import { t, setLocale, locale, fmtMoney } from './i18n/index.js';
 import { applySubscriptions } from './subscriptions.js';
 import { hasUnseenWeek } from './insights.js';
+import { bump, remember } from './perf.js';
 import { setup, needsConsent } from './views/setup.js';
 import { home } from './views/home.js';
 import { purchases } from './views/purchases.js';
@@ -25,6 +26,8 @@ import { goalsView } from './views/goals.js';
 import { yearView } from './views/year.js';
 import { onBoot, onSync, onChanged, runHooks } from './hooks.js';
 // The feature modules register their hooks when they are imported.
+import './lock.js';
+import './back.js';
 import './rules.js';
 import './import.js';
 import './backup-auto.js';
@@ -37,7 +40,7 @@ import './goals.js';
 import './year.js';
 import { openQuickAdd } from './quickadd.js';
 
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.3.0';
 
 const VIEWS = {
   home, purchases, trips, insights, settings, subscriptions, split, pro,
@@ -71,14 +74,19 @@ const ctx = {
   filter: { month: '', trip: '', category: '' },
   categoryMonth: '',
   setupStep: 1,
+  /** True while the state may be about to be replaced or deleted (views/backup.js, views/settings.js). */
+  replacing: false,
   route: () => parseHash().name,
   param: () => parseHash().param,
   /** The home currency code. */
   home: () => ctx.state.settings.home,
   /** An amount in the home currency, or in `currency`, formatted for the locale. */
   money: (amount, currency = ctx.state.settings.home) => fmtMoney(amount, currency),
+  // Saving counts the data version up (store.js).
   save: () => saveState(ctx.state).catch(() => toast(t('error.save'))),
   render: () => render(),
+  /** The control of Settings to go to, set by a link on Home. */
+  jump: '',
   go(route) {
     if (location.hash === `#${route}`) render();
     else location.hash = route;
@@ -90,10 +98,14 @@ const ctx = {
   },
   /** Call after every change to purchases, trips, budgets or settings the listener uses. */
   async changed() {
+    // Before anything is worked out from what was just changed (perf.js).
+    bump();
     priceCash(ctx.state);
     applySubscriptions(ctx.state);
-    await ctx.save();
+    // The write is under way when save returns; the screen does not wait for it to reach the disk.
+    const saved = ctx.save();
     await ctx.render();
+    await saved;
     await ctx.sync();
   },
   /** Collects new purchases, fetches missing rates and updates the listener's budget. One run at a time. */
@@ -118,19 +130,43 @@ async function refreshStatus() {
   return changed;
 }
 
+let zone = '';
+
+/** Days are remembered by the time they were worked out from, which holds for one time zone. */
+function checkTimeZone() {
+  const now = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const changed = !!zone && now !== zone;
+  if (changed) {
+    forgetDates();
+    bump();
+  }
+  zone = now;
+  return changed;
+}
+
 async function sync() {
-  let dirty = await refreshStatus();
-  // Saved before waiting for the network. ctx.save would hide a failure.
-  const { count, error } = await collect(ctx.state, Spend, () => {
+  // In another time zone "today" is another day: the page is drawn again.
+  const moved = checkTimeZone();
+  let dirty = await refreshStatus() || moved;
+  // Saved before waiting for the network. ctx.save would hide a failure. While the state is being
+  // replaced nothing is acknowledged: it would go into the old one, and comes again into the new.
+  const held = ctx.state;
+  const replaced = new Error('replaced');
+  // While a question about replacing or deleting the data is open nothing is even taken from the inbox.
+  const { count, error } = ctx.replacing ? { count: 0 } : await collect(held, Spend, () => {
+    if (ctx.replacing || ctx.state !== held) return Promise.reject(replaced);
+    bump();
     applySubscriptions(ctx.state);
     return saveState(ctx.state);
   });
-  if (error) {
+  if (error && error !== replaced) {
     console.error(error);
     toast(t('error.save'));
   }
   if (count) dirty = true;
-  if (await runHooks(onSync, ctx)) {
+  // Corrections from the widget wait too: they are acknowledged as they are taken.
+  if (!ctx.replacing && await runHooks(onSync, ctx)) {
+    bump();
     applySubscriptions(ctx.state);
     await ctx.save();
     dirty = true;
@@ -141,10 +177,12 @@ async function sync() {
   const fetched = await ensureRates(state.rates, ctx.home(), [isoDate(), ...waiting, ...cashRateDates(state)]);
   const converted = retryPending(ctx.state) + applyRates(ctx.state) + convertCash(ctx.state) + priceCash(ctx.state);
   // Also covers an imported backup and a new day.
+  if (fetched || converted) bump();
   const marked = applySubscriptions(ctx.state);
   if (fetched || converted || marked) await ctx.save();
   await pushBudget();
-  if (dirty || converted || marked) await render();
+  // Fetched rates alone change what is shown too: the currency fee on Insights.
+  if (dirty || fetched || converted || marked) await render(true);
   await runHooks(onChanged, ctx);
 }
 
@@ -156,21 +194,113 @@ function renderShell(tab) {
   for (const link of document.querySelectorAll('.tabs a')) {
     if (link.hash === `#${tab}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
-    link.toggleAttribute('data-dot', link.hash === '#insights' && hasUnseenWeek(ctx.state, isoDate()));
+    const dot = link.hash === '#insights' && hasUnseenWeek(ctx.state, isoDate());
+    link.toggleAttribute('data-dot', dot);
+    // The dot says it in colour only.
+    if (dot) link.setAttribute('aria-label', `${t('nav.insights')}, ${t('ux.newInsight')}`);
+    else link.removeAttribute('aria-label');
   }
+}
+
+// ---------- Focus ----------
+
+/** The elements in the page that answer to a key of focusKey. */
+const matching = ({ selector, text }) => [...main.querySelectorAll(selector)].filter((n) => text === null || n.textContent === text);
+
+/** How to find a control again in a newly drawn page, or null if it is not in the page. */
+function focusKey(node) {
+  if (!node || !main.contains(node) || node === main) return null;
+  const tag = node.localName;
+  const attr = (name) => `${tag}[${name}="${CSS.escape(node.getAttribute(name))}"]`;
+  let selector = tag;
+  if (node.id) selector = `#${CSS.escape(node.id)}`;
+  else if (node.dataset.key) selector = attr('data-key');
+  else if (node.getAttribute('name')) {
+    selector = attr('name');
+    if (node.type === 'radio' || node.type === 'checkbox') selector += `[value="${CSS.escape(node.value)}"]`;
+  } else if (node.getAttribute('aria-label')) selector = attr('aria-label');
+  // Without any of those it is known by what it says.
+  const key = { selector, text: selector === tag ? node.textContent : null };
+  return { ...key, index: matching(key).indexOf(node) };
+}
+
+function focusHeading() {
+  const title = main.querySelector('h1');
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
+
+/** Text half typed in the focused field, which a redraw nobody asked for must not lose. */
+const typedIn = (node) => (node?.matches?.('input[type=text], input[type=search], textarea')
+  ? { value: node.value, from: node.selectionStart, to: node.selectionEnd } : null);
+
+// Fields that are typed into and saved by a button, or not at all.
+const TEXTS = ['text', 'search', 'number', 'date', 'datetime-local', 'month', 'time', 'email', 'tel', 'url']
+  .map((type) => `input[type=${type}]`).concat('input:not([type])', 'textarea').join(', ');
+/** What each field of the page held when it was drawn. */
+const drawn = new WeakMap();
+
+/** How a field is found in the next drawing of the page, or null. */
+function fieldKey(node) {
+  const attr = node.id ? 'id' : ['data-key', 'name'].find((a) => node.getAttribute(a));
+  if (!attr) return null;
+  const selector = `${node.localName}[${attr}="${CSS.escape(node.getAttribute(attr))}"]`;
+  return { selector, index: [...main.querySelectorAll(selector)].indexOf(node) };
+}
+
+/** The fields somebody has written in and not saved. */
+const unsaved = () => [...main.querySelectorAll(TEXTS)]
+  .filter((node) => drawn.has(node) && node.value !== drawn.get(node))
+  .map((node) => ({ key: fieldKey(node), was: drawn.get(node), value: node.value }))
+  .filter(({ key }) => key);
+
+/** Puts the writing back, unless what is stored under the field has changed meanwhile. */
+function keepWriting(fields) {
+  for (const { key, was, value } of fields) {
+    const node = main.querySelectorAll(key.selector)[key.index];
+    if (!node || drawn.get(node) !== was || node.value === value) continue;
+    node.value = value;
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+function restoreFocus(key, typed) {
+  const node = matching(key)[key.index];
+  if (node && node.localName !== 'h1') node.focus({ preventScroll: true });
+  if (!node || document.activeElement !== node) {
+    focusHeading();
+    return;
+  }
+  if (!typed) return;
+  if (node.value !== typed.value) {
+    node.value = typed.value;
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  node.setSelectionRange(typed.from, typed.to);
+}
+
+/** A link on Home can ask for one control of Settings: it is scrolled to and focused. */
+function jump(page) {
+  if (!ctx.jump || page !== 'settings/') return;
+  const node = main.querySelector(`[data-key="${ctx.jump}"]`);
+  ctx.jump = '';
+  if (!node) return;
+  (node.closest('.card') ?? node).scrollIntoView();
+  node.focus({ preventScroll: true });
 }
 
 let renderCount = 0;
 let shownRoute = null;
 
-async function render() {
+/** `unasked`: the redraw comes from a sync, not from something the user did. */
+async function render(unasked = false) {
   const turn = ++renderCount;
   // People who installed before the consent step existed are asked once too.
   const first = !ctx.state.settings.watchedSetupDone || needsConsent(ctx.state, ctx.watched);
   const route = first ? 'setup' : ctx.route();
-  const page = first ? route : `${route}/${ctx.param()}`;
-  const scroll = window.scrollY;
-  const focus = document.activeElement?.getAttribute?.('aria-label');
+  // Each step of the first run is a page of its own.
+  const page = first ? `${route}/${ctx.param()}/${ctx.setupStep}` : `${route}/${ctx.param()}`;
 
   let view;
   try {
@@ -181,16 +311,29 @@ async function render() {
   }
   if (turn !== renderCount) return;
 
+  // Read here, not before the view was made: the user may have moved on meanwhile.
+  const scroll = window.scrollY;
+  const held = focusKey(document.activeElement);
+  const typed = unasked && held ? typedIn(document.activeElement) : null;
+  const writing = unasked && page === shownRoute ? unsaved() : [];
+
   document.body.dataset.route = route;
   main.replaceChildren(view);
+  for (const node of main.querySelectorAll(TEXTS)) drawn.set(node, node.value);
+  keepWriting(writing);
   renderShell(TAB_OF[route] ?? route);
+  // A sheet or the lock cover has the focus, and keeps it.
+  const covered = !!document.querySelector('dialog[open]');
   if (page === shownRoute) {
     window.scrollTo(0, scroll);
-    if (focus) main.querySelector(`[aria-label="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+    if (held && !covered) restoreFocus(held, typed);
   } else {
     window.scrollTo(0, 0);
+    // Not when the app has only just been opened.
+    if (shownRoute !== null && !covered) focusHeading();
     shownRoute = page;
   }
+  if (!covered) jump(page);
 }
 
 /**
@@ -218,13 +361,19 @@ async function openLinked() {
   if (purchase && ctx.route() === 'purchases') editPurchase(ctx, purchase);
 }
 
+/** Resolves once what has been drawn is on the screen; a hidden page draws nothing and is not waited for. */
+const painted = () => new Promise((resolve) => {
+  requestAnimationFrame(() => setTimeout(resolve));
+  setTimeout(resolve, 100);
+});
+
 async function boot() {
+  // The same things are asked for again and again while the data stands still.
+  remember();
   setLocale();
   try {
     ctx.state = await loadState();
     setLocale(ctx.state.settings.language);
-    // Data from before subscriptions existed gets the category at once.
-    if (applySubscriptions(ctx.state)) await ctx.save();
     await refreshStatus();
     // Before anything else: the listener reads amounts in the home currency.
     await Spend.setHome({ currency: ctx.home() });
@@ -254,6 +403,13 @@ async function boot() {
   await render();
   // Not awaited: a slow hook must not hold back the first sync.
   for (const hook of onBoot) runHooks([hook], ctx);
+  // The first screen is shown before the history is gone through.
+  await painted();
+  // Data from before subscriptions existed gets the category at once, without waiting for rates.
+  if (applySubscriptions(ctx.state)) {
+    await ctx.save();
+    await render();
+  }
   ctx.sync();
   openLinked();
 }

@@ -3,7 +3,7 @@
 
 import { categorize, merchantKey } from './categories.js';
 import { convert, estimateRatesFor, rateFor, toHome, round2 } from './money.js';
-import { isoDate, clampTime } from './dates.js';
+import { isoDate, clampTime, timeOf } from './dates.js';
 import { applyRefund, mergeRefunds, settle } from './refunds.js';
 import { applyCash, priceCash, isFeeNotice } from './cash.js';
 import { similarity } from './import.js';
@@ -55,9 +55,10 @@ function repeatOf(candidate, state) {
   const shop = merchantKey(candidate.merchant);
   // Without a shop name there is too little to tell a repeat from a second purchase.
   if (!shop) return undefined;
-  return state.purchases.find((p) => p.kind !== 'refund' && p.source && p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))
-    && p.currency === candidate.currency && same(p.amount, candidate.amount)
-    && merchantKey(p.merchant) === shop && Math.abs(Date.parse(p.at) - at) <= REPEAT_MS);
+  // The amount first: it rules out nearly every purchase at once.
+  return state.purchases.find((p) => same(p.amount, candidate.amount) && p.currency === candidate.currency
+    && p.kind !== 'refund' && p.source && p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))
+    && merchantKey(p.merchant) === shop && Math.abs(timeOf(p.at) - at) <= REPEAT_MS);
 }
 
 /** 'equal' for the same amount, 'bank' when a home-currency amount matches a foreign one, else null. */
@@ -113,9 +114,10 @@ function findTwin(candidate, state) {
   const at = Date.parse(candidate.at);
   let best = null;
   for (const p of state.purchases) {
-    if (p === candidate || p.kind === 'refund' || !p.source || p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))) continue;
-    const gap = Math.abs(Date.parse(p.at) - at);
+    const gap = Math.abs(timeOf(p.at) - at);
+    // Far off in time first: it rules out nearly every purchase at once.
     if (gap > EQUAL_MS || (best && gap >= best.gap)) continue;
+    if (p === candidate || p.kind === 'refund' || !p.source || p.pkgs.some((pkg) => candidate.pkgs.includes(pkg))) continue;
     // Two real payments of one amount must not become one.
     if (gap > WINDOW_MS && !(p.pkgs.length === 1 && (isWalletApp(p.source) || isWalletApp(candidate.source)))) continue;
     const kind = match(p, candidate, state);

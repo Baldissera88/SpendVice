@@ -192,7 +192,7 @@ def new_phone(browser, url, sealed):
         state = stored(page)
         assert len(state["purchases"]) == 2 and not state["settings"].get("consent"), state["settings"]
         press(page, "Jeg accepterer, fortsæt")
-        press(page, "Færdig")
+        press(page, "Fortsæt uden automatisk registrering")
         page.wait_for_function("document.body.dataset.route === 'home'")
         expect(page.locator(".purchases li")).to_have_count(2)
         tab(page, PAGE)

@@ -329,6 +329,163 @@ public final class ParserCases {
         buy("Bank", "Køb 45 kr. i Byens Kiosk på Havnen", 45, "DKK", "Byens Kiosk på Havnen");
         buyAt("SEK", "Banken", "Köp 45 kr på Testhallen", 45, "SEK", "Testhallen");
         skip("Bank", "1 EUR = 7,46 DKK");
+        // A spending summary is no purchase: it would count everything twice.
+        skipAt("GBP", "Monzo", "You've spent £12.50 today");
+        skipAt("GBP", "Monzo", "You’ve spent £12.50 today");
+        skipAt("GBP", "Monzo", "You've spent £212.50 this week");
+        skipAt("GBP", "Monzo", "You have spent £812.50 this month");
+        skipAt("GBP", "Monzo", "You've spent £2,812.50 so far this year");
+        skipAt("GBP", "Monzo", "Today you've spent £12.50");
+        skipAt("GBP", "Monzo", "£450 spent in total");
+        skipAt("GBP", "Monzo", "Today's spending: £12.50");
+        buyAt("GBP", "Lunar", "You've spent £212.50 this week. That's less than last week.", 212.5, "GBP", "");
+        buyAt("GBP", "You've spent £12.50 today", "Open the app", 12.5, "GBP", "");
+        skipAt("GBP", "You've spent £12.50 today", "");
+        skipAt("DKK", "Eksempel Bank", "Du har brugt 450,00 kr. i dag");
+        skipAt("DKK", "Eksempel Bank", "Du har brugt 4.450,00 kr. denne måned");
+        skipAt("DKK", "Eksempel Bank", "Du har brugt 812 kr. i denne uge");
+        skipAt("DKK", "Eksempel Bank", "I år har du brugt 45.000 kr.");
+        skipAt("DKK", "Eksempel Bank", "Du har indtil videre brugt 450 kr.");
+        skipAt("DKK", "Eksempel Bank", "Du har brugt 450 kr. i alt");
+        skipAt("DKK", "Eksempel Bank", "Dagens forbrug: 450 kr.");
+        skipAt("SEK", "Banken", "Du har spenderat 450 kr idag");
+        skipAt("SEK", "Banken", "Du har använt 812 kr den här veckan");
+        skipAt("SEK", "Banken", "Du har spenderat 4 450 kr denna månad");
+        skipAt("SEK", "Banken", "Hittills har du spenderat 450 kr");
+        skipAt("SEK", "Banken", "Du har spenderat 450 kr totalt");
+        skipAt("NOK", "Banken", "Du har brukt 450 kr i dag");
+        skipAt("NOK", "Banken", "Du har brukt 812 kr denne uken");
+        skipAt("NOK", "Banken", "Du har brukt 4 450 kr denne måneden");
+        skipAt("NOK", "Banken", "Så langt har du brukt 450 kr");
+        skipAt("NOK", "Banken", "Du har brukt 450 kr totalt");
+        skipAt("EUR", "Beispiel Bank", "Du hast heute 45,00 € ausgegeben");
+        skipAt("EUR", "Beispiel Bank", "Du hast diese Woche 212,50 € ausgegeben");
+        skipAt("EUR", "Beispiel Bank", "Diesen Monat hast du 812,50 € ausgegeben");
+        skipAt("EUR", "Beispiel Bank", "Sie haben dieses Jahr 4.450,00 € ausgegeben");
+        skipAt("EUR", "Beispiel Bank", "Du hast insgesamt 450,00 € ausgegeben");
+        skipAt("EUR", "Beispiel Bank", "Ausgaben heute: 45,00 €");
+        skipAt("EUR", "Banco Ejemplo", "Has gastado 45,00 € hoy");
+        skipAt("EUR", "Banco Ejemplo", "Has gastado 212,50 € esta semana");
+        skipAt("EUR", "Banco Ejemplo", "Este mes has gastado 812,50 €");
+        skipAt("EUR", "Banco Ejemplo", "Llevas gastados 4.450,00 € este año");
+        skipAt("EUR", "Banco Ejemplo", "Has gastado 450,00 € en total");
+        skipAt("EUR", "Banque Exemple", "Vous avez dépensé 45,00 € aujourd'hui");
+        skipAt("EUR", "Banque Exemple", "Vous avez dépensé 212,50 € cette semaine");
+        skipAt("EUR", "Banque Exemple", "Ce mois-ci, vous avez dépensé 812,50 €");
+        skipAt("EUR", "Banque Exemple", "Tu as dépensé 4 450,00 € cette année");
+        skipAt("EUR", "Banque Exemple", "Vous avez dépensé 450,00 € au total");
+        skipAt("CNY", "示例银行", "您今天已消费¥45.00");
+        skipAt("CNY", "示例银行", "今日支出¥45.00");
+        skipAt("CNY", "示例银行", "本周累计消费212.50元");
+        buyAt("CNY", "示例银行", "您本月已消费人民币812.50元，点击查看", 812.5, "CNY", "");
+        skipAt("CNY", "示例银行", "您本月已消费人民币812.50元。");
+        skipAt("CNY", "示例银行", "今年您花了4450元");
+        skipAt("CNY", "示例银行", "共计支出¥450.00");
+        // A purchase that only contains a word for a period is still a purchase.
+        buyAt("GBP", "Monzo", "You've spent £5.00 at Example Shop", 5, "GBP", "Example Shop");
+        buyAt("GBP", "Monzo", "You've spent £5.00 at Example Shop today", 5, "GBP", "Example Shop");
+        buyAt("GBP", "Sample Bank", "Today you paid £5.00 at Example Shop", 5, "GBP", "Example Shop");
+        buyAt("GBP", "Example Shop", "£5.00 today", 5, "GBP", "Example Shop");
+        buyAt("GBP", "Sample Bank", "You spent £5.00 at Example Shop. You've spent £45.00 today", 5, "GBP", "Example Shop");
+        buyAt("DKK", "Eksempel Bank", "Today you paid 45,00 kr. at Eksempel Butik", 45, "DKK", "Eksempel Butik");
+        buyAt("DKK", "Eksempel Bank", "I dag har du brugt 45,00 kr. hos Eksempel Butik", 45, "DKK", "Eksempel Butik");
+        buyAt("DKK", "Eksempel Bank", "Du har brugt 45,00 kr. i dag hos Eksempel Butik", 45, "DKK", "Eksempel Butik");
+        buyAt("DKK", "Eksempel Butik", "45,00 kr. i alt", 45, "DKK", "Eksempel Butik");
+        buyAt("SEK", "Banken", "Idag: kortköp 99,00 kr hos Exempel Butik", 99, "SEK", "Exempel Butik");
+        buyAt("SEK", "Banken", "Idag har du spenderat 99 kr på Exempel Butik", 99, "SEK", "Exempel Butik");
+        buyAt("SEK", "Exempel Butik", "99,00 kr totalt", 99, "SEK", "Exempel Butik");
+        buyAt("NOK", "Banken", "I dag har du brukt 99 kr hos Eksempel Butikk", 99, "NOK", "Eksempel Butikk");
+        buyAt("NOK", "Banken", "Denne uken betalte du 99 kr hos Eksempel Butikk", 99, "NOK", "Eksempel Butikk");
+        buyAt("NOK", "Eksempel Butikk", "99,00 kr i dag", 99, "NOK", "Eksempel Butikk");
+        buyAt("EUR", "Beispiel Bank", "Heute hast du 45,00 € ausgegeben bei Beispiel Laden", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Beispiel Bank", "Heute: Zahlung von 45,00 € bei Beispiel Laden", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Beispiel Laden", "45,00 € insgesamt", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Banco Ejemplo", "Hoy has gastado 45,00 € en Tienda Ejemplo", 45, "EUR", "Tienda Ejemplo");
+        buyAt("EUR", "Banco Ejemplo", "Este mes: pago de 45,00 € en Tienda Ejemplo", 45, "EUR", "Tienda Ejemplo");
+        buyAt("EUR", "Tienda Ejemplo", "45,00 € en total", 45, "EUR", "Tienda Ejemplo");
+        buyAt("EUR", "Banque Exemple", "Aujourd'hui, vous avez dépensé 45,00 € chez Boutique Exemple", 45, "EUR", "Boutique Exemple");
+        buyAt("EUR", "Banque Exemple", "Cette semaine : paiement de 45,00 € chez Boutique Exemple", 45, "EUR", "Boutique Exemple");
+        buyAt("EUR", "Boutique Exemple", "45,00 € au total", 45, "EUR", "Boutique Exemple");
+        buyAt("CNY", "示例银行", "您今天消费45.00元", 45, "CNY", "");
+        buyAt("CNY", "示例银行", "今日在示例商店消费45.00元", 45, "CNY", "示例商店");
+        buyAt("CNY", "示例银行", "本月第3笔: 在示例商店支出45.00元", 45, "CNY", "示例商店");
+        // A period word or a German verb after the shop is not part of its name.
+        buyAt("GBP", "Sample Bank", "You paid £45.00 at Example Shop today", 45, "GBP", "Example Shop");
+        buyAt("GBP", "Sample Bank", "You paid £45.00 at Example Shop this month", 45, "GBP", "Example Shop");
+        buyAt("DKK", "Sample Bank", "You paid 45,00 kr. at Eksempel Butik today", 45, "DKK", "Eksempel Butik");
+        buyAt("DKK", "Sample Bank", "Du har betalt 45,00 kr. hos Eksempel Butik i dag", 45, "DKK", "Eksempel Butik");
+        buyAt("DKK", "Sample Bank", "Du har brugt 45,00 kr. hos Eksempel Butik denne måned", 45, "DKK", "Eksempel Butik");
+        buyAt("SEK", "Sample Bank", "Du har betalat 45,00 kr hos Exempel Butik idag", 45, "SEK", "Exempel Butik");
+        buyAt("SEK", "Sample Bank", "Kortköp 45,00 kr hos Exempel Butik denna vecka", 45, "SEK", "Exempel Butik");
+        buyAt("NOK", "Sample Bank", "Du betalte 45 kr hos Eksempel Butikk i dag", 45, "NOK", "Eksempel Butikk");
+        buyAt("NOK", "Sample Bank", "Du betalte 45 kr hos Eksempel Butikk denne uken", 45, "NOK", "Eksempel Butikk");
+        buyAt("EUR", "Sample Bank", "Zahlung von 45,00 € bei Beispiel Laden heute", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "Zahlung von 45,00 € bei Beispiel Laden diese Woche", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "Zahlung von 45,00 € bei Beispiel Laden diesen Monat", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en Tienda Ejemplo hoy", 45, "EUR", "Tienda Ejemplo");
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en Tienda Ejemplo este mes", 45, "EUR", "Tienda Ejemplo");
+        buyAt("EUR", "Sample Bank", "Paiement de 45,00 € chez Boutique Exemple aujourd'hui", 45, "EUR", "Boutique Exemple");
+        buyAt("EUR", "Sample Bank", "Paiement de 45,00 € chez Boutique Exemple cette semaine", 45, "EUR", "Boutique Exemple");
+        buyAt("CNY", "Sample Bank", "在示例商店今天消费45.00元", 45, "CNY", "示例商店");
+        buyAt("CNY", "Sample Bank", "商户: 示例商店 今日, 消费45.00元", 45, "CNY", "示例商店");
+        buyAt("EUR", "Sample Bank", "Du hast 45,00 € bei Beispiel Laden ausgegeben", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "45,00 € wurden bei Beispiel Laden abgebucht", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "Du hast 45,00 € bei Beispiel Laden heute ausgegeben", 45, "EUR", "Beispiel Laden");
+        buyAt("EUR", "Sample Bank", "Du hast 45,00 € bei Beispiel Laden bezahlt", 45, "EUR", "Beispiel Laden");
+        // Such a word inside a name, or as the whole name, stays.
+        buyAt("GBP", "Sample Bank", "You paid £45.00 at Today Cafe", 45, "GBP", "Today Cafe");
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en Hoy Bar", 45, "EUR", "Hoy Bar");
+        buyAt("EUR", "Sample Bank", "Zahlung von 45,00 € bei Heute Markt", 45, "EUR", "Heute Markt");
+        buyAt("GBP", "Sample Bank", "You paid £45.00 at Example Today", 45, "GBP", "Example Today");
+        buyAt("GBP", "Sample Bank", "You paid £45.00 at Today", 45, "GBP", "Today");
+        buyAt("DKK", "Sample Bank", "Du har betalt 45 kr. hos I Dag", 45, "DKK", "I Dag");
+        // The title may be the shop, and so may text beside the sentence.
+        buyAt("DKK", "Eksempel Marked", "Du har brugt 45 kr. i dag", 45, "DKK", "Eksempel Marked");
+        skipAt("DKK", "Sample Bank", "Du har brugt 45 kr. i dag");
+        buyAt("DKK", "Eksempel Marked", "45,00 kr. brugt i dag", 45, "DKK", "Eksempel Marked");
+        skipAt("DKK", "Sample Bank", "45,00 kr. brugt i dag");
+        buyAt("DKK", "Eksempel Marked", "I dag har du brugt 45 kr", 45, "DKK", "Eksempel Marked");
+        skipAt("DKK", "Sample Bank", "I dag har du brugt 45 kr");
+        buyAt("DKK", "EKSEMPEL 1000", "Du har brugt 45,00 kr. i dag", 45, "DKK", "EKSEMPEL 1000");
+        skipAt("DKK", "Sample Bank", "Du har brugt 45,00 kr. i dag");
+        buyAt("GBP", "9-Hjørnet", "You spent £4.50 today", 4.5, "GBP", "9-Hjørnet");
+        skipAt("GBP", "Sample Bank", "You spent £4.50 today");
+        buyAt("GBP", "Sample A Manger", "You spent £4.50 today.", 4.5, "GBP", "Sample A Manger");
+        skipAt("GBP", "Sample Bank", "You spent £4.50 today.");
+        buyAt("GBP", "Sampleco", "£12.50 spent today", 12.5, "GBP", "Sampleco");
+        skipAt("GBP", "Sample Bank", "£12.50 spent today");
+        buyAt("EUR", "Beispiel Laden", "Du hast heute 12,50 € ausgegeben", 12.5, "EUR", "Beispiel Laden");
+        skipAt("EUR", "Sample Bank", "Du hast heute 12,50 € ausgegeben");
+        buyAt("EUR", "Tienda Ejemplo", "Has gastado 12,50 € hoy", 12.5, "EUR", "Tienda Ejemplo");
+        skipAt("EUR", "Sample Bank", "Has gastado 12,50 € hoy");
+        buyAt("EUR", "Boutique Exemple", "Vous avez dépensé 12,50 € aujourd'hui", 12.5, "EUR", "Boutique Exemple");
+        skipAt("EUR", "Sample Bank", "Vous avez dépensé 12,50 € aujourd'hui");
+        buyAt("SEK", "EXA", "Du har spenderat 45 kr idag", 45, "SEK", "EXA");
+        skipAt("SEK", "Sample Bank", "Du har spenderat 45 kr idag");
+        buyAt("NOK", "Eksempelet", "Du har brukt 45 kr i dag", 45, "NOK", "Eksempelet");
+        skipAt("NOK", "Sample Bank", "Du har brukt 45 kr i dag");
+        buyAt("CNY", "示例咖啡", "今日支出45.00元", 45, "CNY", "示例咖啡");
+        skipAt("CNY", "Sample Bank", "今日支出45.00元");
+        buyAt("GBP", "Lunar", "You spent £4.50 today - Sample", 4.5, "GBP", "");
+        buyAt("GBP", "Lunar", "£4.50 spent today. Sampleco", 4.5, "GBP", "");
+        buyAt("GBP", "Lunar", "You spent £4.50 today · Sampleco", 4.5, "GBP", "");
+        skipAt("GBP", "Monzo", "You spent £4.50 today");
+        skipAt("GBP", "Starling", "You spent £4.50 today");
+        skipAt("GBP", "Boursorama", "You spent £4.50 today");
+        skipAt("GBP", "Swedbank", "You spent £4.50 today");
+        skipAt("GBP", "DKB", "You spent £4.50 today");
+        skipAt("GBP", "支付宝", "You spent £4.50 today");
+        skipAt("GBP", "微信支付", "You spent £4.50 today");
+        skipAt("GBP", "Revolut", "You spent £4.50 today");
+        skipAt("GBP", "Lunar", "You've spent £5 at least this week");
+        skipAt("GBP", "Lunar", "You've spent £5 at most today");
+        buyAt("GBP", "Sampleco", "You've spent £5 at least this week", 5, "GBP", "Sampleco");
+        buyAt("GBP", "Lunar", "You paid £5.00 at All Examples", 5, "GBP", "All Examples");
+        // A name that may really end in such a word.
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en bar hoy", 45, "EUR", "bar hoy");
+        buyAt("CNY", "示例银行", "消费45.00元 商户: 便利店今日", 45, "CNY", "便利店今日");
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en Panaderia Ejemplo hoy", 45, "EUR", "Panaderia Ejemplo");
+        buyAt("EUR", "Sample Bank", "Pago de 45,00 € en el horno hoy", 45, "EUR", "el horno");
     }
 
     static {
@@ -419,6 +576,13 @@ public final class ParserCases {
     /** One line per failing case; empty when everything passes. */
     public static List<String> failures() {
         List<String> out = new ArrayList<>();
+        // The app's own name is no shop.
+        if (PurchaseParser.parse("Samplepay Plus", "You spent £4.50 today", "GBP", "Samplepay Plus") != null) {
+            out.add("summary titled with the app's name was read");
+        }
+        if (PurchaseParser.parse("Sampleco", "You spent £4.50 today", "GBP", "Samplepay Plus") == null) {
+            out.add("purchase titled with a shop was dropped");
+        }
         for (Case c : CASES) {
             PurchaseParser.Parsed p = PurchaseParser.parse(c.title, c.text, c.home);
             boolean ok = c.currency == null

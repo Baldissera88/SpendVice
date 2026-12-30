@@ -4,13 +4,14 @@ import { h, select, dateText, icon, emptyState } from '../ui.js';
 import { CATEGORIES, categoryName } from '../categories.js';
 import { t, tn } from '../i18n/index.js';
 import { monthOf, monthName, isoDate, daysAgo } from '../dates.js';
-import { byDay, sum, inMonth, inTrip } from '../totals.js';
+import { groupByDay, dayOfGroup, sum, inMonth, inTrip } from '../totals.js';
 import { purchaseRow, pendingNote, addButton, markFresh } from './common.js';
 import { unmatchedSection } from './refund-parts.js';
 import { editPurchase } from './edit.js';
 
 // Long lists are drawn a piece at a time.
-const CHUNK = 100;
+// Little enough that drawing it keeps up with typing; more follows as the end comes into sight.
+const CHUNK = 40;
 // How far the list has been drawn, so that a redraw does not lose the place.
 let drawn = { key: '', count: CHUNK };
 
@@ -49,15 +50,16 @@ export function purchases(ctx) {
 
     const key = [filter.month, filter.trip, filter.category, needle].join('|');
     if (drawn.key !== key) drawn = { key, count: CHUNK };
-    const days = byDay(list);
+    // A day is only summed when it is drawn.
+    const days = groupByDay(list);
     let next = 0;
     let rows = 0;
     const box = h('div');
     const more = h('button', { type: 'button', class: 'btn big more' }, t('purchases.more'));
     const fill = (until) => {
       while (next < days.length && rows < until) {
-        rows += days[next].items.length;
-        box.append(daySection(ctx, days[next++]));
+        rows += days[next][1].length;
+        box.append(daySection(ctx, dayOfGroup(days[next++])));
       }
       more.hidden = next >= days.length;
     };

@@ -1,7 +1,7 @@
 SpendVice notiert, was du bezahlst, damit du es nicht tun musst. Wenn eine von dir ausgewählte Wallet- oder Banking-App eine Zahlung meldet, liest SpendVice Händler und Betrag und speichert den Kauf. Kein Bank-Login, kein SpendVice-Konto, kein Server.
 
 DEINE WÄHRUNG
-Wähle deine Heimatwährung. Käufe in anderen Währungen werden mit dem Referenzkurs der Europäischen Zentralbank des Tages umgerechnet, auf Wunsch zuzüglich Fremdwährungsgebühr. Nennt deine Bank den tatsächlich abgebuchten Betrag, gilt dieser.
+Wähle deine Heimatwährung. Käufe in anderen Währungen werden mit dem Kurs der Europäischen Zentralbank (EZB) des Tages umgerechnet, auf Wunsch zuzüglich Fremdwährungsgebühr. Nennt deine Bank den tatsächlich abgebuchten Betrag, gilt dieser.
 
 REISEMODUS
 Gib einer Reise Zeitraum und Budget. Sieh, was du heute ausgegeben hast, was pro Tag übrig ist, welchen Kurs deine Bank wirklich berechnet hat, und nutze den Schnellrechner.
@@ -18,7 +18,7 @@ Die letzte Woche im Vergleich zu den Wochen davor, größter Einkauf, wichtigste
 AUSSERDEM
 • Kategorien, die sich deine Wahl merken
 • Monats- und Reisebudgets mit Warnungen
-• Bargeld-Portemonnaie: Abhebungen zählen nicht als Ausgaben, und du kannst nachzählen
+• Bargeld: Abhebungen zählen nicht als Ausgaben, und du kannst nachzählen
 • Käufe über eine Schnelleinstellungs-Kachel oder durch langes Drücken aufs App-Symbol erfassen
 • Erinnerung, bevor ein Abo erneut abgebucht wird (Pro)
 • Ausgabenziele und Jahresrückblick (Pro)
@@ -28,6 +28,7 @@ AUSSERDEM
 • Import von Kontoauszügen aus einer CSV-Datei (Pro)
 • Belegmitteilungen und ein Widget für den Startbildschirm (Widget in Pro)
 • Automatische tägliche Sicherung in einen Ordner deiner Wahl, auf Wunsch mit Passphrase
+• App-Sperre mit der Bildschirmsperre deines Handys, Screenshots auf Wunsch blockiert
 
 DATENSCHUTZ
 Deine Käufe werden auf deinem Handy gespeichert. Der eigene Code der App fragt nur bei einem Wechselkursdienst (api.frankfurter.dev) an, mit Datum und Währungscode. Kein Tracking, keine Werbung. Die Abrechnungsbibliothek von Google Play, die beim Öffnen der Pro-Seite genutzt wird, kann eigene Diagnosedaten an Google senden. Dateien verlassen das Handy, wenn du sie teilst oder wenn eine andere App den gewählten Sicherungsordner synchronisiert.
@@ -39,11 +40,11 @@ GUT ZU WISSEN
 • Erfasst werden nur Käufe, die eine Mitteilung auslösen. Bargeld und stille Kartenzahlungen trägst du selbst ein.
 • Banken formulieren Mitteilungen je nach Land anders. Nicht erkannte werden in der App angezeigt.
 • Umgerechnete Beträge sind Schätzungen, sofern die Bank den abgebuchten Betrag nicht nennt.
-• Für manche Währungen gibt es keinen Referenzkurs. Diese Beträge gibst du selbst ein.
+• Für manche Währungen gibt es keinen EZB-Kurs. Diese Beträge gibst du selbst ein.
 • Nur für Android.
 
 KOSTENLOS UND PRO
-Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine aktive Reise, Monatsbudget, Bargeld-Portemonnaie und schnelles Erfassen.
+Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine Reise gleichzeitig, Monatsbudget, Bargeld und schnelles Erfassen.
 Pro: unbegrenzte Reisen, Kostenteilung, Abos, Wochenrückblick, CSV-Export, Budgetwarnungen. Pro enthält außerdem den Kontoauszugsimport und das Widget, Erinnerungen an Verlängerungen, Ausgabenziele und den Jahresrückblick.
 Im Early Access sind alle Pro-Funktionen freigeschaltet und die App nimmt keine Zahlung an.
 

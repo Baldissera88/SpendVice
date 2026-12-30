@@ -64,11 +64,24 @@ const PATTERNS = Object.entries(RULES).map(([id, words]) => [id,
 
 export const merchantKey = (merchant) => String(merchant || '').trim().toLowerCase();
 
+// Which rule a name matches depends on the name alone, and the same names come back again and again.
+const matched = new Map();
+
+function byRule(key) {
+  let id = matched.get(key);
+  if (id === undefined) {
+    id = PATTERNS.find(([, pattern]) => pattern.test(key))?.[0] ?? null;
+    if (matched.size >= 20_000) matched.clear();
+    matched.set(key, id);
+  }
+  return id;
+}
+
 /** The user's own choice for a merchant wins over the rules. */
 export function categorize(merchant, source = null, remembered = {}) {
   const key = merchantKey(merchant);
   if (key && Object.hasOwn(remembered, key)) return remembered[key];
-  const hit = PATTERNS.find(([, pattern]) => pattern.test(key));
-  if (hit) return hit[0];
+  const hit = byRule(key);
+  if (hit) return hit;
   return /mobilepay|swish|vipps|venmo|bizum/i.test(`${source?.pkg || ''} ${source?.label || ''}`) ? 'transfer' : 'other';
 }

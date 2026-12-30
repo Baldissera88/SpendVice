@@ -26,7 +26,7 @@ export default {
   'subs.ignored.other': '{n} comercios que has excluido',
   'subs.restore': 'Volver a contar',
   'subs.emptyTitle': 'Aún no se han encontrado suscripciones',
-  'subs.emptyText': 'Aparecen aquí solas cuando un mismo comercio cobra más o menos el mismo importe a intervalos regulares: desde el segundo mes, trimestre o año, o la tercera semana. Los comercios que visitas por costumbre, como supermercados y cafés, necesitan un cargo más.',
+  'subs.emptyText': 'Aparecen cuando un mismo comercio te ha cobrado varias veces a intervalos regulares.',
   'subs.emptyManual': '¿Ya conoces alguna? Abre la compra y elige “Marcar como suscripción”.',
   'subs.isPart': 'Cuenta como suscripción ({cadence}).',
   'subs.mark': 'Marcar como suscripción',

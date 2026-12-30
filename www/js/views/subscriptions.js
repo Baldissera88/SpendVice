@@ -8,7 +8,7 @@ import {
   CADENCES, findSubscriptions, subscriptionTotals, ignoredShops, ignoreShop, restoreShop,
   confirmSubscription, applySubscriptions,
 } from '../subscriptions.js';
-import { backLink } from './common.js';
+import { backLink, figureSize } from './common.js';
 import { reminderSection, reminderToggle } from './reminders.js';
 
 const day = (date) => fmtDate(date, date.slice(0, 4) === isoDate().slice(0, 4)
@@ -58,7 +58,7 @@ function summary(ctx, subs) {
   const totals = subscriptionTotals(subs);
   return h('section', { class: 'slip sub-total' },
     h('p', { class: 'label-line' }, t('subs.perMonth')),
-    h('p', { class: 'figure numbers' }, ctx.money(totals.monthly)),
+    h('p', { class: `figure numbers${figureSize(ctx.money(totals.monthly))}` }, ctx.money(totals.monthly)),
     h('p', { class: 'muted' }, `${t('subs.aYear', { amount: ctx.money(totals.yearly) })} · ${tn('subs.active', totals.count)}`),
     totals.missing ? h('p', { class: 'muted small' }, tn('subs.missing', totals.missing)) : null);
 }

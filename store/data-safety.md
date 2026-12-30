@@ -1,6 +1,6 @@
 # Play Console: Data safety form
 
-Proposed answers for SpendVice 2.2, derived from the code. The wording of the form and of the definitions changes; **check every point against the current Play Console and help pages at submission.**
+Proposed answers for SpendVice 2.3, derived from the code. The wording of the form and of the definitions changes; **check every point against the current Play Console and help pages at submission.**
 
 Source consulted on 28 December 2026 (read as an automated summary of a stored copy, so re-read the live page): [Provide information for Google Play's Data safety section](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en). As understood from it:
 
@@ -14,23 +14,24 @@ Source consulted on 28 December 2026 (read as an automated summary of a stored c
 | Data | Where it goes |
 | --- | --- |
 | Notification title and text from picked apps | Read and stored on the device only |
-| Purchases, refunds, trips, budgets, settings, time of consent | Stored on the device only |
-| Taught formats, with the one notification title and text each was made from | Stored on the device; included in backup files. A shared format file holds only the pattern |
+| Purchases, money back, trips, budgets, settings, time of consent | Stored on the device only |
+| Message types you've taught, with the one notification title and text each was made from | Stored on the device; included in backup files. A shared message type file holds only the pattern |
 | Imported bank statements | Read on the device; the file is not stored. The purchases, file name and column choices are kept, also in backups |
 | Companion names, splits, settlements | Stored on the device; included in backup files |
 | Names of installed launcher apps (app picker) | Read on the device; only the picked package names are stored |
 | Receipt notifications | Shown on the device with amount and shop, possibly on the lock screen |
 | Home screen widget | Totals, and during a trip its name and what is left today, on the home screen; amounts can be hidden |
 | Automatic backup | Off until the user chooses a folder; then written there, encrypted only with a passphrase. Another app that syncs the folder can copy the files off the device |
-| Cash withdrawals, the cash wallet, goals | Recognised and stored on the device; included in backup files |
+| Cash withdrawals, cash, goals | Recognised and stored on the device; included in backup files |
 | Renewal reminders | The list of planned reminders (subscription name and price) is stored on the device; the notifications can be read on the lock screen unless the phone hides sensitive content |
+| App lock and screen privacy | Android checks the fingerprint, face, PIN or pattern; biometric data is neither collected nor accessible to the app. Only the chosen lock and screen privacy settings are kept, on the device, and they are not in backup files |
 | Quick Settings tile and launcher shortcuts | Show no purchase data; a locked phone must be unlocked first |
 | Year in review summary | Android share sheet, only when the user starts it; shop names only if ticked, trip names never |
 | Rate request to `api.frankfurter.dev` | Date (or `latest`) and home currency code. The server also sees the IP address and ordinary HTTP headers |
 | Google Play Billing Library | When the Pro page is opened, the app asks Google Play on the device for the product and price. The library may send its own diagnostics to Google |
-| CSV, backup, trip summary, balance text, format file | Android share sheet, only when the user starts it |
+| CSV, backup, trip summary, balance text, message type file | Android share sheet, only when the user starts it |
 
-The app declares `INTERNET`, `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` (to set the next renewal reminder again after a restart or an update; nothing is read or sent), plus the notification listener service and the Quick Settings tile service. The billing library adds `com.android.vending.BILLING`, and its own manifest may add more: check the merged manifest of the built app. There is no analytics, advertising or crash-reporting SDK of the app's own; the billing library is the one third-party SDK that talks to Google. `allowBackup` is `false`. The only network request in `www/` is the one in `js/rates.js`, and the content security policy limits the web part to the app itself and `api.frankfurter.dev`. The app's own native code makes no network calls.
+The app declares `INTERNET`, `USE_BIOMETRIC` (for the app lock; a normal permission, so Android shows no prompt for it), `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` (to set the next renewal reminder again after a restart or an update; nothing is read or sent), plus the notification listener service and the Quick Settings tile service. The billing library adds `com.android.vending.BILLING`, and its own manifest may add more: check the merged manifest of the built app. There is no analytics, advertising or crash-reporting SDK of the app's own; the billing library is the one third-party SDK that talks to Google. `allowBackup` is `false`. The only network request in `www/` is the one in `js/rates.js`, and the content security policy limits the web part to the app itself and `api.frankfurter.dev`. The app's own native code makes no network calls.
 
 ## Proposed answers
 

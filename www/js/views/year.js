@@ -7,7 +7,7 @@ import { isoDate, monthName } from '../dates.js';
 import { can, proLock, requirePro } from '../pro.js';
 import { yearReview, yearsWithData, offeredYear, parseYear } from '../year.js';
 import { shareText } from './travel.js';
-import { backLink, catGlyph, pendingNote } from './common.js';
+import { backLink, catGlyph, pendingNote, figureSize, shareOf, feeMatters } from './common.js';
 
 const percent = (ratio) => fmtNumber(ratio, { style: 'percent', maximumFractionDigits: 0 });
 const longDay = (date) => fmtDate(date, { day: 'numeric', month: 'long' });
@@ -34,7 +34,7 @@ function hero(ctx, r) {
   const total = ctx.money(r.total);
   return h('section', { class: 'slip year-hero' },
     h('span', { class: 'label-line' }, t(r.ongoing ? 'year.spentSoFar' : 'year.spent', { year: String(r.year) })),
-    h('strong', { class: `hero-number${total.length > 11 ? ' wide' : ''}`, id: 'year-total' }, total),
+    h('strong', { class: `hero-number${figureSize(total)}`, id: 'year-total' }, total),
     h('p', { class: 'year-sub' }, `${tn('common.purchases', r.count)} · ${t('year.perDay', { amount: ctx.money(r.perDay) })}`),
     r.previous ? h('p', { class: 'year-compare' }, comparedText(ctx, r.previous)) : null,
     coverage(r).length ? h('p', { class: 'year-coverage' }, coverage(r).join(' ')) : null);
@@ -58,16 +58,37 @@ function monthCard(ctx, r) {
   const best = r.months.reduce((a, m) => (m.total > a.total ? m : a), r.months[0]);
   const text = (m) => t('common.pair', { label: monthName(m.month), value: m.covered ? ctx.money(m.total) : t('year.noData') });
   const readout = h('p', { class: 'small year-readout', 'aria-live': 'polite' }, t('year.biggestMonth', { month: monthName(best.month, { month: 'long' }), amount: ctx.money(best.total) }));
+  // Stepping starts from the month the text under the chart is about.
+  let at = r.months.indexOf(best);
+  const step = (by, sign, label) => h('button', {
+    type: 'button', class: 'btn ux-step', 'aria-label': label, onclick: () => show(at + by),
+  }, sign);
+  const prev = step(-1, '‹', t('ux.month.prev'));
+  const next = step(1, '›', t('ux.month.next'));
+  function ends() {
+    prev.disabled = at <= 0;
+    next.disabled = at >= r.months.length - 1;
+  }
+  function show(i) {
+    const pressed = document.activeElement;
+    at = Math.max(0, Math.min(i, r.months.length - 1));
+    columns.forEach((node, n) => node.classList.toggle('ux-selected', n === at));
+    readout.textContent = text(r.months[at]);
+    ends();
+    // A button that has just been switched off would drop the focus.
+    if (pressed === prev && prev.disabled) next.focus();
+    if (pressed === next && next.disabled) prev.focus();
+  }
+  ends();
   const columns = r.months.map((m, i) => {
     const centre = slot * i + slot / 2;
     const size = m.total > 0 ? Math.max(2, (m.total / max) * (base - top)) : 0;
     const anchor = i < 2 ? 'start' : i > 9 ? 'end' : 'middle';
     const x = anchor === 'start' ? centre - thick / 2 : anchor === 'end' ? centre + thick / 2 : centre;
-    const show = () => { readout.textContent = text(m); };
     return h('g', {
       class: `year-month${m === best ? ' best' : ''}${m.covered ? '' : ' outside'}`, role: 'button', tabindex: '0',
-      'aria-label': text(m), onclick: show,
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } },
+      'aria-label': text(m), onclick: () => show(i),
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(i); } },
     },
     h('rect', { class: 'hit', x: slot * i, y: 0, width: slot, height }),
     size ? h('path', { d: column(centre - thick / 2, thick, size) })
@@ -77,9 +98,17 @@ function monthCard(ctx, r) {
   });
   return h('section', { class: 'card' },
     h('h2', {}, t('year.months')),
-    h('svg', { class: 'year-chart', viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': t('year.months') },
+    h('svg', {
+      class: 'year-chart', viewBox: `0 0 ${width} ${height}`, role: 'group', 'aria-label': t('year.months'),
+      onkeydown: (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        show(at + (e.key === 'ArrowLeft' ? -1 : 1));
+        columns[at].focus();
+      },
+    },
       h('line', { class: 'axis', x1: 0, x2: width, y1: base + 0.5, y2: base + 0.5 }), columns),
-    readout);
+    h('div', { class: 'ux-stepper' }, prev, readout, next));
 }
 
 function categoryCard(ctx, r) {
@@ -89,7 +118,7 @@ function categoryCard(ctx, r) {
     h('ul', { class: 'year-list' }, r.categories.map((c) => h('li', {},
       catGlyph(c.id),
       h('span', { class: 'year-name' }, categoryName(c.id)),
-      h('span', { class: 'year-figure numbers' }, h('strong', {}, ctx.money(c.total)), h('small', {}, percent(c.share))),
+      h('span', { class: 'year-figure numbers' }, h('strong', {}, ctx.money(c.total)), h('small', {}, shareOf(c.share))),
       bar(c.total, r.categories[0].total)))));
 }
 
@@ -123,13 +152,13 @@ function facts(ctx, r) {
       `${ctx.money(r.topDay.total)} · ${tn('common.purchases', r.topDay.count)}`]);
   }
   if (r.subscriptions) rows.push([t('year.subs'), ctx.money(r.subscriptions.total), tn('year.subsShops', r.subscriptions.shops)]);
-  if (r.fees) {
+  if (r.fees && feeMatters(r.fees.pct)) {
     const saved = r.fees.fee < 0;
     rows.push([t(saved ? 'year.feeSaved' : 'year.fees'), ctx.money(Math.abs(r.fees.fee)),
       [tn('year.feeOn', r.fees.count), r.fees.unknown ? tn('year.feeUnknown', r.fees.unknown) : null].filter(Boolean).join(' · ')]);
   }
   if (r.refunds) rows.push([t('year.refunds'), ctx.money(r.refunds.total), tn('year.refundCount', r.refunds.count)]);
-  if (r.cash) rows.push([t('year.cash'), percent(r.cash.share), ctx.money(r.cash.total)]);
+  if (r.cash) rows.push([t('year.cash'), shareOf(r.cash.share), ctx.money(r.cash.total)]);
   return rows;
 }
 
@@ -163,7 +192,7 @@ export function yearText(ctx, r, { shops = false } = {}) {
     t('year.perDay', { amount: ctx.money(r.perDay) })];
   if (r.previous) lines.push(comparedText(ctx, r.previous));
   if (r.categories.length) {
-    lines.push('', t('year.categories'), ...r.categories.map((c) => `• ${pair(categoryName(c.id), `${ctx.money(c.total)} (${percent(c.share)})`)}`));
+    lines.push('', t('year.categories'), ...r.categories.map((c) => `• ${pair(categoryName(c.id), `${ctx.money(c.total)} (${shareOf(c.share)})`)}`));
   }
   if (shops && r.shops.byAmount.length) {
     lines.push('', t('year.shops'), ...r.shops.byAmount.map((s) => `• ${pair(s.name, `${ctx.money(s.total)} (${tn('year.visits', s.visits)})`)}`));

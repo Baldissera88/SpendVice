@@ -1,7 +1,7 @@
 SpendVice apunta lo que pagas para que no tengas que hacerlo. Cuando una app de pagos o de tu banco que hayas elegido muestra un aviso de pago, SpendVice lee el comercio y el importe y guarda la compra. Sin acceso a tu banco, sin cuenta de SpendVice y sin servidor.
 
 TU MONEDA
-Elige tu moneda principal. Las compras en otras divisas se convierten con el tipo de referencia del día del Banco Central Europeo, más una comisión opcional. Si tu banco indica el importe realmente cobrado, se usa esa cifra.
+Elige tu moneda principal. Las compras en otras divisas se convierten con el tipo del día del Banco Central Europeo (BCE), más una comisión opcional. Si tu banco indica el importe realmente cobrado, se usa esa cifra.
 
 MODO VIAJE
 Pon fechas y presupuesto a un viaje. Mira lo gastado hoy, lo que queda por día, el cambio que te aplicó de verdad el banco y usa el conversor rápido.
@@ -18,7 +18,7 @@ La semana pasada frente a las anteriores, tu compra más grande, las categorías
 ADEMÁS
 • Categorías que recuerdan tu elección
 • Presupuestos mensuales y de viaje con avisos
-• Cartera de efectivo: las retiradas no cuentan como gasto y puedes contar lo que queda
+• Efectivo: las retiradas no cuentan como gasto y puedes contar lo que queda
 • Añade una compra desde los ajustes rápidos o manteniendo pulsado el icono
 • Aviso antes de que se renueve una suscripción (Pro)
 • Objetivos de gasto y resumen del año (Pro)
@@ -28,6 +28,7 @@ ADEMÁS
 • Importación de extractos bancarios desde un archivo CSV (Pro)
 • Avisos de recibo y un widget para la pantalla de inicio (widget en Pro)
 • Copia de seguridad diaria y automática en la carpeta que elijas, con frase de contraseña opcional
+• Bloqueo de la app con el de tu pantalla, y opción de impedir capturas
 
 PRIVACIDAD
 Tus compras se guardan en el móvil. El código propio de la app solo hace peticiones a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Sin analítica ni anuncios. La biblioteca de facturación de Google Play, que se usa al abrir la página Pro, puede enviar a Google sus propios datos de diagnóstico. Los archivos salen del móvil cuando los compartes o si otra app sincroniza la carpeta de copias que hayas elegido.
@@ -39,11 +40,11 @@ CONVIENE SABER
 • Solo se registran las compras que generan un aviso. El efectivo y los pagos sin aviso los añades tú.
 • Cada banco redacta sus avisos de forma distinta según el país. Los que no se reconocen aparecen en la app.
 • Los importes convertidos son estimaciones salvo que el banco indique el cargo.
-• Algunas monedas no tienen tipo de referencia; escribe tú esos importes.
+• Algunas monedas no tienen tipo del BCE; escribe tú esos importes.
 • Solo para Android.
 
 GRATIS Y PRO
-Gratis: registro automático, conversión, categorías, un viaje activo, presupuesto mensual, cartera de efectivo y anotación rápida.
+Gratis: registro automático, conversión, categorías, un viaje a la vez, presupuesto mensual, efectivo y anotación rápida.
 Pro: viajes ilimitados, gastos compartidos, suscripciones, resumen semanal, exportación CSV y avisos de presupuesto. Pro incluye además la importación de extractos y el widget, los avisos de renovación, los objetivos de gasto y el resumen del año.
 Durante el acceso anticipado todo Pro está desbloqueado y la app no cobra nada.
 

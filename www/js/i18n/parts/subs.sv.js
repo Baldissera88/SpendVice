@@ -27,7 +27,7 @@ export default {
   'subs.ignored.other': '{n} butiker som du har valt bort',
   'subs.restore': 'Räkna med igen',
   'subs.emptyTitle': 'Inga prenumerationer hittade ännu',
-  'subs.emptyText': 'De dyker upp här av sig själva när samma butik drar ungefär samma belopp med jämna mellanrum: från andra månaden, kvartalet eller året, eller tredje veckan. Ställen du besöker av vana, som mataffärer och kaféer, kräver en dragning till.',
+  'subs.emptyText': 'De dyker upp när samma butik har dragit pengar några gånger med jämna mellanrum.',
   'subs.emptyManual': 'Vet du redan om en? Öppna köpet och välj ”Markera som prenumeration”.',
   'subs.isPart': 'Räknas som prenumeration ({cadence}).',
   'subs.mark': 'Markera som prenumeration',

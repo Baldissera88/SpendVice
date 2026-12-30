@@ -1,7 +1,7 @@
 export default {
   'import.title': 'Importér kontoudtog',
   'import.intro': 'Få det med, appen ikke har set: Vælg en CSV-fil fra din bank. Køb, du allerede har, bliver genkendt og ikke tilføjet to gange.',
-  'import.private': 'Filen læses kun her på telefonen. Intet sendes nogen steder.',
+  'import.private': 'Filen læses på telefonen og sendes ingen steder.',
   'import.choose': 'Vælg fil',
   'import.howTitle': 'Hvor finder jeg filen?',
   'import.how': 'Åbn kontoen i din netbank, vælg en periode, og find “Eksportér” eller “Hent” som CSV. Gem filen på telefonen, og vælg den her.',
@@ -26,7 +26,7 @@ export default {
   'import.format.ymd': 'År, måned, dag',
   'import.layout': 'Beløbene står i',
   'import.layout.signed': 'Én kolonne',
-  'import.layout.split': 'Ud og ind',
+  'import.layout.split': 'Penge ud og ind i hver sin kolonne',
   'import.amount': 'Beløb',
   'import.debit': 'Penge ud',
   'import.credit': 'Penge ind',
@@ -103,6 +103,6 @@ export default {
   'import.why.withdrawalOld': 'kontanthævning over 30 dage gammel: ignoreres, medmindre du sætter hak',
   'import.why.withdrawalIgnored': 'kontanthævning: ignoreres',
   'import.why.withdrawalKnown': 'allerede i kontantpungen: bankens beløb føjes til',
-  'import.oldWithdrawals.one': '{n} kontanthævning er over 30 dage gammel og ignoreres, så gamle sedler ikke dukker op i dagens saldo. Sæt hak under “Kontanthævninger”, hvis du stadig har pengene.',
-  'import.oldWithdrawals.other': '{n} kontanthævninger er over 30 dage gamle og ignoreres, så gamle sedler ikke dukker op i dagens saldo. Sæt hak under “Kontanthævninger”, hvis du stadig har pengene.',
+  'import.oldWithdrawals.one': '{n} hævning over 30 dage gammel springes over. Sæt hak, hvis du stadig har pengene.',
+  'import.oldWithdrawals.other': '{n} hævninger over 30 dage gamle springes over. Sæt hak, hvis du stadig har pengene.',
 };

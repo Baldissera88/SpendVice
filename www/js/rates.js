@@ -17,11 +17,25 @@ const PUBLISHED_UTC = 14;
 
 const midnightUtc = (date) => Date.parse(`${date}T00:00:00Z`);
 
+/** A signal that gives up after `ms`; `done` stops the clock. WebViews before 103 lack AbortSignal.timeout. */
+function timeLimit(ms) {
+  if (AbortSignal.timeout) return { signal: AbortSignal.timeout(ms), done: () => {} };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
 async function fetchAnswer(date, home, fetcher, now) {
   const day = date >= isoDate(new Date(now)) ? 'latest' : date;
-  const response = await fetcher(`${API}/${day}?base=${home}`, { signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error(`rates ${response.status}`);
-  const data = await response.json();
+  const limit = timeLimit(8000);
+  let data;
+  try {
+    const response = await fetcher(`${API}/${day}?base=${home}`, { signal: limit.signal });
+    if (!response.ok) throw new Error(`rates ${response.status}`);
+    data = await response.json();
+  } finally {
+    limit.done();
+  }
   if (data?.base !== home || !data.rates || typeof data.rates !== 'object') throw new Error('rates: unexpected answer');
   return { rates: data.rates, date: /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : null };
 }

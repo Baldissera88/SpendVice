@@ -172,8 +172,11 @@ function tokenCard(ctx, tokens, redraw) {
     h('span', { class: 'label' }, label),
     h('div', {}, tokens[src].map((x, i) => {
       const cls = classOf(src, i, x);
+      // The colour says what a token is taken for; the name has to say it too.
+      const kind = cls === 'amount' && x.type === 'currency' ? 'currency' : cls;
       return h('button', {
         type: 'button', class: `tok ${x.type} ${cls}`, 'data-key': `${src}-${i}`, 'aria-pressed': cls ? 'true' : 'false',
+        'aria-label': kind ? t(`ux.tok.${kind}`, { word: x.v }) : null,
         onclick: () => { tap(tokens, src, i); redraw(); },
       }, x.v);
     }))) : null);

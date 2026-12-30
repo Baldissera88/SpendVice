@@ -1,7 +1,7 @@
 SpendVice skriver ned, hvad du betaler, så du slipper. Når en betalingsapp eller bankapp, du har valgt, viser en notifikation om et køb, læser SpendVice butik og beløb og gemmer købet. Intet banklogin, ingen SpendVice-konto, ingen server.
 
 DIN VALUTA
-Vælg din hjemmevaluta. Køb i andre valutaer omregnes med Den Europæiske Centralbanks referencekurs for dagen plus et valgfrit valutagebyr. Oplyser banken, hvad den faktisk har trukket, bruges det beløb.
+Vælg din hjemmevaluta. Køb i andre valutaer omregnes med Den Europæiske Centralbanks kurs for dagen (ECB-kursen) plus et valgfrit valutagebyr. Oplyser banken, hvad den faktisk har trukket, bruges det beløb.
 
 REJSETILSTAND
 Giv rejsen datoer og budget. Se dagens forbrug, hvad der er tilbage pr. dag, den kurs banken reelt gav dig, og brug den hurtige omregner.
@@ -9,10 +9,10 @@ Giv rejsen datoer og budget. Se dagens forbrug, hvad der er tilbage pr. dag, den
 ABONNEMENTER
 Find faste træk, se hvad de koster pr. måned og år, opdag prisstigninger og se næste forventede dato.
 
-DEL MED REJSEFÆLLER
+FORDEL UDGIFTER MED REJSEFÆLLER
 Tilføj navne, vælg hvem der har betalt, og hvordan der deles, og se hvem der skylder hvem. De andre behøver ikke appen. SpendVice flytter ingen penge.
 
-UGENS OVERBLIK
+UGENS OPSUMMERING
 Se sidste uge mod ugerne før, dit største køb, de største kategorier og dage uden forbrug.
 
 DU FÅR OGSÅ
@@ -24,10 +24,11 @@ DU FÅR OGSÅ
 • Forbrugsmål og året der gik (Pro)
 • CSV-eksport og backupfil
 • Lær den en bank, den ikke kender: tryk på beløb og butik én gang
-• Refusioner trækkes fra det køb, de hører til
+• Penge retur trækkes fra det køb, de hører til
 • Import af kontoudtog fra en CSV-fil (Pro)
 • Kvitteringsnotifikationer og widget til startskærmen (widgetten er Pro)
 • Automatisk daglig backup til en mappe, du vælger, eventuelt med adgangssætning
+• Applås med telefonens skærmlås og mulighed for at blokere skærmbilleder
 
 PRIVATLIV
 Dine køb gemmes på din telefon. Appens egen kode kalder kun en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Ingen sporing, ingen reklamer. Google Plays betalingsbibliotek, som bruges, når du åbner Pro-siden, kan sende egne diagnosedata til Google. Filer forlader telefonen, når du deler dem, eller hvis en anden app synkroniserer den backupmappe, du har valgt.
@@ -39,12 +40,12 @@ GODT AT VIDE
 • Kun køb, der giver en notifikation, bliver registreret. Kontanter og kortkøb uden notifikation tilføjer du selv.
 • Banker formulerer notifikationer forskelligt fra land til land. Dem, SpendVice ikke genkender, kan du se i appen.
 • Omregnede beløb er skøn, medmindre banken oplyser det trukne beløb.
-• Nogle valutaer har ingen referencekurs. Dem indtaster du selv.
+• Nogle valutaer har ingen ECB-kurs. Dem indtaster du selv.
 • Kun til Android.
 
 GRATIS OG PRO
-Gratis: automatisk registrering, omregning, kategorier, én aktiv rejse, månedsbudget, kontantpungen og hurtig tilføjelse.
-Pro: ubegrænsede rejser, deling, abonnementer, ugens overblik, CSV-eksport og budgetadvarsler. Pro har også import af kontoudtog og widgetten til startskærmen, påmindelser om fornyelse, forbrugsmål og året der gik.
+Gratis: automatisk registrering, omregning, kategorier, én rejse ad gangen, månedsbudget, kontantpungen og hurtig tilføjelse.
+Pro: ubegrænsede rejser, fordeling af udgifter, abonnementer, ugens opsummering, CSV-eksport og budgetadvarsler. Pro har også import af kontoudtog og widgetten til startskærmen, påmindelser om fornyelse, forbrugsmål og året der gik.
 I den tidlige adgang er alle Pro-funktioner låst op, og appen tager ikke imod betaling.
 
 Sprog: dansk, engelsk, svensk, norsk, tysk, spansk, fransk og forenklet kinesisk.

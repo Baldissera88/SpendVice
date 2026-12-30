@@ -163,7 +163,7 @@ def year(browser, url):
         page.get_by_role("radio", name="Efter besøg").check()
         expect(shops.first.locator(".year-figure strong")).to_have_text(re.compile("besøg"))
         facts = page.locator(".year-facts")
-        for label in ("Dyreste dag", "Abonnementer", "Betalt i valutatillæg", "Penge retur", "Betalt kontant"):
+        for label in ("Dyreste dag", "Abonnementer", "Betalte valutagebyrer", "Penge retur", "Betalt kontant"):
             expect(facts).to_contain_text(label)
         expect(page.locator(".year-trips")).to_contain_text("Sommer i Skåne")
         expect(page.locator(".year-trips")).to_contain_text("7 dage")
@@ -171,7 +171,7 @@ def year(browser, url):
 
         page.evaluate("""() => { window.__shared = []; Object.defineProperty(navigator, 'share', {
             configurable: true, value: async (d) => window.__shared.push(d.text) }); }""")
-        button = page.get_by_role("button", name="Del oversigten")
+        button = page.get_by_role("button", name="Del opsummeringen")
         button.click()
         page.get_by_label("Tag butiksnavne med").check()
         button.click()

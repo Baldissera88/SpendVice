@@ -3,6 +3,10 @@
   "appName": "SpendVice",
   "webDir": "www",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "minWebViewVersion": 98
+  },
+  "server": {
+    "errorPath": "unsupported.html"
   }
 }

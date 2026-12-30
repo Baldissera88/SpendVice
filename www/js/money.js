@@ -79,9 +79,25 @@ export function ratesFor(state) {
 
 /** The cached rate for a date, falling back to the nearest earlier date: {rate, date} or null. */
 export function rateFor(cache, date, currency) {
-  const dates = Object.keys(cache || {}).filter((d) => d <= date && cache[d]?.[currency] > 0).sort();
-  const hit = dates.at(-1);
+  // Called for every bank purchase of a year: one pass, nothing sorted or copied.
+  let hit = '';
+  for (const d of Object.keys(cache || {})) if (d > hit && d <= date && cache[d]?.[currency] > 0) hit = d;
   return hit ? { rate: cache[hit][currency], date: hit } : null;
+}
+
+/** For many dates of one currency: (date) => latestRates(cache, date)[currency]. */
+export function rateLookup(cache, currency) {
+  const dates = Object.keys(cache || {}).filter((d) => cache[d] && Object.hasOwn(cache[d], currency)).sort();
+  return (date) => {
+    let lo = 0;
+    let hi = dates.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dates[mid] <= date) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo ? cache[dates[lo - 1]][currency] : undefined;
+  };
 }
 
 /** The newest known rate of every currency on or before `date`. */

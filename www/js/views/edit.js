@@ -1,6 +1,6 @@
 // The sheet for adding and editing one purchase.
 
-import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText } from '../ui.js';
+import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText, fieldError } from '../ui.js';
 import { categoryOptions } from '../categories.js';
 import { CURRENCIES } from '../money.js';
 import { t, fmtMoney } from '../i18n/index.js';
@@ -9,6 +9,7 @@ import { splitControls } from './split.js';
 import { refundLines } from './refund-parts.js';
 import { paidWithControl } from './cash.js';
 import { saveEdit } from '../ingest.js';
+import { Quick } from '../native/quick.js';
 import { isoDate, timeOfDay, daysAgo } from '../dates.js';
 
 const sourceText = (source) => ({ rate: t('edit.sourceRate'), bank: t('edit.sourceBank'), manual: t('edit.sourceManual'), cash: t('edit.sourceCash') }[source] || '');
@@ -28,7 +29,12 @@ export function editPurchase(ctx, p, defaults = {}) {
   return dialog({
     title: p ? t('edit.titleEdit') : t('edit.titleNew'),
     actions: [{ label: t('common.cancel'), value: false }],
-    onOpen: (node) => { if (defaults.focus === 'amount') node.querySelector('input[name=amount]').focus(); },
+    // A new purchase starts with the amount, and with the keyboard up.
+    onOpen: (node) => {
+      if (p && defaults.focus !== 'amount') return;
+      node.querySelector('input[name=amount]').focus();
+      Quick.showKeyboard().catch((error) => console.error(error));
+    },
     body: (close) => {
       const merchant = h('input', { type: 'text', name: 'merchant', autocomplete: 'off', maxlength: 60, value: p?.merchant || '' });
       const amount = h('input', { type: 'text', name: 'amount', inputmode: 'decimal', autocomplete: 'off', value: p ? amountText(Math.abs(p.amount)) : '' });
@@ -43,18 +49,22 @@ export function editPurchase(ctx, p, defaults = {}) {
       const days = p ? null : h('div', { class: 'row wrap days' },
         [[t('common.today'), 0], [t('common.yesterday'), 1], [t('common.dayBefore'), 2]].map(([label, back]) => h('button', {
           type: 'button', class: 'btn small',
-          onclick: () => { when.value = `${daysAgo(back)}T${(when.value || localTime(at)).slice(11, 16)}`; },
+          onclick: () => {
+            when.value = `${daysAgo(back)}T${(when.value || localTime(at)).slice(11, 16)}`;
+            // As if typed: an error under the field goes, and the sheet counts as changed.
+            when.dispatchEvent(new Event('input', { bubbles: true }));
+          },
         }, label)));
       const note = h('input', { type: 'text', name: 'note', autocomplete: 'off', maxlength: 200, value: p?.note || '' });
 
       async function save(e) {
         e.preventDefault();
         const value = parseNum(amount.value);
-        if (!(value > 0)) { toast(t('edit.needAmount', { example: amountText(49.95) })); return; }
+        if (!(value > 0)) { fieldError(amount, t('edit.needAmount', { example: amountText(49.95) })); return; }
         const changedHome = inHome.value.trim() !== shownHome;
         const typed = changedHome && inHome.value.trim() ? parseNum(inHome.value) : null;
-        if (changedHome && inHome.value.trim() && !(typed >= 0)) { toast(t('edit.badHome', { currency: home })); return; }
-        if (!when.value) { toast(t('edit.needDate')); return; }
+        if (changedHome && inHome.value.trim() && !(typed >= 0)) { fieldError(inHome, t('edit.badHome', { currency: home })); return; }
+        if (!when.value) { fieldError(when, t('edit.needDate')); return; }
         // Without the control, how it was paid is left as it is.
         const paid = e.target.elements.namedItem('paidWith');
         const paidWith = paid ? (paid.type === 'checkbox' && !paid.checked ? '' : paid.value) : undefined;
@@ -88,7 +98,8 @@ export function editPurchase(ctx, p, defaults = {}) {
         p?.source ? h('p', { class: 'muted small' }, t('edit.from', { app: p.source.label })) : null,
         p ? refundLines(ctx, p, () => close(false)) : null,
         p && !loose ? [subscriptionControls(ctx, p, () => close(false)), splitControls(ctx, p, () => close(false))] : null,
-        h('button', { type: 'submit', class: 'btn primary big' }, t('common.save')),
+        // Stays in reach however long the sheet is.
+        h('button', { type: 'submit', class: 'btn primary big quick-save' }, t('common.save')),
         p ? h('button', {
           type: 'button', class: 'btn danger big gap',
           onclick: async () => {

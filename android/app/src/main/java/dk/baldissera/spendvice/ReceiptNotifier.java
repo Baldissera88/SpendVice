@@ -143,7 +143,7 @@ final class ReceiptNotifier {
         try {
             manager.notify(tag(id), NOTIFICATION_ID, notification);
         } catch (SecurityException denied) {
-            Log.w(TAG, "Notifications are not allowed", denied);
+            Log.w(TAG, "Notifications are not allowed: " + denied.getClass().getSimpleName());
         }
     }
 

@@ -3,7 +3,7 @@
 
 import { Quick } from './native/quick.js';
 import { onBoot } from './hooks.js';
-import { h, dialog, toast, parseNum, field, select, amountText, hasUnsavedInput } from './ui.js';
+import { h, dialog, parseNum, field, select, amountText, hasUnsavedInput, fieldError } from './ui.js';
 import { categoryName } from './categories.js';
 import { CURRENCIES } from './money.js';
 import { topCategories } from './receipts.js';
@@ -104,11 +104,11 @@ export function openQuickAdd(ctx, { cash = false } = {}) {
         if (form.hidden) return;
         const value = parseNum(amount.value);
         if (!(value > 0)) {
-          toast(t('edit.needAmount', { example: amountText(49.95) }));
+          fieldError(amount, t('edit.needAmount', { example: amountText(49.95) }));
           focusAmount(amount);
           return;
         }
-        if (!day.value) { toast(t('edit.needDate')); return; }
+        if (!day.value) { fieldError(day, t('edit.needDate')); return; }
         const control = form.elements.namedItem('paidWith');
         let paidWith = cash ? 'cash' : undefined;
         if (control) paidWith = control.type === 'checkbox' && !control.checked ? '' : control.value;

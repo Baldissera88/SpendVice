@@ -140,11 +140,35 @@ import quickDe from './parts/quick.de.js';
 import quickEs from './parts/quick.es.js';
 import quickFr from './parts/quick.fr.js';
 import quickZh from './parts/quick.zh.js';
+import lockEn from './parts/lock.en.js';
+import lockDa from './parts/lock.da.js';
+import lockSv from './parts/lock.sv.js';
+import lockNb from './parts/lock.nb.js';
+import lockDe from './parts/lock.de.js';
+import lockEs from './parts/lock.es.js';
+import lockFr from './parts/lock.fr.js';
+import lockZh from './parts/lock.zh.js';
+import uxEn from './parts/ux.en.js';
+import uxDa from './parts/ux.da.js';
+import uxSv from './parts/ux.sv.js';
+import uxNb from './parts/ux.nb.js';
+import uxDe from './parts/ux.de.js';
+import uxEs from './parts/ux.es.js';
+import uxFr from './parts/ux.fr.js';
+import uxZh from './parts/ux.zh.js';
+import backEn from './parts/back.en.js';
+import backDa from './parts/back.da.js';
+import backSv from './parts/back.sv.js';
+import backNb from './parts/back.nb.js';
+import backDe from './parts/back.de.js';
+import backEs from './parts/back.es.js';
+import backFr from './parts/back.fr.js';
+import backZh from './parts/back.zh.js';
 
 export const LANGUAGES = ['en', 'da', 'sv', 'nb', 'de', 'es', 'fr', 'zh'];
 export const PARTS = [
   'subs', 'insights', 'split', 'travel', 'teach', 'import', 'backup', 'refund', 'receipt', 'widget', 'billing',
-  'cash', 'reminder', 'goal', 'year', 'quick',
+  'cash', 'reminder', 'goal', 'year', 'quick', 'lock', 'ux', 'back',
 ];
 
 /** Each language's own name, for the picker. */
@@ -156,28 +180,28 @@ export const LANGUAGE_NAMES = {
 export const DICTS = {
   en: { ...en, ...subsEn, ...insightsEn, ...splitEn, ...travelEn,
     ...teachEn, ...importEn, ...backupEn, ...refundEn, ...receiptEn, ...widgetEn, ...billingEn,
-    ...cashEn, ...reminderEn, ...goalEn, ...yearEn, ...quickEn },
+    ...cashEn, ...reminderEn, ...goalEn, ...yearEn, ...quickEn, ...lockEn, ...backEn, ...uxEn },
   da: { ...da, ...subsDa, ...insightsDa, ...splitDa, ...travelDa,
     ...teachDa, ...importDa, ...backupDa, ...refundDa, ...receiptDa, ...widgetDa, ...billingDa,
-    ...cashDa, ...reminderDa, ...goalDa, ...yearDa, ...quickDa },
+    ...cashDa, ...reminderDa, ...goalDa, ...yearDa, ...quickDa, ...lockDa, ...backDa, ...uxDa },
   sv: { ...sv, ...subsSv, ...insightsSv, ...splitSv, ...travelSv,
     ...teachSv, ...importSv, ...backupSv, ...refundSv, ...receiptSv, ...widgetSv, ...billingSv,
-    ...cashSv, ...reminderSv, ...goalSv, ...yearSv, ...quickSv },
+    ...cashSv, ...reminderSv, ...goalSv, ...yearSv, ...quickSv, ...lockSv, ...backSv, ...uxSv },
   nb: { ...nb, ...subsNb, ...insightsNb, ...splitNb, ...travelNb,
     ...teachNb, ...importNb, ...backupNb, ...refundNb, ...receiptNb, ...widgetNb, ...billingNb,
-    ...cashNb, ...reminderNb, ...goalNb, ...yearNb, ...quickNb },
+    ...cashNb, ...reminderNb, ...goalNb, ...yearNb, ...quickNb, ...lockNb, ...backNb, ...uxNb },
   de: { ...de, ...subsDe, ...insightsDe, ...splitDe, ...travelDe,
     ...teachDe, ...importDe, ...backupDe, ...refundDe, ...receiptDe, ...widgetDe, ...billingDe,
-    ...cashDe, ...reminderDe, ...goalDe, ...yearDe, ...quickDe },
+    ...cashDe, ...reminderDe, ...goalDe, ...yearDe, ...quickDe, ...lockDe, ...backDe, ...uxDe },
   es: { ...es, ...subsEs, ...insightsEs, ...splitEs, ...travelEs,
     ...teachEs, ...importEs, ...backupEs, ...refundEs, ...receiptEs, ...widgetEs, ...billingEs,
-    ...cashEs, ...reminderEs, ...goalEs, ...yearEs, ...quickEs },
+    ...cashEs, ...reminderEs, ...goalEs, ...yearEs, ...quickEs, ...lockEs, ...backEs, ...uxEs },
   fr: { ...fr, ...subsFr, ...insightsFr, ...splitFr, ...travelFr,
     ...teachFr, ...importFr, ...backupFr, ...refundFr, ...receiptFr, ...widgetFr, ...billingFr,
-    ...cashFr, ...reminderFr, ...goalFr, ...yearFr, ...quickFr },
+    ...cashFr, ...reminderFr, ...goalFr, ...yearFr, ...quickFr, ...lockFr, ...backFr, ...uxFr },
   zh: { ...zh, ...subsZh, ...insightsZh, ...splitZh, ...travelZh,
     ...teachZh, ...importZh, ...backupZh, ...refundZh, ...receiptZh, ...widgetZh, ...billingZh,
-    ...cashZh, ...reminderZh, ...goalZh, ...yearZh, ...quickZh },
+    ...cashZh, ...reminderZh, ...goalZh, ...yearZh, ...quickZh, ...lockZh, ...backZh, ...uxZh },
 };
 
 const DEFAULT_TAG = { en: 'en-GB', da: 'da-DK', sv: 'sv-SE', nb: 'nb-NO', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', zh: 'zh-CN' };
@@ -208,6 +232,24 @@ export function setLocale(preference = 'system', devices = globalThis.navigator?
 export const locale = () => tag;
 export const language = () => lang;
 
+// Making a formatter costs many times what using one does, and a list makes hundreds. They are kept
+// by everything that goes into making them: the kind, the language tag and the options as text.
+const formatters = new Map();
+
+function formatter(Kind, options) {
+  const key = `${Kind.name}|${tag}|${options === undefined ? '' : JSON.stringify(options)}`;
+  let made = formatters.get(key);
+  if (made === undefined) {
+    made = new Kind(tag, options);
+    if (formatters.size >= 500) formatters.clear();
+    formatters.set(key, made);
+  }
+  return made;
+}
+
+/** A date formatter keeps the time zone it was made in: to be called when that changes (dates.js). */
+export const forgetFormats = () => formatters.clear();
+
 const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (all, name) => vars[name] ?? all) : text);
 
 export function t(key, vars) {
@@ -216,18 +258,18 @@ export function t(key, vars) {
 
 /** A counted text: the keys are `key.one`, `key.other` and so on; `{n}` is the number. */
 export function tn(key, n, vars) {
-  const form = new Intl.PluralRules(tag).select(n);
+  const form = formatter(Intl.PluralRules).select(n);
   const dict = DICTS[lang][`${key}.other`] === undefined ? DICTS.en : DICTS[lang];
   return fill(dict[`${key}.${form}`] ?? dict[`${key}.other`] ?? key, { n: fmtNumber(n), ...vars });
 }
 
-export const fmtNumber = (n, options) => new Intl.NumberFormat(tag, options).format(n);
+export const fmtNumber = (n, options) => formatter(Intl.NumberFormat, options).format(n);
 
 /** An amount with its currency, or a dash when there is no amount. */
 export function fmtMoney(amount, currency, options) {
   if (!Number.isFinite(amount)) return '–';
   try {
-    return new Intl.NumberFormat(tag, { style: 'currency', currency, ...options }).format(amount);
+    return formatter(Intl.NumberFormat, { style: 'currency', currency, ...options }).format(amount);
   } catch {
     return `${fmtNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
   }
@@ -236,10 +278,10 @@ export function fmtMoney(amount, currency, options) {
 /** Takes a Date, a timestamp, an ISO date-time or a plain 'yyyy-mm-dd'. */
 export function fmtDate(value, options = { day: 'numeric', month: 'short', year: 'numeric' }) {
   const date = typeof value === 'string' && value.length === 10 ? new Date(`${value}T12:00:00`) : new Date(value);
-  return new Intl.DateTimeFormat(tag, options).format(date);
+  return formatter(Intl.DateTimeFormat, options).format(date);
 }
 
-export const decimalSeparator = () => new Intl.NumberFormat(tag).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.';
+export const decimalSeparator = () => formatter(Intl.NumberFormat).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.';
 
 export function currencyName(code) {
   try {

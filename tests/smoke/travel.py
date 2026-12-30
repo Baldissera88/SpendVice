@@ -99,27 +99,27 @@ def card(page):
 
 def splitting(page):
     tab(page, "split/t1")
-    expect(page.get_by_role("heading", name="Del udgifter")).to_be_visible()
+    expect(page.get_by_role("heading", name="Fordel udgifter")).to_be_visible()
     shot(page, "travel", "split-empty")
     for name in ("Alex", "Sam"):
         page.get_by_label("Navn på rejsefælle").fill(name)
         page.get_by_role("button", name="Tilføj", exact=True).click()
         expect(page.locator(".sp-people")).to_contain_text(name)
-    expect(page.get_by_text("Intet er delt endnu")).to_be_visible()
+    expect(page.get_by_text("Intet er fordelt endnu")).to_be_visible()
 
     page.get_by_role("button", name=re.compile("Restaurang")).click()
-    sheet = page.get_by_role("dialog", name="Del købet")
+    sheet = page.get_by_role("dialog", name="Fordel købet")
     shot(page, "travel", "editor-equal", full=False)
     sheet.get_by_role("radio", name="Beløb").check()
     sheet.get_by_label("Beløb for Dig i SEK").fill("300")
     sheet.get_by_label("Beløb for Alex i SEK").fill("290")
     expect(sheet.locator(".sp-status")).to_contain_text("200,00")
-    sheet.get_by_role("button", name="Gem delingen").click()
-    expect(page.locator("#toast")).to_have_text("Beløbene skal tilsammen give købet.")
+    sheet.get_by_role("button", name="Gem fordelingen").click()
+    expect(page.locator("dialog .ux-error")).to_have_text("Beløbene skal tilsammen give købet.")
     sheet.get_by_label("Beløb for Sam i SEK").fill("200")
     expect(sheet.locator(".sp-status")).to_have_text("Det går op")
     shot(page, "travel", "editor-exact", full=False)
-    sheet.get_by_role("button", name="Gem delingen").click()
+    sheet.get_by_role("button", name="Gem fordelingen").click()
     expect(sheet).to_have_count(0)
 
     page.get_by_role("button", name=re.compile("Hotel")).click()
@@ -127,12 +127,12 @@ def splitting(page):
     sheet.get_by_role("radio", name="Andele").check()
     sheet.get_by_role("button", name="En andel mere til Dig").click()
     shot(page, "travel", "editor-shares", full=False)
-    sheet.get_by_role("button", name="Gem delingen").click()
+    sheet.get_by_role("button", name="Gem fordelingen").click()
     expect(sheet).to_have_count(0)
 
-    page.get_by_role("button", name="Del resten ligeligt").click()
-    page.get_by_role("button", name="Del dem").click()
-    expect(page.get_by_role("button", name="Del resten ligeligt")).to_have_count(0)
+    page.get_by_role("button", name="Fordel resten ligeligt").click()
+    page.get_by_role("button", name="Fordel dem").click()
+    expect(page.get_by_role("button", name="Fordel resten ligeligt")).to_have_count(0)
     state = stored(page)
     assert len(state["splits"]) == 6, state["splits"]
     assert len(page.locator(".sp-balance .sp-transfers li").all()) <= 2
@@ -155,11 +155,11 @@ def from_edit_sheet(page):
     tab(page, "home")
     page.get_by_role("button", name=re.compile("Kafé")).click()
     control = page.locator(".sp-control")
-    expect(control).to_contain_text("delt på 3")
+    expect(control).to_contain_text("fordelt på 3")
     control.scroll_into_view_if_needed()
     shot(page, "travel", "edit-sheet", full=False)
     control.click()
-    page.get_by_role("button", name="Del ikke, det er kun mit").click()
+    page.get_by_role("button", name="Fordel ikke, det er kun mit").click()
     expect(control).to_contain_text("En del af Stockholm")
     page.get_by_role("button", name="Annuller").click()
 
@@ -194,7 +194,7 @@ def ended(page):
     expect(page.locator(".tv-ended")).to_contain_text("Velkommen hjem")
     page.locator(".tv-ended").get_by_role("button", name="Se opsummering").click()
     sheet = page.get_by_role("dialog", name="Stockholm i tal")
-    expect(sheet).to_contain_text("Betalte vekselgebyrer")
+    expect(sheet).to_contain_text("Betalte valutagebyrer")
     expect(sheet).to_contain_text("Dyreste dag")
     shot(page, "travel", "summary", full=False)
     page.evaluate("navigator.share = async data => { window.__shared = data; }")
@@ -216,7 +216,7 @@ def free(page):
     page.get_by_role("button", name=re.compile("Kafé")).click()
     page.locator(".sp-control").click()
     expect(page.get_by_role("dialog", name="SpendVice Pro")).to_be_visible()
-    expect(page.get_by_role("dialog", name="Del købet")).to_have_count(0)
+    expect(page.get_by_role("dialog", name="Fordel købet")).to_have_count(0)
 
 
 def scenarios(browser, url):

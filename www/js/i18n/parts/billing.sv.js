@@ -11,7 +11,7 @@ export default {
   'billing.done': 'Tack. Pro är nu aktivt.',
   'billing.cancelled': 'Köpet avbröts. Inget har debiterats.',
   'billing.error': 'Google Play kunde inte genomföra det. Försök igen senare.',
-  'billing.revoked': 'Google Play visar inte längre något köp av Pro. Det kan ha återbetalats.',
+  'billing.revoked': 'Google Play visar inte längre något köp av Pro. Du kan ha fått pengarna tillbaka.',
   'billing.restored': 'Ditt köp är återställt.',
   'billing.nothing': 'Google Play har inget köp av Pro för det här kontot.',
 };

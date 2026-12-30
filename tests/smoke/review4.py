@@ -89,7 +89,7 @@ def cash_page(browser, url):
         page.locator("dialog input[name=counted]").fill("0")
         page.locator("dialog [data-mode=spending]").click()
         question = page.locator("dialog").last
-        expect(question).to_contain_text("seneste 30 dage")
+        expect(question).to_contain_text("i 30 dage")
         shot(page, "review4", "estimate-confirm", full=False)
         question.get_by_role("button", name="Annuller").click()
         assert len(stored(page)["purchases"]) == 1

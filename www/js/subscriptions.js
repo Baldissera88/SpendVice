@@ -9,6 +9,7 @@ import { isoDate, daysBetween } from './dates.js';
 import { round2 } from './money.js';
 import { can } from './pro.js';
 import { net } from './refunds.js';
+import { memo } from './perf.js';
 
 export const CADENCES = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
@@ -30,7 +31,20 @@ const MISSED = 1.5;
 const HABITS = new Set(['groceries', 'dining', 'transport', 'shopping', 'travel']);
 
 /** The shop's name without reference numbers, legal forms and punctuation. */
+// The same few hundred shops come back thousands of times; the answer depends on the name alone.
+const normalized = new Map();
+
 export function normalizeMerchant(merchant) {
+  let name = normalized.get(merchant);
+  if (name === undefined) {
+    name = normalize(merchant);
+    if (normalized.size >= 20_000) normalized.clear();
+    normalized.set(merchant, name);
+  }
+  return name;
+}
+
+function normalize(merchant) {
   const words = merchantKey(merchant).normalize('NFKC')
     .replace(/\ba\/s\b/g, ' ')
     .replace(/[^\p{L}\p{N}+&]+/gu, ' ')
@@ -199,6 +213,11 @@ function describe(key, items, cadence, confirmed, today) {
 
 /** Every subscription, confirmed or detected: active ones by next date, then cancelled ones. */
 export function findSubscriptions(state, today = isoDate()) {
+  // Several screens and every sync ask for this; the callers only read the answer.
+  return memo(state, `subscriptions:${today}`, () => detectAll(state, today));
+}
+
+function detectAll(state, today) {
   const ignored = new Set(state.subscriptions.ignored);
   const known = state.subscriptions.known;
   const out = [];

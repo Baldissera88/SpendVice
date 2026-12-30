@@ -4,6 +4,7 @@ import { isoDate, monthOf, monthRange, monthName, daysBetween, startOfDay, endOf
 import { latestRates, ratesFor, round2 } from './money.js';
 import { t } from './i18n/index.js';
 import { net } from './refunds.js';
+import { memoList } from './perf.js';
 import { can } from './pro.js';
 
 /**
@@ -25,22 +26,48 @@ export function sum(purchases) {
 
 export const newestFirst = (purchases) => [...purchases].sort((a, b) => b.at.localeCompare(a.at));
 
-export const onDay = (purchases, date) => purchases.filter((p) => isoDate(p.at) === date);
-export const inMonth = (purchases, month) => purchases.filter((p) => monthOf(p.at) === month);
-export const inTrip = (purchases, trip) => purchases.filter((p) => {
-  const date = isoDate(p.at);
-  return date >= trip.from && date <= trip.to;
-});
+/** `newestFirst(purchases).slice(0, count)`, without sorting everything. */
+export function latest(purchases, count) {
+  const out = [];
+  if (count < 1) return out;
+  for (const p of purchases) {
+    if (out.length === count && p.at.localeCompare(out[count - 1].at) <= 0) continue;
+    let i = out.length;
+    while (i && p.at.localeCompare(out[i - 1].at) > 0) i--;
+    out.splice(i, 0, p);
+    if (out.length > count) out.pop();
+  }
+  return out;
+}
 
-export function byDay(purchases) {
+// Below this, working the days out again costs less than remembering them.
+const MANY = 1000;
+
+/** `purchases.filter` by their day. A screen asks this once per trip and month, so the days are kept. */
+function byDate(purchases, wanted) {
+  if (purchases.length < MANY) return purchases.filter((p) => wanted(isoDate(p.at)));
+  const days = memoList(purchases, 'days', () => purchases.map((p) => isoDate(p.at)));
+  return purchases.filter((_, i) => wanted(days[i]));
+}
+
+export const onDay = (purchases, date) => byDate(purchases, (day) => day === date);
+export const inMonth = (purchases, month) => byDate(purchases, (day) => day.startsWith(`${month}-`));
+export const inTrip = (purchases, trip) => byDate(purchases, (day) => day >= trip.from && day <= trip.to);
+
+/** [[date, purchases]], the newest day first and the newest purchase first within it. */
+export function groupByDay(purchases) {
   const days = new Map();
   for (const p of newestFirst(purchases)) {
     const date = isoDate(p.at);
     if (!days.has(date)) days.set(date, []);
     days.get(date).push(p);
   }
-  return [...days].map(([date, items]) => ({ date, items, ...sum(items) }));
+  return [...days];
 }
+
+export const dayOfGroup = ([date, items]) => ({ date, items, ...sum(items) });
+
+export const byDay = (purchases) => groupByDay(purchases).map(dayOfGroup);
 
 /** [{id, total}] for the categories in use, largest first. */
 export function byCategory(purchases) {
@@ -61,13 +88,14 @@ export function budgetStatus(spent, limit) {
 }
 
 export const monthStatus = (state, month) => budgetStatus(sum(inMonth(state.purchases, month)).total, state.settings.monthBudget);
-export const tripStatus = (state, trip) => budgetStatus(sum(inTrip(state.purchases, trip)).total, trip.budget);
+// `list` is inTrip(state.purchases, trip), for a caller that has it already.
+export const tripStatus = (state, trip, list = inTrip(state.purchases, trip)) => budgetStatus(sum(list).total, trip.budget);
 
 /** Average per day, over the days of the trip that have begun. */
-export function tripPerDay(state, trip, today = isoDate()) {
+export function tripPerDay(state, trip, today = isoDate(), list = inTrip(state.purchases, trip)) {
   const last = today < trip.to ? today : trip.to;
   const days = Math.max(1, daysBetween(trip.from, last) + 1);
-  return round2(sum(inTrip(state.purchases, trip)).total / days);
+  return round2(sum(list).total / days);
 }
 
 export const activeTrips = (state, today = isoDate()) => state.trips.filter((t) => today >= t.from && today <= t.to);

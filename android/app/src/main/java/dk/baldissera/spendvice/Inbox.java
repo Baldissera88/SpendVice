@@ -140,7 +140,7 @@ final class Inbox {
             write(context, RAW, log.subList(Math.max(0, log.size() - RAW_LIMIT), log.size()));
         } catch (IOException error) {
             // The purchase is stored; its warnings must still be shown.
-            Log.w(TAG, "Could not write the log", error);
+            Log.w(TAG, "Could not write the log: " + error.getClass().getSimpleName());
         }
         return alerts;
     }
@@ -426,7 +426,7 @@ final class Inbox {
             try {
                 remember(context, notificationKey);
             } catch (IOException error) {
-                Log.w(TAG, "Could not note the notification", error);
+                Log.w(TAG, "Could not note the notification: " + error.getClass().getSimpleName());
             }
             return new ArrayList<>();
         }
@@ -446,7 +446,7 @@ final class Inbox {
         try {
             remember(context, notificationKey);
         } catch (IOException error) {
-            Log.w(TAG, "Could not note the notification", error);
+            Log.w(TAG, "Could not note the notification: " + error.getClass().getSimpleName());
         }
 
         List<String> alerts = new ArrayList<>();

@@ -1,0 +1,204 @@
+name: Emulator
+
+# Installs the debug build on an emulator and runs the instrumented tests (docs/TESTING.md).
+on:
+  push:
+    branches: ['ci/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    name: API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # API 26 and 31 images carry a WebView too old for the web app (docs/TESTING.md). API 31
+        # only checks that the app says so.
+        include:
+          - { api: '31', target: google_apis, oldWebView: true }
+          - { api: '33', target: google_apis }
+          - { api: '34', target: google_apis }
+          - { api: '36', target: google_apis }
+          - { api: '37.0', target: google_apis_ps16k }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The upgrade test builds 2.0.0 from its commit.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build the app and the tests
+        run: |
+          npm ci
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+
+      # The same machine, so the same debug key: the new build can be installed over this one.
+      - name: Build 2.0.0 for the upgrade test
+        if: ${{ !matrix.oldWebView }}
+        run: |
+          git worktree add "$RUNNER_TEMP/v200" 712e3ae5024b0b16225da5db58c80ad3d840f02e
+          cd "$RUNNER_TEMP/v200"
+          npm ci
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/spendvice-2.0.0.apk"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator action runs each line of its script on its own, so the steps are a file.
+      - name: Write the test script
+        run: |
+          cat > "$RUNNER_TEMP/emulator-tests.sh" <<'SCRIPT'
+          set -u
+          status=0
+          out="$GITHUB_WORKSPACE/emulator-out"
+          mkdir -p "$out/screens"
+          adb logcat -G 16M || true
+          adb logcat -c || true
+          # The events buffer says why a process died (am_proc_died, am_kill, am_crash).
+          adb logcat -b main,system,crash,events -v threadtime > "$out/logcat.txt" &
+          logger=$!
+
+          echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk)"
+          adb shell dumpsys webviewupdate | grep -i "current webview" || true
+
+          cd "$GITHUB_WORKSPACE/android"
+          if [ "${OLD_WEBVIEW:-}" = true ]; then
+          ./gradlew --no-daemon connectedDebugAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true \
+            -Pandroid.testInstrumentationRunnerArguments.class=dk.baldissera.spendvice.OldWebViewTest || status=1
+          else
+          # UpgradeTest needs the 2.0.0 app and runs on its own below.
+          ./gradlew --no-daemon connectedDebugAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true \
+            -Pandroid.testInstrumentationRunnerArguments.notClass=dk.baldissera.spendvice.UpgradeTest || status=1
+
+          echo "=== Upgrade from 2.0.0 ==="
+          run() {
+            adb shell am instrument -w -e upgradePhase "$1" -e class "dk.baldissera.spendvice.UpgradeTest#$1" \
+              dk.baldissera.spendvice.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/upgrade-$1.txt"
+            grep -q "^OK (1 test)" "$out/upgrade-$1.txt"
+          }
+          adb uninstall dk.baldissera.spendvice > /dev/null 2>&1 || true
+          adb uninstall dk.baldissera.spendvice.test > /dev/null 2>&1 || true
+          if adb install "$RUNNER_TEMP/spendvice-2.0.0.apk" \
+              && adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+              && run seed \
+              && adb install -r app/build/outputs/apk/debug/app-debug.apk \
+              && run verify; then
+            echo "RESULT PASS UpgradeTest 2.0.0 to this build"
+          else
+            echo "RESULT FAIL UpgradeTest 2.0.0 to this build"
+            status=1
+          fi
+          fi
+
+          adb pull /data/local/tmp/sv-fail "$out/screens" || true
+          kill $logger || true
+
+          echo "=== Results ==="
+          python3 - <<'PY' || status=1
+          import glob, re, xml.etree.ElementTree as ET
+          failed = []
+          passed = 0
+          for name in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
+              for case in ET.parse(name).getroot().iter('testcase'):
+                  bad = case.find('failure')
+                  skipped = case.find('skipped') is not None
+                  # The orchestrator reports a failed assumption as a failure.
+                  if bad is not None and 'AssumptionViolatedException' in (bad.text or ''):
+                      bad, skipped = None, True
+                  state = 'FAIL' if bad is not None else 'SKIP' if skipped else 'PASS'
+                  passed += state == 'PASS'
+                  print('RESULT', state, case.get('classname').split('.')[-1], case.get('name'), case.get('time'))
+                  if bad is not None:
+                      print('\n'.join((bad.text or '').splitlines()[:25]))
+                      failed.append(case.get('name'))
+
+          # What the system logged while a failed test ran: a killed process leaves nothing else.
+          log = open('../emulator-out/logcat.txt', errors='replace').read().splitlines()
+          telling = re.compile('TestRunner|TestOrchestrator|ActivityManager|AndroidRuntime| DEBUG |libc |lowmemorykiller|lmkd'
+                               '|SVTEST|System.exit|FATAL|spendvice', re.I)
+          for name in failed:
+              # The last start: the orchestrator first goes through all tests only to list them.
+              starts = [i for i, line in enumerate(log) if 'TestRunner: started: %s(' % name in line]
+              if not starts:
+                  continue
+              start = starts[-1]
+              end = next((i for i in range(start + 1, len(log)) if 'TestRunner: started: ' in log[i]), len(log))
+              lines = [line[:300] for line in log[max(start - 60, 0):min(end, start + 3000)]
+                       if telling.search(line) and ' Capacitor' not in line and 'CompatibilityChange' not in line]
+              print('=== During', name, '===')
+              print('\n'.join(lines[-130:]))
+              print('=== Process events during', name, '===')
+              deaths = re.compile('am_proc_died|am_kill|am_crash|am_anr|lowmemorykiller|Force stopping|Renderer process')
+              print('\n'.join([line[:300] for line in log[max(start - 60, 0):end] if deaths.search(line)][-40:]))
+              # What Gradle means by "Check <test>.txt for details".
+              for path in glob.glob('app/build/outputs/**/*#%s*.txt' % name, recursive=True):
+                  print('=== End of', path, '===')
+                  print('\n'.join(line[:300] for line in open(path, errors='replace').read().splitlines()[-60:]))
+          # Tests skip themselves on anything that is not an emulator: a run of only skips proves nothing.
+          if not passed:
+              raise SystemExit('No test passed.')
+          PY
+
+          echo "=== Crashes ==="
+          grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|Process dk\.baldissera\.spendvice.* has died|Killing [0-9]+:dk\.baldissera\.spendvice.*(crash|anr)|ANR in dk\.baldissera" "$out/logcat.txt" \
+            | cut -c1-500 | head -150
+          echo "=== Log lines ==="
+          # The plugin results Capacitor echoes in debug builds are left out.
+          if [ "$status" != 0 ]; then
+            grep -E "SVTEST|E SpendVice|W SpendVice|Capacitor/Console|Content Security" "$out/logcat.txt" \
+              | grep -vE " I SVTEST  : Start|Line (323|339) " | cut -c1-1800 | head -300
+          else
+            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet" "$out/logcat.txt" | cut -c1-600 | head -80
+          fi
+          cp -r app/build/reports/androidTests "$out/report" || true
+          exit $status
+          SCRIPT
+
+      - name: Run the tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OLD_WEBVIEW: ${{ matrix.oldWebView }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash "$RUNNER_TEMP/emulator-tests.sh"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-api${{ matrix.api }}
+          path: emulator-out
+          if-no-files-found: ignore

@@ -14,7 +14,7 @@ import { mayWrite } from '../tab.js';
 import { SyncError } from './errors.js';
 import { createShadow, idbStore, memoryStore } from './shadow.js';
 import { materialise, collectionOf, idOf, project, recordSignature, signature, countsMoved } from './replica.js';
-import { merge, unify, prune, replica, current } from './merge.js';
+import { merge, unify, prune, replica, current, TOMBSTONE_MS } from './merge.js';
 import { timeOfStamp } from './clock.js';
 import {
   META, DEVICE_FILE, deviceFile, createMeta, encodeMeta, decodeMeta, keyFor, fitsKey, encode, decode, normalizePassphrase,
@@ -27,12 +27,25 @@ const EVERY_MS = 15 * 60_000;
 // The device file is written again now and then although nothing changed, so that its date
 // tells that the device is still there.
 const REWRITE_MS = 7 * 86_400_000;
+// How old "last seen" may be on the device list: after news was sent, and when there was none.
 const SEEN_MS = 10 * 60_000;
+const IDLE_SEEN_MS = 6 * 3_600_000;
+// A run that failed for the network or for Drive is tried again by itself after these, and then
+// only on the ordinary occasions.
+const RETRY_MS = [30_000, 120_000, 480_000];
+// The longest the app holds back because Drive asked for it.
+const HOLD_MS = 3_600_000;
+// Drive's storage is full: nothing changes that soon.
+const FULL_MS = 900_000;
+// Times of files below this are not a server's clock (the transport of the tests counts).
+const REAL_TIME = 1e12;
 const AWAY_MS = 90 * 86_400_000;
 const AHEAD_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 // No file of the app comes near this.
 const MAX_BYTES = 50 * 1024 * 1024;
 const NOTHING = { pulled: 0, pushed: false, changed: 0 };
+const markOf = (file) => `${file.modified}:${file.size}`;
 const MODES = ['combine', 'replace'];
 // How often it is looked whether what had to wait can be taken in now.
 const FREE_MS = 500;
@@ -67,10 +80,13 @@ const hasData = (state) => !!state && [
   state.purchases, state.cash?.entries, state.trips, state.goals, state.people, Object.keys(state.splits ?? {}), state.rules,
 ].some((list) => list?.length > 0);
 
-/** The options are for tests; the app uses the defaults. */
+/**
+ * The options are for tests; the app uses the defaults. `versioned`: every change of the state is
+ * counted by perf.js, so that a run need not look through a state that was not counted up.
+ */
 export function createSync({
   store = null, transport = null, account = null, now = Date.now, replace = null,
-  busyUI = open, auto = true, freeMs = FREE_MS,
+  busyUI = open, auto = true, freeMs = FREE_MS, versioned = false, later: setTimer = (work, ms) => setTimeout(work, ms),
 } = {}) {
   const put = replace ?? ((ctx, build, prepare) => replaceState(ctx, build, undefined, prepare));
   let disk = store;
@@ -96,8 +112,17 @@ export function createSync({
   let replaced = null;
   /** While a restored state is being saved, what goes with it is not written. */
   let holding = false;
+  /** The newest file time Drive has given: a clock that does not depend on this device's. */
+  let server = 0;
+  /** Whether what was noted has changed since the cash counts were last looked at. */
+  let countsStale = true;
+  /** Automatic runs do not start before this; and how many have failed in a row. */
+  let hold = 0;
+  let retries = 0;
   const listeners = new Set();
   const live = { busy: false, error: null, signedIn: false, account: null, failures: 0 };
+  /** What the meta document is known by while unchanged: also the account, as another has its own. */
+  const metaMarkOf = (file) => `${live.account ?? ''}:${markOf(file)}`;
 
   const getAccount = async () => account ?? appAccount();
   const getTransport = async () => transport ?? appTransport(await getAccount());
@@ -199,15 +224,17 @@ export function createSync({
   function persist() {
     writing = writing.then(async () => {
       // A tab that was taken over from notes nothing (tab.js).
-      if (!shadow || applying || holding || !mayWrite()) return;
+      if (!shadow || applying || holding || !mayWrite()) return true;
       const rows = shadow.take();
       const { key, ...config } = cfg;
       config.clock = shadow.clock.state();
       try {
         await disk.save({ set: { config, key, ...(unfinished ? {} : { pending: null }) }, ...rows });
+        return true;
       } catch (error) {
         shadow?.again(rows);
         console.error(error);
+        return false;
       }
     });
     return writing;
@@ -224,6 +251,8 @@ export function createSync({
     shadow = null;
     unfinished = null;
     Object.assign(live, { error: null, failures: 0 });
+    countsStale = true;
+    hold = 0;
     await writing;
     await disk.clear();
     await disk.save({ set: { config: { on: false, deviceId, name } } });
@@ -246,12 +275,18 @@ export function createSync({
     // A restored state is taken as it is; what is done to it afterwards is stamped.
     if (cfg.choice?.open) {
       if (state === replaced) return 0;
-      shadow.baseline(state);
-      delete cfg.choice.open;
+      // Closed while a restore was under way, before anything was stored: what was there is there
+      // still, and there is nothing to choose between. (`only`: no earlier question waited.)
+      if (cfg.choice.only && shadow.holds(state)) delete cfg.choice;
+      else {
+        shadow.baseline(state);
+        delete cfg.choice.open;
+      }
     }
     const touched = cfg.choice ? new Set(cfg.choice.touched) : null;
     const changed = shadow.stamp(state, touched);
     if (changed) {
+      countsStale = true;
       cfg.dirty = true;
       if (touched) cfg.choice.touched = [...touched];
     }
@@ -264,7 +299,8 @@ export function createSync({
     return result;
   };
 
-  async function checkMeta(remote) {
+  /** `file` is the meta document as listed, when it was. */
+  async function checkMeta(remote, file = null) {
     const bytes = await remote.read(META);
     // Deleted from another device: nothing is written back.
     if (!bytes) throw new SyncError('no-remote');
@@ -273,6 +309,8 @@ export function createSync({
       meta = decodeMeta(bytes);
     } catch (error) {
       if (error.code !== 'damaged' || !cfg.meta) throw error;
+      // Only cut short on the way here: what is in Drive is not written over.
+      if (file && bytes.length !== file.size) throw new SyncError('failed', 'the download was cut short');
       // Half written: put back from what this device knows.
       meta = structuredClone(cfg.meta);
       await remote.write(META, encodeMeta(meta));
@@ -281,12 +319,26 @@ export function createSync({
     return meta;
   }
 
+  /**
+   * Nothing is forgotten before it is 180 days old. A device whose clock is ahead claims otherwise,
+   * and the others would take that as a reason to drop records of their own.
+   */
+  const plausible = (pruned) => (server ? Math.min(pruned, server - TOMBSTONE_MS + DAY_MS) : pruned);
+
   /** The replica in one device file; SyncError 'damaged' or 'newer'. */
   async function readFile(remote, file, key) {
     if (file.size > MAX_BYTES) throw new SyncError('damaged');
     const bytes = await remote.read(file.name);
     if (!bytes) return null;
-    const theirs = await decode(bytes, key);
+    let theirs;
+    try {
+      theirs = await decode(bytes, key);
+    } catch (error) {
+      // Cut short on the way here: asked for again, not put aside as a damaged file.
+      if (error.code === 'damaged' && bytes.length !== file.size) throw new SyncError('failed', 'the download was cut short');
+      throw error;
+    }
+    theirs.pruned = plausible(theirs.pruned);
     // A file under another device's name is not that device's.
     if (theirs.device !== DEVICE_FILE.exec(file.name)[1]) throw new SyncError('damaged');
     return theirs;
@@ -313,6 +365,7 @@ export function createSync({
     let others = replica();
     let count = 0;
     let problem = null;
+    let failed = null;
     const bad = {};
     // After a long time away everything is read again. The own file counts once, when joining.
     const all = !!cfg.lastSync && now() - cfg.lastSync > AWAY_MS;
@@ -346,7 +399,13 @@ export function createSync({
         read[file.name] = mark;
         count++;
       } catch (error) {
-        if (error.code !== 'damaged' && error.code !== 'newer') throw error;
+        if (error.code !== 'damaged' && error.code !== 'newer') {
+          // Drive did not hand out this one: the others are still joined, and it is asked for
+          // again. After a long time away it is all or nothing (merge.js, current()).
+          if (error.code !== 'failed' || error.status === 429 || all || mine) throw error;
+          failed ??= error;
+          continue;
+        }
         // The own file half written is written again by push().
         if (mine) continue;
         if (error.code === 'damaged') bad[file.name] = mark;
@@ -355,7 +414,7 @@ export function createSync({
       }
     }
     cfg.bad = bad;
-    return { others, read, count, problem };
+    return { others, read, count, problem, failed };
   }
 
   /** Everything the copies hold, for a choice and its preview. Changes nothing here. */
@@ -390,7 +449,8 @@ export function createSync({
     };
   };
 
-  const noted = () => replica(new Map(shadow.records), cfg.pruned ?? 0, cfg.lastSync ?? 0);
+  // `syncedAt` is lastSync by a clock that is not behind: see run().
+  const noted = () => replica(new Map(shadow.records), cfg.pruned ?? 0, cfg.syncedAt ?? cfg.lastSync ?? 0);
   const withRemote = (others) => merge(noted(), others);
 
   /**
@@ -425,8 +485,8 @@ export function createSync({
           merged = replica(new Map(shadow.records), choice.copies.pruned);
         } else merged = withRemote(others);
         // The looser rules of one phone are only for records without fingerprints, on joining.
-        unify(merged, { ...environment(merged.records, before), legacy: choice?.reason === 'foreign' });
-        prune(merged, now());
+        unify(merged, { ...environment(merged.records, before), legacy: choice?.reason === 'foreign', self: cfg.deviceId });
+        prune(merged, server ? Math.min(now(), server + DAY_MS) : now(), cfg.syncedAt ?? cfg.lastSync ?? 0);
         const state = materialise(merged.records, before);
         undo ??= shadow.hold();
         count = [...merged.records].filter(([key, rec]) => was.get(key)?.u !== rec.u).length;
@@ -453,6 +513,7 @@ export function createSync({
     if (shadow !== session) return null;
     shadow.again(rows);
     cfg.reapply = false;
+    countsStale = true;
     // Only now that the state is stored: until then a restart carries the choice out again.
     if (choice) delete cfg.choice;
     watched = { state: next, version: dataVersion() };
@@ -489,21 +550,26 @@ export function createSync({
     if (!(await left())) return false;
     const bytes = await remote.read(META);
     if (!bytes || decodeMeta(bytes).kdf.salt !== salt) return false;
+    // Read again by the next run, whatever its date says.
+    delete cfg.metaMark;
     await remote.write(META, encodeMeta(meta));
     if (await left()) return true;
     await remote.remove(META);
     return false;
   }
 
-  /** `upTo` is when what is written was last brought up to date with the others. */
-  async function push(remote, files, meta, upTo) {
+  /**
+   * `upTo` is when what is written was last brought up to date with the others; `metaMark` is the
+   * meta document this run has checked.
+   */
+  async function push(remote, files, meta, upTo, metaMark) {
     const name = deviceFile(cfg.deviceId);
     const there = files.find((f) => f.name === name);
     const stale = now() - (cfg.pushedAt ?? 0) > REWRITE_MS;
     let pushed = false;
     // `sending` stays when the app was killed, or failed, while a file was on its way.
     if (cfg.dirty || cfg.sending || stale || !there || there.size !== cfg.size) {
-      const at = upTo ?? now();
+      const at = upTo ?? Math.max(now(), server);
       const records = new Map(shadow.records);
       cfg.dirty = false;
       try {
@@ -511,7 +577,8 @@ export function createSync({
         const w = newId();
         cfg.tokens = [w, ...(cfg.tokens ?? [])].slice(0, 3);
         cfg.sending = true;
-        await persist();
+        // Without that note a later run would not know the file as its own.
+        if (!(await persist())) throw new SyncError('failed', 'the sync settings could not be stored');
         const bytes = await encode({
           device: cfg.deviceId, name: cfg.name, at, pruned: cfg.pruned ?? 0, w, records,
         }, cfg.key);
@@ -519,14 +586,17 @@ export function createSync({
         if (!(await remote.read(META))) throw new SyncError('no-remote');
         await remote.write(name, bytes);
         // Deleted, or made anew, while the file was on its way up: it does not stay behind.
-        if (await gone(remote, meta)) {
+        // One listing tells both; the meta document is read only where it is not the one checked.
+        const after = await remote.list();
+        const still = after.find((f) => f.name === META);
+        if ((!still || metaMarkOf(still) !== metaMark) && await gone(remote, meta)) {
           await remote.remove(name);
           throw new SyncError('no-remote');
         }
         Object.assign(cfg, { pushedAt: now(), size: bytes.length });
         delete cfg.sending;
-        const written = (await remote.list()).find((f) => f.name === name);
-        cfg.ownMark = written?.size === bytes.length ? `${written.modified}:${written.size}` : null;
+        const written = after.find((f) => f.name === name);
+        cfg.ownMark = written?.size === bytes.length ? markOf(written) : null;
         pushed = true;
       } catch (error) {
         cfg.dirty = true;
@@ -534,13 +604,14 @@ export function createSync({
       }
     }
     const own = meta.devices.find((d) => d.id === cfg.deviceId);
-    if (!own || own.name !== cfg.name || now() - own.seen > SEEN_MS) {
+    if (!own || own.name !== cfg.name || Math.abs(now() - own.seen) > (pushed ? SEEN_MS : IDLE_SEEN_MS)) {
       const fresh = await checkMeta(remote);
       fresh.devices = [...fresh.devices.filter((d) => d.id !== cfg.deviceId), { id: cfg.deviceId, name: cfg.name, seen: now() }];
       if (!(await writeList(remote, fresh, meta.kdf.salt))) throw new SyncError('no-remote');
       meta.devices = fresh.devices;
     }
     cfg.devices = meta.devices;
+    cfg.metaList = meta.devices;
     return pushed;
   }
 
@@ -557,19 +628,36 @@ export function createSync({
         await forget();
         return NOTHING;
       }
-      stampState(ctx.state);
+      // A state that was not counted up since it was last looked through is not looked through.
+      const walk = !versioned || unfinished || cfg.choice?.open
+        || watched.state !== ctx.state || watched.version !== dataVersion();
+      if (walk) {
+        watched = { state: ctx.state, version: dataVersion() };
+        stampState(ctx.state);
+      }
       await persist();
       const remote = await getTransport();
+      const files = await remote.list();
+      server = files.reduce((max, f) => (f.modified > REAL_TIME && f.modified > max ? f.modified : max), 0);
+      if (server) cfg.pruned = plausible(cfg.pruned ?? 0);
+      const metaFile = files.find((f) => f.name === META);
       let meta;
-      try {
-        meta = await checkMeta(remote);
-      } catch (error) {
-        // Also a file of this device that was left when the copies were deleted.
-        if (error.code === 'no-remote' && mayWrite()) await remote.remove(deviceFile(cfg.deviceId)).catch(() => {});
-        throw error;
+      // Unchanged since it was found to fit the key: not fetched again.
+      if (cfg.key && metaFile && cfg.metaList && cfg.metaMark === metaMarkOf(metaFile)) {
+        meta = { ...cfg.meta, devices: cfg.metaList };
+      } else {
+        try {
+          meta = await checkMeta(remote, metaFile);
+        } catch (error) {
+          // Also a file of this device that was left when the copies were deleted.
+          if (error.code === 'no-remote' && mayWrite()) await remote.remove(deviceFile(cfg.deviceId)).catch(() => {});
+          throw error;
+        }
+        if (metaFile) cfg.metaMark = metaMarkOf(metaFile);
       }
       if (off()) return NOTHING;
       cfg.meta = { ...meta, devices: [] };
+      cfg.metaList = meta.devices;
       // This device is shown also before its first upload has put it on the list.
       const listed = meta.devices.some((d) => d.id === cfg.deviceId);
       cfg.devices = listed ? meta.devices : [...meta.devices, { id: cfg.deviceId, name: cfg.name, seen: now() }];
@@ -578,7 +666,6 @@ export function createSync({
         live.error = null;
         return NOTHING;
       }
-      const files = await remote.list();
       // This device has uploaded, and not one device file is left: the copies were deleted, and
       // what says there are some was written again by somebody who had not seen that.
       if (cfg.pushedAt && !files.some((f) => DEVICE_FILE.test(f.name))) {
@@ -591,12 +678,13 @@ export function createSync({
       let problem;
       let changed = 0;
       let later = false;
+      let failed = null;
       if (choice) {
         const got = await readAll(remote, files, cfg.key);
         ({ read, problem } = got);
         count = Object.keys(read).length;
         // With the same copies, what was noted here before the choice is part of them.
-        const copies = merge(replica(new Map(shadow.records), cfg.pruned ?? 0, cfg.lastSync ?? 0), got.copies);
+        const copies = merge(noted(), got.copies);
         if (off()) return NOTHING;
         const applied = await apply(ctx, null, { ...choice, copies });
         if (off()) return NOTHING;
@@ -608,10 +696,11 @@ export function createSync({
         cfg.read = read;
       } else {
         let others;
-        ({ others, read, count, problem } = await pull(remote, files));
+        ({ others, read, count, problem, failed } = await pull(remote, files));
         if (off()) return NOTHING;
         // A count says what was there, also after what was added or taken away on this phone.
-        cfg.reapply ||= countsMoved(shadow.records, ctx.state);
+        if (walk || countsStale) cfg.reapply ||= countsMoved(shadow.records, ctx.state);
+        countsStale = false;
         if (count || cfg.reapply) {
           const applied = await apply(ctx, others);
           if (off()) return NOTHING;
@@ -625,12 +714,17 @@ export function createSync({
       // With the others' news still waiting, the file does not claim to be up to date (merge.js).
       // A tab that was taken over from sends nothing either.
       if (!mayWrite()) return NOTHING;
-      const pushed = await push(remote, files, meta, later ? cfg.lastSync ?? 0 : null);
+      const behind = later || !!failed;
+      const pushed = await push(remote, files, meta, behind ? cfg.syncedAt ?? cfg.lastSync ?? 0 : null, cfg.metaMark);
       if (off()) return NOTHING;
       if (later) whenFree(ctx);
-      else cfg.lastSync = now();
+      else if (!failed) Object.assign(cfg, { lastSync: now(), syncedAt: Math.max(now(), server) });
+      // What could be had is in; the run still failed.
+      if (failed) throw failed;
       live.error = problem;
       live.failures = problem ? live.failures + 1 : 0;
+      hold = 0;
+      retries = 0;
       await persist();
       return { pulled: count, pushed, changed, ...(later && { deferred: true }) };
     } catch (error) {
@@ -642,7 +736,10 @@ export function createSync({
         // Not carried out now: by the time it could be, the copies may hold more.
         if (cfg.choice) delete cfg.choice.confirmed;
         if (failure.code === 'signed-out') live.signedIn = false;
+        // The state is looked through again by the next run, whatever happened here.
+        watched = { state: null, version: -1 };
         await persist();
+        tryAgain(failure);
       }
       throw failure;
     } finally {
@@ -668,11 +765,31 @@ export function createSync({
     waiting.catch(() => {});
   }
 
-  function schedule(delay) {
+  /** `retry`: after a failure, and so not while the app is out of sight: it runs on return. */
+  function schedule(delay, retry = false) {
     if (!auto || !app) return;
     clearTimeout(timer);
     // Errors are in status(); the next run tries again.
-    timer = setTimeout(() => runNow().catch(() => {}), delay);
+    timer = setTimer(() => {
+      if (retry && globalThis.document?.visibilityState === 'hidden') return;
+      runNow().catch(() => {});
+    }, Math.max(delay, hold - now()));
+  }
+
+  /**
+   * After a failed run. Only the network and Drive get better by waiting: a passphrase, a sign-in
+   * or a damaged file is for the person. What Drive asked to be left alone for is left alone.
+   */
+  function tryAgain({ code, status: http = 0, reason = '', retryAfter = 0 }) {
+    if (code === 'quota') hold = now() + FULL_MS;
+    if (code !== 'offline' && code !== 'failed') return;
+    const step = RETRY_MS[retries++];
+    const asked = Math.min(retryAfter * 1000, HOLD_MS);
+    if (http === 429 || http >= 500 || /ratelimit|dailylimit/i.test(reason)) {
+      hold = now() + Math.max(asked, step ?? RETRY_MS.at(-1));
+    }
+    // Without a network the 'online' event is waited for.
+    if (step !== undefined && globalThis.navigator?.onLine !== false) schedule(Math.max(step, asked), true);
   }
 
   async function signedIn() {
@@ -724,13 +841,28 @@ export function createSync({
       && !(await writeList(remote, { ...meta, devices: listed }, meta.kdf.salt, (files) => files.length > 0))) {
       throw new SyncError('no-remote');
     }
+    // What is taken back if the device cannot keep it.
+    const was = { cfg: { ...cfg, ...(cfg.choice && { choice: { ...cfg.choice } }) }, shadow, unfinished };
+    const notKept = () => {
+      ({ cfg, shadow, unfinished } = was);
+      return new SyncError('failed', 'the sync settings could not be stored');
+    };
+    countsStale = true;
+    watched = { state: null, version: -1 };
+    hold = 0;
+    retries = 0;
     if (same) {
       // Paused, or the key had to be entered again: what was kept still holds.
       Object.assign(cfg, { on: true, paused: false, key, devices: listed, read: {}, bad: {}, dirty: true });
+      delete cfg.metaMark;
       if (cfg.choice && adopt) Object.assign(cfg.choice, { mode: adopt, confirmed });
     } else {
       await writing;
-      await disk.clear();
+      try {
+        await disk.clear();
+      } catch {
+        throw notKept();
+      }
       cfg = {
         on: true, deviceId, name, key, meta: { ...meta, devices: [] }, devices: listed, dirty: true,
         choice: { reason: joining ? 'foreign' : 'create', mode: joining ? adopt ?? 'combine' : 'combine', confirmed, open: true },
@@ -742,7 +874,8 @@ export function createSync({
       if (app) stampState(app.state);
     }
     Object.assign(live, { error: null, failures: 0 });
-    await persist();
+    // Not on for this run of the app only, with a key that is gone at the next start.
+    if (!(await persist())) throw notKept();
     emit();
   }
 
@@ -778,6 +911,7 @@ export function createSync({
     Object.assign(cfg, { on: false, paused: true });
     shown = false;
     delete cfg.key;
+    delete cfg.metaMark;
     Object.assign(live, { error: null, failures: 0 });
     await persist();
     emit();
@@ -972,7 +1106,7 @@ export function createSync({
         asked = null;
         const before = cfg.choice;
         replaced = ctx.state;
-        cfg.choice = { reason: 'restored', mode: null, open: true };
+        cfg.choice = { reason: 'restored', mode: null, open: true, ...(!before && { only: true }) };
         await persist();
         emit();
         let release = null;
@@ -1076,7 +1210,11 @@ export function createSync({
         if (cfg.on && globalThis.document?.visibilityState !== 'hidden') schedule(1000);
       };
       globalThis.document?.addEventListener('visibilitychange', soon);
-      globalThis.window?.addEventListener('online', soon);
+      // The network is back: the retries start over.
+      globalThis.window?.addEventListener('online', () => {
+        retries = 0;
+        soon();
+      });
       setInterval(soon, EVERY_MS);
       soon();
     },
@@ -1084,7 +1222,7 @@ export function createSync({
   return api;
 }
 
-export const Sync = createSync();
+export const Sync = createSync({ versioned: true });
 
 onBoot.push((ctx) => Sync.boot(ctx));
 onChanged.push((ctx) => Sync.changed(ctx));

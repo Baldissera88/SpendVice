@@ -9,7 +9,7 @@ import { ensureRates } from './rates.js';
 import { collect, retryPending, applyRates } from './ingest.js';
 import { budgetForNative } from './totals.js';
 import { isoDate, forgetDates } from './dates.js';
-import { t, setLocale, locale, fmtMoney, useWebTexts } from './i18n/index.js';
+import { t, setLocale, locale, fmtMoney, useWebTexts, onLanguage } from './i18n/index.js';
 import { isWeb, webRoute, holdTab, takeTab, registerWorker } from './platform.js';
 import { installKeys } from './keys.js';
 import { applySubscriptions } from './subscriptions.js';
@@ -90,7 +90,7 @@ const ctx = {
   /** An amount in the home currency, or in `currency`, formatted for the locale. */
   money: (amount, currency = ctx.state.settings.home) => fmtMoney(amount, currency),
   // Saving counts the data version up (store.js).
-  save: () => saveState(ctx.state).catch(() => toast(t('error.save'))),
+  save: (options) => saveState(ctx.state, options).catch(() => toast(t('error.save'))),
   render: (unasked) => render(unasked),
   /** The control of Settings to go to, set by a link on Home. */
   jump: '',
@@ -107,10 +107,9 @@ const ctx = {
   async changed() {
     // Before anything is worked out from what was just changed (perf.js).
     bump();
-    priceCash(ctx.state);
-    applySubscriptions(ctx.state);
+    settle(ctx.state);
     // The write is under way when save returns; the screen does not wait for it to reach the disk.
-    const saved = ctx.save();
+    const saved = ctx.save({ counted: true });
     await ctx.render();
     await saved;
     await ctx.sync();
@@ -121,6 +120,16 @@ const ctx = {
     return queue;
   },
 };
+
+/**
+ * Cash prices and subscription categories after a change, with the data version already counted up.
+ * It is counted up again only when one of them changed something: otherwise the subscriptions just
+ * found are still right, and the screen does not look for them a second time.
+ */
+function settle(state) {
+  if (priceCash(state)) bump();
+  if (applySubscriptions(state)) bump();
+}
 
 async function pushBudget() {
   await Spend.setHome({ currency: ctx.home() });
@@ -163,8 +172,8 @@ async function sync() {
   const { count, error } = ctx.replacing ? { count: 0 } : await collect(held, Spend, () => {
     if (ctx.replacing || ctx.state !== held) return Promise.reject(replaced);
     bump();
-    applySubscriptions(ctx.state);
-    return saveState(ctx.state);
+    if (applySubscriptions(ctx.state)) bump();
+    return saveState(ctx.state, { counted: true });
   });
   if (error && error !== replaced) {
     console.error(error);
@@ -174,8 +183,8 @@ async function sync() {
   // Corrections from the widget wait too: they are acknowledged as they are taken.
   if (!ctx.replacing && await runHooks(onSync, ctx)) {
     bump();
-    applySubscriptions(ctx.state);
-    await ctx.save();
+    if (applySubscriptions(ctx.state)) bump();
+    await ctx.save({ counted: true });
     dirty = true;
   }
   const { state } = ctx;
@@ -397,7 +406,7 @@ async function startWeb() {
   if (await holdTab()) return true;
   // A link to a new purchase that lands in a set-aside tab brings the app here.
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#add')) takeTab(); });
-  setLocale();
+  await setLocale();
   document.body.dataset.route = 'setup';
   main.replaceChildren(h('section', { class: 'card' },
     h('h1', {}, t('web.otherTab.title')),
@@ -410,15 +419,16 @@ async function boot() {
   if (isWeb() && !(await startWeb())) return;
   // The same things are asked for again and again while the data stands still.
   remember();
-  setLocale();
   try {
-    ctx.state = await loadState();
-    setLocale(ctx.state.settings.language);
+    // Only the language that is going to be shown is loaded.
+    ctx.state = await loadState(setLocale);
+    await setLocale(ctx.state.settings.language);
     await refreshStatus();
     // Before anything else: the listener reads amounts in the home currency.
     await Spend.setHome({ currency: ctx.home() });
   } catch (error) {
     console.error(error);
+    await setLocale();
     main.replaceChildren(h('p', { class: 'empty' }, t('error.storage')));
     return;
   }
@@ -435,12 +445,17 @@ async function boot() {
     if (document.visibilityState === 'visible') ctx.sync();
   });
   window.addEventListener('online', () => ctx.sync());
-  window.addEventListener('languagechange', () => {
-    setLocale(ctx.state.settings.language);
+  window.addEventListener('languagechange', async () => {
+    await setLocale(ctx.state.settings.language);
     render();
     ctx.sync();
   });
   await render();
+  // For a change of language that nobody here waited for: texts, and those the phone keeps.
+  onLanguage(() => {
+    render(true);
+    ctx.sync();
+  });
   // Not awaited: a slow hook must not hold back the first sync.
   for (const hook of onBoot) runHooks([hook], ctx);
   // The first screen is shown before the history is gone through.

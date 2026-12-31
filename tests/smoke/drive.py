@@ -95,6 +95,8 @@ def duplicates(browser, url):
         assert [f["data"] for f in drive.files.values()] == [b"newest"]
         drive.add("meta.svsync", b"again", modified=1_600_000_000)
         page.evaluate("drive.write('meta.svsync', new TextEncoder().encode('written'))")
+        # A write goes to the file it knows by id; the next listing clears the others away.
+        page.evaluate("drive.list()")
         assert [f["data"] for f in drive.files.values()] == [b"written"]
         drive.add("meta.svsync", b"twin")
         page.evaluate("drive.remove('meta.svsync')")

@@ -225,12 +225,14 @@ function detectAll(state, today) {
     if (ignored.has(key)) continue;
     const mine = Object.hasOwn(known, key) ? known[key] : null;
     let confirmedDone = false;
+    // Once for the shop, not once for every group of its amounts.
+    const marked = !!mine && items.some((x) => x.p.id === mine.purchaseId);
     for (const currency of new Set(items.map((x) => x.p.currency))) {
       const same = items.filter((x) => x.p.currency === currency);
       for (const group of clusters(same)) {
         // The user's word: the group of the marked purchase, or of the same amount.
         if (mine && !confirmedDone && (group.some((x) => x.p.id === mine.purchaseId)
-          || (!items.some((x) => x.p.id === mine.purchaseId) && mine.currency === currency
+          || (!marked && mine.currency === currency
             && amountDiff(last(group).p.amount, mine.amount) <= SIMILAR))) {
           confirmedDone = true;
           out.push(describe(key, group, mine.cadence, true, today));

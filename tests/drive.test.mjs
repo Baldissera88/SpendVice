@@ -261,6 +261,22 @@ test('phone: the codes of the plugin', async () => {
   assert.equal(await account.current(), null);
 });
 
+test('phone: a cancelled consent screen does not remove the sign-in', async () => {
+  const { account, data } = phone({ token: { code: 'CANCELLED' } });
+  data.set('spendvice-account', '{"email":"a@example.test"}');
+  await assert.rejects(account.token(), (e) => fails('signed-out')(e) && e.cancelled === true);
+  assert.deepEqual(await account.current(), { email: 'a@example.test' });
+});
+
+test('web: asking for another account and not choosing keeps the sign-in', async () => {
+  const { win, open } = browser('', { 'spendvice-google-token': { token: 'tok', expires: Date.now() + 100_000 } });
+  const account = open();
+  account.signIn({ another: true });
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.ok(win.left);
+  assert.equal(await account.token(), 'tok');
+});
+
 test('a file over the size cap is not downloaded', async () => {
   const asked = [];
   const fetcher = async (url) => {

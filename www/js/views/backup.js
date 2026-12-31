@@ -182,7 +182,7 @@ async function apply(ctx, backup, passphrase, answer) {
     ctx.replacing = false;
     done();
   }
-  setLocale(state.settings.language);
+  await setLocale(state.settings.language);
   ctx.applyTheme();
   // The restored state is not taken for changes until this says what it is (sync/index.js).
   if (answer === 'only') await pauseSync();

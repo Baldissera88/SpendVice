@@ -58,6 +58,14 @@ const first = (a, b) => (!a || !b ? a ?? b : a[0] < b[0] || (a[0] === b[0] && a[
 export function join(a, b) {
   const win = newer(a, b);
   const other = win === a ? b : a;
+  // A fold made from an older version of the record that holds: what somebody changed on the folded
+  // copy is in that fold's value, and the copy itself is gone, so it is taken from there now.
+  if (other.u.endsWith('+') && other.ch && !win.d && !other.d) {
+    const v = { ...win.v };
+    const ch = carry(v, win.ch, other.v, other.ch);
+    // Stamped above, so that every device takes it, also one that does not do this.
+    if (ch !== win.ch && text(v) !== text(win.v)) return join({ ...win, u: above(win.u), v: canon(v), ch }, other);
+  }
   // The usual case: the other record has nothing to add.
   if (!other.d && !other.to && !other.t && !other.ch && !other.x && !other.nf && !other.dt && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
   const o = union(a.o, b.o);
@@ -96,22 +104,27 @@ export function merge(a, b) {
   return replica(out, Math.max(a.pruned, b.pruned), Math.max(a.at, b.at));
 }
 
-/** Forgets deletions older than 180 days, with what hung on the deleted record. */
-export function prune(target, now) {
+/**
+ * Forgets deletions older than 180 days, with what hung on the deleted record. `sent` is when this
+ * device last exchanged: a deletion made since may never have reached the others, and is kept.
+ */
+export function prune(target, now, sent = Infinity) {
   const dropped = new Set();
   for (const [key, rec] of target.records) {
     if (!rec.d) continue;
     // A fold is as old as the day it was made, not as the record it took away.
     const age = Math.max(timeOfStamp(rec.u), rec.t ?? 0);
-    if (now - age <= TOMBSTONE_MS) continue;
+    if (now - age <= TOMBSTONE_MS || timeOfStamp(rec.u) > sent) continue;
     target.records.delete(key);
     dropped.add(key);
     target.pruned = Math.max(target.pruned, age);
   }
   if (!dropped.size) return dropped;
-  for (const key of target.records.keys()) {
+  for (const [key, rec] of target.records) {
     const parent = parentKeyOf(key);
-    if (parent && dropped.has(parent)) {
+    // Companions and splits hang on a trip as settle-ups do.
+    const trip = !rec.d && (collectionOf(key) === 'people' || collectionOf(key) === 'splits') && rec.v?.tripId;
+    if ((parent && dropped.has(parent)) || (trip && dropped.has(keyOf('trips', trip)))) {
       target.records.delete(key);
       dropped.add(key);
     }
@@ -295,6 +308,9 @@ const isRow = (id) => String(id).startsWith('stmt-');
 const unmarked = (v) => !v.nf?.length;
 const fromRow = (v) => !!v.mergedFrom?.some(isRow);
 
+/** Whether one of the two is the joining device's own; without `self` it is not asked. */
+const joins = (env, a, b) => !env.self || !!(a.o?.includes(env.self) || b.o?.includes(env.self));
+
 /** How two purchases are the same payment by ingest.js's rules for one phone, or null. */
 function alike(a, b, env) {
   const x = a.v;
@@ -319,7 +335,9 @@ function alike(a, b, env) {
 /**
  * Pairs of records that are one, the surest and closest first: a shared notification or
  * statement row, else the same fingerprint, close enough for its text (prints.js). Where one of
- * the two has no fingerprint, and only while a device joins for the first time, `check` decides.
+ * the two has no fingerprint, and only while a device joins for the first time, `check` decides,
+ * and only between a record of that device and one from the copies: what is in the copies already
+ * has been seen to.
  */
 function pairsOf(list, check, env) {
   const pairs = [];
@@ -352,6 +370,8 @@ function pairsOf(list, check, env) {
       for (let j = i + 1; j < list.length && list[j].at - a.at <= WINDOW_MS; j++) {
         const b = list[j];
         if (!(unmarked(a.v) || unmarked(b.v)) || (fromRow(a.v) && fromRow(b.v))) continue;
+        // A withdrawal's fee goes with its withdrawal (cash()), never by looking alike.
+        if (!joins(env, a, b) || a.id.startsWith('fee-') || b.id.startsWith('fee-')) continue;
         if (apart(a, b) && check(a, b)) pairs.push({ rank: 2, gap: b.at - a.at, a, b });
       }
     }
@@ -477,7 +497,7 @@ function refunds(records, env) {
         const b = list[j];
         if (b.dead) continue;
         const shared = names(a.v).some((id) => names(b.v).includes(id));
-        if (!shared && !(apart(a, b) && (sharePrint(a.v, b.v) || near(a.v, b.v)))) continue;
+        if (!shared && !(apart(a, b) && (sharePrint(a.v, b.v) || (joins(env, a, b) && near(a.v, b.v))))) continue;
         const mine = records.get(a.key);
         const theirs = records.get(b.key);
         const o = union(a.o, b.o);
@@ -503,7 +523,7 @@ function refunds(records, env) {
       const r = rec.v;
       return names(r).some((id) => entry.v.mergedFrom?.includes(id))
         || (apart(entry, rec) && (sharePrint(r, entry.v)
-          || (env.legacy && !(r.nf && entry.v.nf) && !fromRow(entry.v) && sameMoney(r, entry.v) && sameShop(r, entry.v)
+          || (env.legacy && joins(env, rec, entry) && !(r.nf && entry.v.nf) && !fromRow(entry.v) && sameMoney(r, entry.v) && sameShop(r, entry.v)
             && Math.abs(Date.parse(r.at) - entry.at) <= WINDOW_MS)));
     });
     if (!hit || records.get(parentKeyOf(hit.key))?.d !== undefined) continue;
@@ -536,10 +556,12 @@ function doubles(records, env, collection, same, keep) {
   const list = [];
   for (const [key, rec] of records) if (!rec.d && collectionOf(key) === collection) list.push({ key, rec });
   list.sort(keep);
-  return fold(records, list, (a, b) => same(a.rec.v, b.rec.v), (kept, one) => folded(one.rec, null, env));
+  // The survivor stays of its own device only: one that is changed again where it was folded comes
+  // back, and is folded once more instead of standing beside the other.
+  return fold(records, list, (a, b) => same(a.rec.v, b.rec.v), (kept, one) => folded(one.rec, null, env), false);
 }
 
-function fold(records, list, same, gone) {
+function fold(records, list, same, gone, both = true) {
   const kept = [];
   let count = 0;
   for (const one of list) {
@@ -548,7 +570,7 @@ function fold(records, list, same, gone) {
       kept.push(one);
       continue;
     }
-    first.rec = { ...first.rec, u: above(first.rec.u), o: union(first.rec.o, one.rec.o) };
+    first.rec = { ...first.rec, u: above(first.rec.u), ...(both ? { o: union(first.rec.o, one.rec.o) } : {}) };
     records.set(first.key, first.rec);
     records.set(one.key, gone(first, one));
     count++;
@@ -559,7 +581,7 @@ function fold(records, list, same, gone) {
 /**
  * Leaves one record where two devices wrote down the same thing. Changes target.records and
  * returns how many were folded away. `env` is {settings: {home, feePct}, rates, merchantCategory,
- * now, legacy}. The survivor is the record with the smaller id, on every device.
+ * now, legacy, self}. The survivor is the record with the smaller id, on every device.
  */
 export function unify(replicaOf, env) {
   const { records } = replicaOf;

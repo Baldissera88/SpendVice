@@ -313,7 +313,7 @@ test('a newer meta document stops the run before anything is written', async () 
   w.storage.files.set(META, { bytes: new TextEncoder().encode('{"app":"spendvice","v":2}'), modified: ++w.storage.time });
   a.transport.calls.length = 0;
   await assert.rejects(a.run(), code('newer'));
-  assert.ok(a.transport.calls.every(([op]) => op === 'read'));
+  assert.ok(a.transport.calls.every(([op]) => op === 'read' || op === 'list'));
 });
 
 test('a half written meta document is put back', async () => {

@@ -125,7 +125,7 @@ function languagePicker(ctx) {
   ]);
   picker.addEventListener('change', async () => {
     settings.language = picker.value;
-    setLocale(settings.language);
+    await setLocale(settings.language);
     await ctx.changed();
   });
   return field(t('settings.language'), picker);

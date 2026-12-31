@@ -190,8 +190,8 @@ export function webAccount({ clientId, appUrl, win = window, fetcher, now = Date
     available: async () => allowed,
     async signIn({ another = false } = {}) {
       if (!allowed) throw new SyncError('failed', 'sign-in is not set up', { reason: 'setup' });
-      if (another) forget();
-      else if (valid()) return who();
+      // The sign-in there is stays until Google has answered: a cancelled choice changes nothing.
+      if (!another && valid()) return who();
       if (win.navigator?.onLine === false) throw new SyncError('offline');
       const state = newState(win.crypto);
       session.set(PENDING_KEY, { state, hash: win.location.hash });
@@ -298,7 +298,8 @@ export function nativeAccount({ plugin, storage = localStorage, fetcher, unlogge
         // The plugin knows which token it gave out: the token itself is not sent back.
         return (await call('token', refused ? { refused: true } : {})).token;
       } catch (error) {
-        if (error.code === 'signed-out') storage.removeItem(MARKER_KEY);
+        // A consent screen that was closed says nothing about the sign-in.
+        if (error.code === 'signed-out' && !error.cancelled) storage.removeItem(MARKER_KEY);
         throw error;
       }
     },

@@ -113,7 +113,7 @@ function regionCard(ctx) {
   ]);
   language.addEventListener('change', async () => {
     settings.language = language.value;
-    setLocale(settings.language);
+    await setLocale(settings.language);
     await ctx.changed();
   });
   return h('section', { class: 'card', id: 'region' },
@@ -329,7 +329,7 @@ async function confirmAndWipe(ctx) {
     toast(t('settings.deleteFailed'));
     return false;
   }
-  setLocale(ctx.state.settings.language);
+  await setLocale(ctx.state.settings.language);
   ctx.applyTheme();
   ctx.go('home');
   toast(t('settings.deleted'));

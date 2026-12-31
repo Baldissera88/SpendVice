@@ -84,6 +84,10 @@ jobs:
           # The events buffer says why a process died (am_proc_died, am_kill, am_crash).
           adb logcat -b main,system,crash,events -v threadtime > "$out/logcat.txt" &
           logger=$!
+          # A slow boot can leave "isn't responding" on screen, which takes every tap and key. No new
+          # ones are shown, and going Home closes one that is already there.
+          adb shell settings put global hide_error_dialogs 1
+          adb shell input keyevent KEYCODE_HOME
 
           echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk)"
           adb shell dumpsys webviewupdate | grep -i "current webview" || true
@@ -175,6 +179,8 @@ jobs:
           echo "=== Crashes ==="
           grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|Process dk\.baldissera\.spendvice.* has died|Killing [0-9]+:dk\.baldissera\.spendvice.*(crash|anr)|ANR in dk\.baldissera" "$out/logcat.txt" \
             | cut -c1-500 | head -150
+          echo "=== Cursor in a new purchase ==="
+          grep -E "SVTEST *: (New purchase sheet|Closing a dialog)" "$out/logcat.txt" | cut -c1-300 | head -40
           echo "=== Log lines ==="
           # The plugin results Capacitor echoes in debug builds are left out.
           if [ "$status" != 0 ]; then

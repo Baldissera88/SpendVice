@@ -69,6 +69,8 @@ What a run changes on the emulator:
 
 If a run is killed, the next test on that emulator removes the PIN and puts the settings back.
 
+A slow emulator may say that the launcher or System UI "isn't responding", which takes every tap and key until it is closed. The workflow hides such dialogs for the whole run, and each test closes one that is still up. The job log's "Cursor in a new purchase" lines say where the app put the cursor when the sheet was opened.
+
 ## Not covered
 
 - Google sign-in and real sync: the emulators have no Google account. They must be tried on a phone, between two devices.

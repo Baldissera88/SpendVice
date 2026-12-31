@@ -148,7 +148,8 @@ function maskedInput(input) {
   let shown = false;
   let composing = false;
   let start = 0;
-  const bullets = () => BULLET.repeat(typed.length);
+  // One dot for each character, also for those that take two units in the string (emoji).
+  const bullets = () => BULLET.repeat([...typed].length);
 
   /** Puts the edit just made to the bullets into the words. */
   const take = () => {
@@ -160,9 +161,13 @@ function maskedInput(input) {
     const caret = input.selectionStart ?? now.length;
     const from = Math.min(start, caret);
     const tail = now.length - caret;
-    typed = typed.slice(0, from) + now.slice(from, caret) + typed.slice(Math.max(from, typed.length - tail));
+    // `from` and `tail` count dots, which are whole characters: no half of one is ever cut off.
+    const chars = [...typed];
+    const before = chars.slice(0, from).join('') + now.slice(from, caret);
+    typed = before + chars.slice(Math.max(from, chars.length - tail)).join('');
     input.value = bullets();
-    input.setSelectionRange(caret, caret);
+    const at = [...before].length;
+    input.setSelectionRange(at, at);
   };
   input.addEventListener('beforeinput', (e) => {
     // Undo would bring back bullets, and a drag moves two things at once: neither can be followed.
@@ -269,6 +274,8 @@ function passphraseForm({ create, submit, send }) {
       problem.textContent = '';
       const passphrase = normalized(first.value);
       if (!passphrase) return fieldError(first.input, t('sync.passEmpty'));
+      // Half a character (a lone surrogate) could not be typed again on another device.
+      if (/\p{Surrogate}/u.test(passphrase)) return fieldError(first.input, t('sync.passBroken'));
       if (create && !strongEnough(passphrase)) return fieldError(first.input, t('sync.passShort'));
       if (create && passphrase !== normalized(second.value)) return fieldError(second.input, t('sync.passDiffer'));
       working = true;

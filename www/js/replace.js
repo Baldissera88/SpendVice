@@ -29,6 +29,7 @@ export async function replaceState(ctx, build, save = saveState, prepare = null)
     if (!state) return null;
     // In ctx before the write is waited for: whatever is saved from here on is the new state.
     ctx.state = state;
+    undo?.restored?.(state);
     release();
     try {
       await prepare?.();
@@ -43,6 +44,7 @@ export async function replaceState(ctx, build, save = saveState, prepare = null)
       throw error;
     }
     done = true;
+    await undo?.stored?.();
     return state;
   } finally {
     release();

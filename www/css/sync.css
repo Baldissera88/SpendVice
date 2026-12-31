@@ -3,7 +3,6 @@
 .sync-warn { font-weight: 650; color: var(--warn); }
 .sync-form .field { margin-bottom: var(--s2); }
 .sync-form .sync-show, .sync-form .sync-suggest { margin: 0 var(--s2) var(--s2) 0; }
-.sync-secret:not(.shown)[type="text"] { -webkit-text-security: disc; }
 .sync-suggested:empty { margin: 0; }
 .sync-question p { overflow-wrap: anywhere; }
 .sync-pending { border-color: var(--warn); }
@@ -20,3 +19,10 @@
 .sync-page .btn, .sync-join .btn { white-space: normal; }
 dialog .sync-question ~ .dialog-actions .btn { white-space: normal; }
 .sync-page [aria-disabled="true"], .sync-join [aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.check-note { margin: var(--s2) 0; }
+.check-note p { margin: 0 0 var(--s2); color: var(--warn); font-weight: 650; }
+.check-note p.row { gap: var(--s2); }
+.check-note .btn { white-space: normal; }
+.sync-know summary { min-height: 44px; display: flex; align-items: center; font-weight: 650; }
+.sync-know ul { margin: 0; padding-inline-start: 1.2em; }
+.sync-know li { margin-bottom: var(--s2); }

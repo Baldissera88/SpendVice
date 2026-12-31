@@ -7,7 +7,8 @@ import { isoDate, monthName } from '../dates.js';
 import { budgetStatus } from '../totals.js';
 import { can, proLock, requirePro } from '../pro.js';
 import { progress, closestGoal, history, suggestLimit, saveGoal, deleteGoal, goalFor } from '../goals.js';
-import { backLink, catGlyph, pendingNote } from './common.js';
+import { backLink, catGlyph, pendingNote, checkNote } from './common.js';
+import { Sync } from '../sync/index.js';
 
 const goalName = (goal) => (goal.kind === 'total' ? t('goal.everything') : categoryName(goal.category));
 /** A card's heading has to say what it is about when read on its own: "Everything" does not. */
@@ -34,7 +35,7 @@ function paceLine(ctx, p) {
 const budgetCovers = (ctx) => ctx.state.settings.monthBudget > 0;
 
 /** Follows the link to the budget's field in Settings once that page is there. */
-function toBudget(tries = 20) {
+export function toBudget(tries = 20) {
   const input = document.querySelector('input[name=monthBudget]');
   if (input) input.focus();
   else if (tries) setTimeout(() => toBudget(tries - 1), 50);
@@ -82,6 +83,8 @@ function form(ctx, goal) {
           if (!saveGoal(ctx.state, goal?.id ?? null, { ...subject(), limit: amount, note: note.value })) { fieldError(what, t('goal.exists')); return; }
           close(true);
           await ctx.changed();
+          // A goal saved from its form has no mark any more: what was typed there counts.
+          if (goal?.check) await Sync.confirmBudget('goal', goal.id);
         },
       },
       field(t('goal.what'), what),
@@ -138,6 +141,7 @@ function goalCard(ctx, goal) {
     h('p', { class: 'goal-figures small' },
       h('span', {}, t('goal.used', { pct: fmtNumber(Math.floor(p.ratio * 100)), limit: ctx.money(p.limit) })),
       p.left >= 0 ? h('strong', {}, t('goal.left', { amount: ctx.money(p.left) })) : null),
+    checkNote(ctx, 'goal', goal.check, goal.limit, { id: goal.id, onEdit: () => form(ctx, goal) }),
     paceLine(ctx, p),
     goal.note ? h('p', { class: 'muted small goal-note' }, goal.note) : null,
     pendingNote(p.pending),
@@ -170,6 +174,8 @@ export function goalsCard(ctx) {
     h('h2', {}, goalHeading(goal)),
     h('p', { class: 'goal-of numbers' }, t('goal.history.amounts', { spent: ctx.money(p.spent), limit: ctx.money(p.limit) })),
     bar(p.spent, p.limit, level(p)),
+    // The card is a link: the line only, the answers are on the page it opens.
+    checkNote(ctx, 'goal', goal.check, goal.limit),
     paceLine(ctx, p));
 }
 

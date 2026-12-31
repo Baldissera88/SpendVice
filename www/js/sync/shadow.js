@@ -59,8 +59,10 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
     whole = true;
   };
   for (const [key, { s, ...rec }] of rows) {
-    records.set(key, rec);
     if (s !== undefined) seen.set(key, s);
+    // A row without a stamp only says what the state holds (baseline).
+    if (!rec.u) continue;
+    records.set(key, rec);
     clock.observe(rec.u);
   }
 
@@ -77,8 +79,28 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
       clock = createClock({ device: id, now, last: clock.state() });
     },
 
-    /** Stamps what differs from the last pass. Returns how many records changed. */
-    stamp(state) {
+    /**
+     * Takes `state` as what is there, stamping nothing: after a restore, so that only what is
+     * done from here on counts as a change. The records stay as they are.
+     */
+    baseline(state) {
+      forgetFields();
+      for (const key of records.keys()) dirty.add(key);
+      for (const key of seen.keys()) dirty.add(key);
+      seen.clear();
+      for (const [key, value] of project(state)) {
+        seen.set(key, signature(key, value, state.settings.home));
+        dirty.add(key);
+      }
+      for (const p of state.purchases) known.set(p.id, { fields: fieldsOf(p), pass });
+      whole = false;
+    },
+
+    /**
+     * Stamps what differs from the last pass. Returns how many records changed. `touched` is given
+     * while a choice is pending: it collects the keys changed since baseline().
+     */
+    stamp(state, touched = null) {
       const items = project(state, false);
       const { home } = state.settings;
       let changed = 0;
@@ -89,7 +111,8 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
         dirty.add(key);
         const rec = records.get(key);
         // Already what the record says, as after a save that was not noted here.
-        if (rec && !rec.d && recordSignature(key, rec.v) === s) return;
+        if (!touched && rec && !rec.d && recordSignature(key, rec.v) === s) return;
+        touched?.add(key);
         const u = next(rec?.u);
         const v = snapshot(key, value, home);
         const collection = collectionOf(key);
@@ -97,15 +120,35 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
         records.set(key, { ...kept(rec), u, v, o: rec?.o ?? [self], ...(ch ? { ch } : {}) });
         changed++;
       };
+      // Notification or row id → the purchase made from it: what is gone into one was not deleted.
+      let used = null;
+      const absorbed = (rec) => {
+        used ??= new Map(state.purchases.flatMap((p) => (p.mergedFrom ?? []).map((id) => [id, p.id])));
+        return rec?.v?.mergedFrom?.map((id) => used.get(id)).find(Boolean);
+      };
       const gone = (key) => {
+        const nfKnown = known.get(idOf(key))?.fields.nf;
         seen.delete(key);
         dirty.add(key);
         // Gone with its purchase or trip: kept, and back again if that one comes back.
         const parent = parentKeyOf(key);
         if (parent && !(collectionOf(parent) === 'purchases' ? known.get(idOf(parent))?.pass === pass : items.has(parent))) return;
         const rec = records.get(key);
-        if (!rec || rec.d) return;
-        records.set(key, { ...kept(rec), u: next(rec.u), d: true });
+        if (!touched && (!rec || rec.d)) return;
+        touched?.add(key);
+        const collection = collectionOf(key);
+        const into = collection === 'purchases' ? absorbed(rec) : undefined;
+        const u = next(rec?.u);
+        const o = rec?.o ?? [self];
+        if (into) {
+          // Made one with another purchase by the app: written as a fold ('+'), not as a
+          // deletion, and leading there where the survivor's id is the smaller one (merge.js).
+          const to = into < idOf(key) ? { to: into, t: now() } : {};
+          records.set(key, { ...kept(rec), ...to, u: `${u}+`, d: true, o });
+        } else {
+          const nf = collection === 'purchases' || collection === 'cash' ? rec?.v?.nf ?? nfKnown : undefined;
+          records.set(key, { ...kept(rec), u, d: true, o, ...(nf ? { nf } : {}) });
+        }
         changed++;
       };
 
@@ -143,13 +186,35 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
     },
 
     /**
+     * Stamps the record of `key` as the state has it now, where the record says something else:
+     * also where the signature does not tell, as for a budget confirmed in the new home currency.
+     */
+    confirm(key, state, touched = null) {
+      const items = project(state, false);
+      if (!items.has(key)) return false;
+      const { home } = state.settings;
+      const value = items.get(key);
+      const s = signature(key, value, home);
+      const rec = records.get(key);
+      if (rec && !rec.d && recordSignature(key, rec.v) === s) return false;
+      seen.set(key, s);
+      dirty.add(key);
+      touched?.add(key);
+      records.set(key, { ...kept(rec), u: next(rec?.u), v: snapshot(key, value, home), o: rec?.o ?? [self] });
+      return true;
+    },
+
+    /**
      * Puts `copies`, what the synced copies hold, in place of what was noted here, and stamps the
      * state against it. 'combine': what is only here is added and nothing is taken away; where
      * both have a record, the copies' holds. 'replace': the state is the truth, deletions and all.
      */
-    rebase(copies, state, mode) {
+    rebase(copies, state, mode, touched = new Set()) {
       const items = project(state);
       const { home } = state.settings;
+      // What was done here since a restore wins over the copies.
+      const since = new Map();
+      if (mode === 'combine') for (const key of touched) if (records.has(key)) since.set(key, records.get(key));
       forgetFields();
       for (const key of records.keys()) dirty.add(key);
       records.clear();
@@ -161,12 +226,25 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
       }
       for (const [key, value] of items) {
         const copy = copies.get(key);
-        // Folded into a record that is there: it is not brought back as a second one.
-        if (copy?.to && copies.get(keyOf(collectionOf(key), copy.to))?.d === undefined) continue;
-        if (copy && !copy.d && (mode === 'combine' || recordSignature(key, copy.v) === signature(key, value, home))) continue;
-        const { to, t, x, ...rest } = kept(copy);
+        const mine = since.get(key);
+        const own = !!mine && !mine.d;
+        // Folded into a record that is there: it is not brought back as a second one. A change
+        // made here goes on to that record (merge.js).
+        const folded = !!copy?.to && copies.get(keyOf(collectionOf(key), copy.to))?.d === undefined;
+        if (folded && !own) continue;
+        if (!own && copy && !copy.d && (mode === 'combine' || recordSignature(key, copy.v) === signature(key, value, home))) continue;
+        const { to, t, x, nf, ...rest } = kept(copy);
         const o = [...new Set([...(rest.o ?? []), self])].sort();
-        records.set(key, { ...rest, u: next(copy?.u), v: snapshot(key, value, home), o });
+        const ch = own && (mine.ch || rest.ch) ? { ...rest.ch, ...mine.ch } : rest.ch;
+        records.set(key, { ...rest, ...(ch ? { ch } : {}), ...(folded ? { to, t } : {}), u: next(copy?.u), v: snapshot(key, value, home), o });
+        dirty.add(key);
+      }
+      for (const [key, mine] of since) {
+        if (!mine.d || items.has(key)) continue;
+        const copy = copies.get(key);
+        if (!copy) records.set(key, mine);
+        else if (copy.to) records.set(key, { ...copy, x: next(copy.u) });
+        else if (!copy.d) records.set(key, { ...kept(copy), u: next(copy.u), d: true, ...(mine.nf ? { nf: mine.nf } : {}) });
         dirty.add(key);
       }
       if (mode !== 'replace') return;
@@ -215,17 +293,20 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
      * Finishes an adopt that was cut short: `rows` are what it was about to write. A row is taken
      * where the state is the one it was made for, so that a state that was not saved keeps the old.
      */
-    finish({ put, del }, state) {
+    finish({ put, del }, state, all = false) {
       const items = project(state);
       const of = (key) => (items.has(key) ? signature(key, items.get(key), state.settings.home) : undefined);
+      // With `all`: taken only when the whole state is the one the rows were made for.
+      if (all && !(put.every(([key, row]) => of(key) === row.s) && del.every((key) => !items.has(key)))) return false;
       forgetFields();
       for (const [key, { s, ...rec }] of put) {
         if (of(key) !== s) continue;
-        records.set(key, rec);
+        if (rec.u) records.set(key, rec);
+        else records.delete(key);
         if (s === undefined) seen.delete(key);
         else seen.set(key, s);
         dirty.add(key);
-        clock.observe(rec.u);
+        if (rec.u) clock.observe(rec.u);
       }
       for (const key of del) {
         if (items.has(key)) continue;
@@ -233,6 +314,7 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
         seen.delete(key);
         dirty.add(key);
       }
+      return true;
     },
 
     /** What undoes an adopt whose state could not be saved. */
@@ -255,7 +337,8 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
       const del = [];
       for (const key of dirty) {
         const rec = records.get(key);
-        if (!rec) del.push(key);
+        if (!rec && seen.has(key)) put.push([key, { s: seen.get(key) }]);
+        else if (!rec) del.push(key);
         else put.push([key, seen.has(key) ? { ...rec, s: seen.get(key) } : rec]);
       }
       dirty.clear();
@@ -272,7 +355,7 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
     differs: (merged) => merged.size !== records.size || [...merged].some(([key, rec]) => {
       const have = records.get(key);
       return have !== rec && (!have || have.u !== rec.u || !!have.d !== !!rec.d
-        || text([have.o, have.to, have.ch, have.x]) !== text([rec.o, rec.to, rec.ch, rec.x]));
+        || text([have.o, have.to, have.ch, have.x, have.nf]) !== text([rec.o, rec.to, rec.ch, rec.x, rec.nf]));
     }),
   };
 }
@@ -287,10 +370,11 @@ export function memoryStore() {
     kv,
     records,
     async load() {
-      return { kv: Object.fromEntries(kv), rows: [...records].map(([key, row]) => [key, structuredClone(row)]) };
+      return { kv: structuredClone(Object.fromEntries(kv)), rows: [...records].map(([key, row]) => [key, structuredClone(row)]) };
     },
     async save({ set = {}, put = [], del = [] }) {
-      for (const [key, value] of Object.entries(set)) kv.set(key, value);
+      // Copied, as a database does: what is changed later is not written by that.
+      for (const [key, value] of Object.entries(set)) kv.set(key, structuredClone(value));
       for (const [key, row] of put) records.set(key, structuredClone(row));
       for (const key of del) records.delete(key);
     },

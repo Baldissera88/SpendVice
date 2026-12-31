@@ -42,25 +42,30 @@ async function pair() {
 }
 
 /** The same notification on both, the second phone `gap` later. */
-async function both(gap, before) {
+async function both(gap, before, extra = {}) {
   const { w, a, b } = await pair();
-  told(a.ctx.state, notice({ postedAt: NINE }));
+  told(a.ctx.state, notice({ postedAt: NINE, ...extra }));
   await a.changed();
-  told(b.ctx.state, notice({ postedAt: NINE + gap }));
+  told(b.ctx.state, notice({ postedAt: NINE + gap, ...extra }));
   await b.changed();
   await before?.({ w, a, b });
   await w.settle();
   return { w, a, b };
 }
 
-test('one notification on two phones is one purchase, 30 s, 3 min, 45 min or 10 h apart', async () => {
-  for (const gap of [30_000, 3 * MIN, 45 * MIN, 600 * MIN]) {
-    const { a, b } = await both(gap);
-    for (const d of [a, b]) assert.equal(only(d).amount, 42.5, `${gap}`);
-  }
-  // A day and more apart they are two.
-  const { a } = await both(25 * 60 * MIN);
-  assert.equal(a.ctx.state.purchases.length, 2);
+test('one notification on two phones is one purchase when the two got it close together', async () => {
+  const two = async (gap, extra) => (await both(gap, null, extra)).a.ctx.state.purchases.length;
+  for (const gap of [30_000, 3 * MIN, 9 * MIN]) assert.equal(await two(gap), 1, `${gap}`);
+  // A text that could be the next payment's too: later than that it is listed twice.
+  for (const gap of [45 * MIN, 600 * MIN]) assert.equal(await two(gap), 2, `${gap}`);
+  // A wallet's notice is made on the phone that pays: five minutes.
+  const wallet = { pkg: 'com.example.wallet', appLabel: 'Google Wallet' };
+  assert.equal(await two(4 * MIN, wallet), 1);
+  assert.equal(await two(8 * MIN, wallet), 2);
+  // With a time, a date or a balance in it the text is its own: a day.
+  const own = { text: '42,50 kr hos Lyng Bageri 29.12.2026 kl. 09:00' };
+  for (const gap of [45 * MIN, 600 * MIN]) assert.equal(await two(gap, own), 1, `${gap}`);
+  assert.equal(await two(25 * 60 * MIN, own), 2);
 });
 
 test('a wallet\'s notice still pairs with the bank\'s when another phone\'s copy of that came first', async () => {
@@ -291,7 +296,7 @@ test('off and on again is a catch-up: nothing done in between is undone', async 
   add(a.ctx.state, 'Rav Butik', 9);
   await a.changed();
   await a.run();
-  assert.deepEqual(await b.sync.exists(), { remote: true, sameAsLast: true });
+  assert.deepEqual(await b.sync.exists(), { remote: true, sameAsLast: true, leftovers: false });
   // The app is restarted while paused; then on again.
   b.sync = b.open();
   await b.sync.boot(b.ctx);
@@ -349,7 +354,14 @@ test('combine: a union, the copies hold where both have it, and nothing is delet
 
 test('replace everywhere: what was restored is the truth on every device', async () => {
   const { w, a, b, backup } = await restored();
+  // Not without the numbers and the confirmation.
+  await a.sync.adopt('replace', { confirmed: true });
   await a.sync.adopt('replace');
+  await w.settle();
+  assert.equal(b.ctx.state.purchases.length, 9);
+  assert.equal(a.sync.pendingChoice().reason, 'restored');
+  await a.sync.preview('replace');
+  await a.sync.adopt('replace', { confirmed: true });
   await w.settle();
   for (const d of [a, b]) {
     assert.deepEqual(d.ctx.state.purchases.map((p) => p.id).sort(), backup.purchases.map((p) => p.id).sort());
@@ -660,7 +672,10 @@ test('any history ends in one state: edits of every kind, pauses, restores and s
         await replaceState(d.ctx, () => structuredClone(backup), async () => bump());
         const answer = rnd.pick(['combine', 'replace', 'later']);
         if (answer === 'later') await d.sync.stop();
-        else await d.sync.adopt(answer);
+        else {
+          if (answer === 'replace') await d.sync.preview('replace');
+          await d.sync.adopt(answer, { confirmed: true });
+        }
       }
       for (const each of devices.filter(() => rnd.chance(0.6)).sort(() => rnd() - 0.5)) {
         await each.run();

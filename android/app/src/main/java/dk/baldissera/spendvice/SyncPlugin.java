@@ -302,7 +302,8 @@ public class SyncPlugin extends Plugin {
         signedOut = account;
         String token = lastToken;
         lastToken = null;
-        if (!playServices()) {
+        // Nobody has signed in: "delete all data" does not wake Play services for it.
+        if ((account == null && token == null) || !playServices()) {
             answerSignOut(call, false);
             return;
         }

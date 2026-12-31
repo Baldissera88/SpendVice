@@ -71,7 +71,7 @@ async function confirmRestore(ctx, backup, passphrase) {
   for (;;) {
     const answer = await preview(ctx, backup, passphrase);
     if (answer !== 'replace') return answer;
-    if (await confirmReplace(keepPhoneSettings(structuredClone(backup.state), ctx.state))) return answer;
+    if (await confirmReplace({ state: keepPhoneSettings(structuredClone(backup.state), ctx.state) })) return answer;
   }
 }
 
@@ -188,7 +188,8 @@ async function apply(ctx, backup, passphrase, answer) {
   if (answer === 'only') await pauseSync();
   else if (answer === 'combine' || answer === 'replace') {
     // Offline and the like: the answer is kept, and carried out by the next run.
-    await Sync.adopt(answer).catch((error) => toast(problemText(error?.code)));
+    // Off, no numbers were shown, so a replace is kept unconfirmed and asked about again.
+    await Sync.adopt(answer, { confirmed: answer === 'replace' && !!Sync.status().on }).catch((error) => toast(problemText(error?.code)));
   }
   ctx.chosen = null;
   ctx.categoryMonth = '';

@@ -5,7 +5,7 @@ import re
 from contextlib import contextmanager
 
 from drive_fake import DriveFake
-from lib import PHONE, expect, finish_setup, no_overflow, run, shot, stand_in, stored, tab
+from lib import seed, PHONE, expect, finish_setup, no_overflow, run, shot, stand_in, stored, tab
 
 PASS = "red fox ran home"
 SYNC = "async () => (await import('/js/sync/index.js')).Sync"
@@ -58,6 +58,9 @@ def account(page, call):
 
 def status(page):
     return page.evaluate(f"async () => (await ({SYNC})()).status()")
+
+
+DOT = "•"
 
 
 def add_purchase(page, shop, amount):
@@ -130,11 +133,13 @@ def danish(browser, url):
             "Skriv den ned: uden den kan dine synkroniserede kopier ikke åbnes, og ingen kan nulstille den.")
         expect(main(page)).to_contain_text("Logget ind som test@example.test")
         first, second = page.locator("input[name=syncWords]"), page.locator("input[name=syncWords2]")
-        # Nothing a password manager takes for a password to keep: a text field, masked by style.
+        # Nothing a password manager takes for a password to keep: a text field that holds dots.
         for node in (first, second):
             expect(node).to_have_attribute("autocomplete", "off")
             expect(node).to_have_attribute("type", "text")
-            assert node.evaluate("e => getComputedStyle(e).webkitTextSecurity") == "disc"
+            expect(node).to_have_attribute("autocapitalize", "off")
+            expect(node).to_have_attribute("autocorrect", "off")
+            expect(node).to_have_attribute("spellcheck", "false")
         assert page.locator("input[type=password]").count() == 0
         expect(main(page)).to_contain_text("Gem den ikke i din Google-konto.")
         expect(main(page)).to_contain_text("Mindst 12 tegn. Fire ord eller flere er et godt valg.")
@@ -152,9 +157,8 @@ def danish(browser, url):
             expect(main(page)).to_contain_text("Kun tal, gentagelser og almindelige adgangskoder er ikke nok.")
         button(page, "Foreslå en").click()
         words = first.input_value()
-        assert len(words.split()) == 4 and second.input_value() == words, words
-        expect(first).to_have_class(re.compile("shown"))
-        expect(main(page)).to_contain_text("Et forslag: fire tilfældige ord.")
+        assert len(words.split()) == 5 and second.input_value() == words, words
+        expect(main(page)).to_contain_text("Et forslag: fem tilfældige ord.")
         shot(page, "sync", "suggest-da")
         button(page, "Skjul adgangssætningen").click()
         first.fill(PASS)
@@ -163,10 +167,39 @@ def danish(browser, url):
         expect(main(page)).to_contain_text("De to er ikke ens.")
         expect(second).to_be_focused()
 
-        button(page, "Vis adgangssætningen").click()
-        assert [n.evaluate("e => getComputedStyle(e).webkitTextSecurity") for n in (first, second)] == ["none", "none"]
-        button(page, "Skjul adgangssætningen").click()
-        assert first.evaluate("e => getComputedStyle(e).webkitTextSecurity") == "disc"
+        def words_in(node, text):
+            """Dots while masked, the words when shown, dots again."""
+            expect(node).to_have_value(DOT * len(text))
+            button(page, "Vis adgangssætningen").click()
+            expect(node).to_have_value(text)
+            button(page, "Skjul adgangssætningen").click()
+            expect(node).to_have_value(DOT * len(text))
+
+        words_in(first, PASS)
+        # Typing, deleting, inserting and replacing a selection in the masked field.
+        second.fill("")
+        second.press_sequentially("blå cykel")
+        for key in ("Home", "ArrowRight", "ArrowRight", "ArrowRight", "Delete", "Backspace"):
+            second.press(key)
+        second.press_sequentially("å-")
+        second.press("End")
+        second.press("Shift+ArrowLeft")
+        second.press_sequentially("L")
+        words_in(second, "blå-cykeL")
+        # What the accessibility tree holds, with the field in focus and not: never the words.
+        tree = page.context.new_cdp_session(page)
+        for focus in (True, False):
+            second.fill("hemmelige ord her")
+            if focus:
+                second.focus()
+            else:
+                first.focus()
+            nodes = str(tree.send("Accessibility.getFullAXTree")["nodes"])
+            assert "hemmelige" not in nodes and PASS not in nodes and DOT * 4 in nodes
+        second.focus()
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Control+Z")
+        expect(second).to_have_value(DOT * 17)
 
         # Half typed, while the app redraws by itself and syncs.
         second.fill("halvt skre")
@@ -175,9 +208,10 @@ def danish(browser, url):
         page.evaluate("window.__spendFake.notify({ pkg: 'x', title: 'y' })")
         sync_now(page)
         page.wait_for_timeout(600)
-        expect(first).to_have_value(PASS)
-        expect(second).to_have_value("halvt skre")
+        expect(first).to_have_value(DOT * len(PASS))
+        expect(second).to_have_value(DOT * len("halvt skre"))
         expect(second).to_be_focused()
+        words_in(second, "halvt skre")
         shot(page, "sync", "create-da")
         narrow(page, "create")
 
@@ -209,7 +243,7 @@ def danish(browser, url):
         # Delete the copies: only after the word has been typed.
         page.get_by_role("button", name="Slet synkroniserede kopier fra Google Drev").click()
         sheet = page.get_by_role("dialog")
-        expect(sheet).to_contain_text("synkronisering slås fra på alle enheder. Hver enhed beholder sine egne data.")
+        expect(sheet).to_contain_text("synkronisering stopper på dine andre enheder. Hver enhed beholder sine egne data.")
         confirm = sheet.get_by_role("button", name="Slet kopierne")
         expect(confirm).to_be_disabled()
         expect(sheet.get_by_role("button", name="Annuller")).to_be_focused()
@@ -324,7 +358,7 @@ def errors(page, drive):
 
     drive.fail(400, "badRequest", times=50)
     button(page, "Sync now").click()
-    trouble(page, "Sync did not work. Nothing on this device was changed.", "Try again")
+    trouble(page, "Sync did not work. Try again in a while.", "Try again")
     drive.reset()
     button(page, "Try again").click()
     expect(page.locator(".sync-trouble")).to_be_hidden()
@@ -450,7 +484,7 @@ def first_run(browser, url):
             sync_now(two)
             two.evaluate("window.dispatchEvent(new Event('languagechange'))")
             two.wait_for_timeout(500)
-            expect(field).to_have_value("half typed")
+            expect(field).to_have_value(DOT * len("half typed"))
             button(two, "Back").click()
             expect(two.get_by_role("heading", name="Welcome to SpendVice")).to_be_visible()
             assert not two.evaluate("window.__spendFake.account.data().signedIn")
@@ -573,7 +607,193 @@ def keyboard(browser, url):
             large_text(page, f"create-{scheme}")
 
 
+# ---------- Figures with a check mark, the folded notes, the phone's field, a stored replace ----------
+
+def check_marks(browser, url):
+    with app(browser, url, DriveFake()) as page:
+        finish_setup(page)
+        state = stored(page)
+        today = page.evaluate("() => new Date().toISOString().slice(0, 10)")
+        mark = lambda n: {"n": n, "in": "SEK"}
+        state["settings"].update(monthBudget=3000, budgetCheck=mark(3000), home="DKK", pro=True, proSource="play")
+        state["goals"] = [{"id": "g1", "kind": "category", "category": "groceries", "period": "month",
+                           "limit": 900, "from": today, "note": "", "check": mark(900)}]
+        state["trips"] = [{"id": "t1", "name": "Example Coast", "from": today, "to": today, "budget": 5000,
+                           "dailyBudget": None, "currency": None, "check": mark(5000)}]
+        seed(page, state)
+        line = re.compile(r"Typed as .*SEK.*: check the amount|Typed as .*kr.*: check the amount")
+        note = page.locator("main .check-note")
+        for route, count in (("home", 1), ("trips", 1), ("goals", 1), ("settings", 1)):
+            tab(page, route)
+            assert note.count() >= count, route
+            expect(note.first).to_contain_text(line)
+            narrow(page, f"check {route}")
+            shot(page, "sync", f"check-{route}")
+        tab(page, "home")
+        expect(note).to_have_count(3)  # the trip that is on, the month and the closest goal
+        note.filter(has_text=re.compile("3.000")).get_by_role("button", name="Change").click()
+        expect(page.locator("input[name=monthBudget]")).to_be_focused()
+        for route, key in (("settings", "budgetCheck"), ("goals", "goals"), ("trips", "trips")):
+            tab(page, route)
+            note.first.get_by_role("button", name=re.compile("^Keep ")).click()
+            expect(note).to_have_count(0)
+        page.reload()
+        page.wait_for_function("document.body.dataset.route")
+        kept = stored(page)
+        assert "budgetCheck" not in kept["settings"] and "check" not in kept["goals"][0] and "check" not in kept["trips"][0]
+        assert kept["settings"]["monthBudget"] == 3000 and kept["goals"][0]["limit"] == 900
+
+
+def check_marks_synced(browser, url):
+    """The home currency changes on one device while the other types a budget in the old one, and no
+    rate is known: the mark appears, and Keep and Change clear it for good."""
+    drive = DriveFake()
+    with app(browser, url, drive) as one, app(browser, url, drive) as two:
+        finish_setup(one)
+        state = stored(one)
+        state["settings"].update(home="SEK", pro=True, proSource="play", monthBudget=3000)
+        seed(one, state)
+        finish_setup(two)
+        for page in (one, two):
+            tab(page, "settings/sync")
+            button(page, "Sign in with Google").click()
+            page.locator("input[name=syncWords]").fill(PASS)
+            if page is one:
+                page.locator("input[name=syncWords2]").fill(PASS)
+            button(page, "Turn on sync" if page is one else "Open and sync").click()
+            expect(main(page)).to_contain_text("Sync is on")
+            page.wait_for_function(f"async () => !!(await ({SYNC})()).status().lastSync")
+
+        def type_budget(page, amount):
+            tab(page, "settings")
+            page.locator("input[name=monthBudget]").fill(amount)
+            page.locator("input[name=monthBudget]").press("Enter")
+
+        def settings(page):
+            return stored(page)["settings"]
+
+        state = stored(one)
+        state["settings"]["home"] = "DKK"
+        seed(one, state)
+        sync_now(one)
+        type_budget(two, "4000")
+        sync_now(two)
+        sync_now(one)
+        sync_now(two)
+        assert settings(two)["home"] == "DKK" and settings(two)["budgetCheck"] == {"n": 4000, "in": "SEK"}, settings(two)
+
+        def stays_cleared(figure, shop):
+            sync_now(two)
+            add_purchase(one, shop, "45")
+            sync_now(one)
+            sync_now(two)
+            assert shop in [p["merchant"] for p in stored(two)["purchases"]]
+            assert "budgetCheck" not in settings(two) and settings(two)["monthBudget"] == figure, settings(two)
+
+        tab(two, "settings")
+        two.locator(".check-note").get_by_role("button", name=re.compile("^Keep ")).click()
+        expect(two.locator(".check-note")).to_have_count(0)
+        stays_cleared(4000, "Corner Deli")
+
+        # Once more, and this time the figure is changed.
+        sync_now(one)
+        state = stored(two)
+        state["settings"]["home"] = "SEK"
+        seed(two, state)
+        sync_now(two)
+        type_budget(one, "5000")
+        sync_now(one)
+        sync_now(two)
+        assert settings(two)["budgetCheck"] == {"n": 5000, "in": "DKK"}, settings(two)
+        tab(two, "home")
+        two.locator(".check-note").get_by_role("button", name="Change").click()
+        field = two.locator("input[name=monthBudget]")
+        expect(field).to_be_focused()
+        field.fill("2800")
+        field.press("Enter")
+        expect(two.locator(".check-note")).to_have_count(0)
+        stays_cleared(2800, "Night Market")
+
+
+def notes_and_phone(browser, url):
+    drive = DriveFake()
+    with app(browser, url, drive) as page:
+        finish_setup(page)
+        tab(page, "settings/sync")
+        know = page.locator("details.sync-know")
+        assert not know.evaluate("e => e.open"), "folded on a phone"
+        know.locator("summary").click()
+        expect(know.locator("li")).to_have_count(6)
+        expect(know).to_contain_text("A lost passphrase cannot be reset.")
+        narrow(page, "good to know")
+        large_text(page, "good-to-know")
+        page.set_viewport_size({"width": 900, "height": 800})
+        tab(page, "home")
+        tab(page, "settings/sync")
+        assert know.evaluate("e => e.open"), "open on a wide screen"
+        page.set_viewport_size(PHONE)
+
+        # The phone: a password field, and the hint about another account, also in the first run.
+        page.evaluate("window.Capacitor = { isNativePlatform: () => true }")
+        button(page, "Sign in with Google").click()
+        field = page.locator("input[name=syncWords]")
+        expect(field).to_have_attribute("type", "password")
+        expect(field).to_have_attribute("autocomplete", "off")
+        expect(page.locator(".sync-another")).to_be_visible()
+        field.fill(PASS)
+        button(page, "Show passphrase").click()
+        expect(field).to_have_attribute("type", "text")
+        expect(field).to_have_value(PASS)
+        button(page, "Hide passphrase").click()
+        expect(field).to_have_attribute("type", "password")
+        page.evaluate("delete window.Capacitor")
+
+    with app(browser, url, DriveFake()) as page:
+        page.get_by_role("button", name=JOIN).click()
+        page.evaluate("window.Capacitor = { isNativePlatform: () => true }")
+        button(page, "Sign in with Google").click()
+        expect(main(page)).to_contain_text("There are no synced copies")
+        expect(page.locator(".sync-another")).to_be_visible()
+
+
+def stored_replace(browser, url):
+    """The engine's second question: the screen asks with the numbers and the word, then adopts."""
+    with app(browser, url, DriveFake()) as page:
+        finish_setup(page)
+        tab(page, "settings/sync")
+        button(page, "Sign in with Google").click()
+        page.evaluate("""async () => {
+            const { Sync } = await import('/js/sync/index.js');
+            const { SyncError } = await import('/js/sync/errors.js');
+            window.__calls = [];
+            Sync.start = async () => { window.__calls.push('start'); throw new SyncError('needs-choice', 'needs-choice',
+                { reason: 'replace-confirm', counts: { added: 1, changed: 2, removedElsewhere: 7 } }); };
+            Sync.adopt = async (mode, how) => { window.__calls.push(`adopt ${mode} ${how?.confirmed}`); };
+        }""")
+        page.locator("input[name=syncWords]").fill(PASS)
+        page.locator("input[name=syncWords2]").fill(PASS)
+        sheet = page.get_by_role("dialog")
+        for answer in ("Cancel", "Replace everywhere"):
+            button(page, "Turn on sync").click()
+            expect(sheet).to_contain_text("7 purchases will be removed from your other devices.")
+            expect(sheet).to_contain_text("Trips, cash, goals, splits and rules are replaced too, not only purchases.")
+            expect(button(sheet, "Replace everywhere")).to_be_disabled()
+            sheet.locator("input[name=confirm]").fill("replace")
+            button(sheet, answer).click()
+            if answer == "Cancel":
+                # Back to the three answers; Cancel there leaves it all waiting.
+                expect(sheet).to_contain_text("A backup was loaded on this device.")
+                button(sheet, "Cancel").click()
+            expect(sheet).to_have_count(0)
+        page.wait_for_function("window.__calls.length === 3")
+        assert page.evaluate("window.__calls") == ["start", "start", "adopt replace true"]
+
+
 def scenarios(browser, url):
+    check_marks(browser, url)
+    check_marks_synced(browser, url)
+    notes_and_phone(browser, url)
+    stored_replace(browser, url)
     danish(browser, url)
     unavailable(browser, url)
     english(browser, url)

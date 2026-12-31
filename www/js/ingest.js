@@ -7,7 +7,7 @@ import { isoDate, clampTime, timeOf } from './dates.js';
 import { applyRefund, mergeRefunds, settle } from './refunds.js';
 import { applyCash, priceCash, isFeeNotice } from './cash.js';
 import { similarity } from './import.js';
-import { addPrints } from './prints.js';
+import { addPrints, isWalletApp as walletNamed } from './prints.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const REPEAT_MS = 2 * 60 * 1000;
@@ -20,7 +20,7 @@ export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36
 const dayOf = (p) => isoDate(p.at);
 const isWallet = (source) => /wallet/i.test(`${source?.label || ''} ${source?.pkg || ''}`);
 // Wallet and payment apps may report long after the bank. The same pattern as in SamePayment.java.
-const isWalletApp = (source) => /wallet|pay\b/i.test(`${source?.label || ''} ${source?.pkg || ''}`);
+const isWalletApp = (source) => walletNamed(source?.label, source?.pkg);
 const same = (a, b) => Math.abs(a - b) < 0.005;
 
 /** The charged amount the notification itself stated, in the current home currency, or 0. */
@@ -168,8 +168,10 @@ export function ingest(state, items) {
       merged++;
       const twin = heard && repeat.pkgs.length === 1 ? findTwin(repeat, state) : null;
       if (twin && twin.p.pkgs.length === 1 && isWalletApp(twin.p.source)) {
-        foldPayment(repeat, twin.p, twin.kind, state);
-        state.purchases = state.purchases.filter((x) => x !== twin.p);
+        // The smaller id stays, as when two phones' records are made one (sync/merge.js).
+        const [keep, gone] = repeat.id < twin.p.id ? [repeat, twin.p] : [twin.p, repeat];
+        foldPayment(keep, gone, twin.kind, state);
+        state.purchases = state.purchases.filter((x) => x !== gone);
       }
       continue;
     }

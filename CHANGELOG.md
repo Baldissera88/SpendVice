@@ -17,11 +17,11 @@
 
 ### Added
 
-- Sync between phones and a computer under **Settings, Sync**, off until you turn it on. You sign in with Google; SpendVice asks only for access to its own hidden app folder in your Google Drive. SpendVice has no server; when you turn sync on, encrypted copies are stored in your own Google Drive and only your passphrase can open them. The passphrase is at least 12 characters, is not stored and cannot be reset; four random words can be suggested.
-- A list of synced devices that can be renamed, **Sync now**, **Turn off on this device** (a pause: later changes are sent when it is turned on again) and **Delete synced copies from Google Drive**, also with a forgotten passphrase.
+- Sync between phones and a computer under **Settings, Sync**, off until you turn it on. You sign in with Google; SpendVice asks only for access to its own hidden app folder in your Google Drive. SpendVice has no server; when you turn sync on, encrypted copies are stored in your own Google Drive and only your passphrase can open them. The passphrase is at least 12 characters, is not stored and cannot be reset; five random words can be suggested.
+- A list of synced devices that can be renamed, **Sync now**, **Turn off on this device** (a pause: later changes are sent when it is turned on again; if the copies were deleted or made anew meanwhile, the device joins them as if for the first time) and **Delete synced copies from Google Drive**, also with a forgotten passphrase.
 - **I already use SpendVice on another device** on the first screen of a new install.
 - A link of the form `#add?amount=…&shop=…` opens SpendVice on a computer or in a browser with a new purchase filled in, to be saved by you; with a [guide for Apple Pay on an iPhone](docs/apple-pay-shortcut.md).
-- Restoring a backup on a synced device asks what it means for the others: only this device, combine, or replace everywhere. Copies that were not made from a device's data are only combined with it after a question.
+- Restoring a backup on a synced device asks what it means for the others: only this device, combine, or replace everywhere. Copies made on another device or account are only combined with this device's purchases, cash, trips, goals, splits and rules after a question.
 - A web edition for computers, where purchases can be seen, edited and added. Reading payment notifications happens on phones.
 - A guide for setting up the Google sign-in: [store/google-sign-in-setup.md](store/google-sign-in-setup.md).
 

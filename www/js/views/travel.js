@@ -10,7 +10,7 @@ import {
   tripStats, localCurrency, bankRate, converterRate, quickAmounts, suggestTrip, tripSummary, recentlyEnded,
 } from '../travel.js';
 import { budgetBar, pendingNote, figureSize } from './common.js';
-import { editTrip } from './trips.js';
+import { editTrip, tripCheck } from './trips.js';
 import { cashTripLine } from './cash.js';
 
 const SHORT = { day: 'numeric', month: 'short' };
@@ -305,6 +305,7 @@ function activeCard(ctx, trip) {
       hero(ctx, stats)),
     currency ? converter(ctx, trip, currency) : null,
     stats.budget === null ? null : budgetBar(ctx, budgetStatus(stats.total, stats.budget)),
+    tripCheck(ctx, trip),
     pendingNote(stats.pending),
     cashTripLine(ctx, trip),
     detail(ctx, trip, stats, currency),

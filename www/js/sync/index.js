@@ -62,6 +62,11 @@ async function appTransport(account) {
 
 const open = () => !!globalThis.document?.querySelector?.('dialog[open]');
 
+/** Whether there is anything here that would go into the copies of somebody else. */
+const hasData = (state) => !!state && [
+  state.purchases, state.cash?.entries, state.trips, state.goals, state.people, Object.keys(state.splits ?? {}), state.rules,
+].some((list) => list?.length > 0);
+
 /** The options are for tests; the app uses the defaults. */
 export function createSync({
   store = null, transport = null, account = null, now = Date.now, replace = null,
@@ -85,6 +90,12 @@ export function createSync({
   let applying = false;
   /** A join that waits for the person's answer: {key, meta, joining, local, remote}. */
   let asked = null;
+  /** Whether the numbers of a "replace" have been handed out, so that it can be confirmed. */
+  let shown = false;
+  /** The state that a restore is taking away, while it is at it. */
+  let replaced = null;
+  /** While a restored state is being saved, what goes with it is not written. */
+  let holding = false;
   const listeners = new Set();
   const live = { busy: false, error: null, signedIn: false, account: null, failures: 0 };
 
@@ -94,11 +105,26 @@ export function createSync({
   /** Whether this device keeps a shadow: sync is on or paused. */
   const kept = () => !!(cfg.on || cfg.paused);
 
+  const otherDevices = (devices) => (devices ?? []).filter((d) => d.id !== cfg.deviceId).length;
+  /** A stored "replace" that is asked about again, with what it would take away. */
+  const confirmation = ({ local, remote, counts }) => ({ reason: 'replace-confirm', local, remote, counts, ...counts });
+
+  /** A "replace" counts as an answer only once it was confirmed with the numbers known. */
+  const answered = ({ mode, confirmed }) => !!mode && (mode !== 'replace' || !!confirmed);
+
+  /** The choice that waits for the person's answer, or null. */
   function pendingChoice() {
-    if (asked) return { reason: 'foreign', local: asked.local, remote: asked.remote };
-    if (!cfg.choice || cfg.choice.mode) return null;
-    const others = (cfg.devices ?? []).filter((d) => d.id !== cfg.deviceId).length;
-    return { reason: cfg.choice.reason, local: app?.state?.purchases.length ?? 0, remote: others };
+    if (asked) return asked.confirm ? confirmation(asked) : { reason: 'foreign', local: asked.local, remote: asked.remote };
+    if (!cfg.choice || answered(cfg.choice)) return null;
+    return { reason: cfg.choice.reason, local: app?.state?.purchases.length ?? 0, remote: otherDevices(cfg.devices) };
+  }
+
+  /** For status(): also a choice that is answered and still to be carried out (`mode` says so). */
+  function openChoice() {
+    const waits = pendingChoice();
+    if (waits || !cfg.on || !cfg.choice) return waits;
+    const { reason, mode } = cfg.choice;
+    return { reason, mode, local: app?.state?.purchases.length ?? 0, remote: otherDevices(cfg.devices) };
   }
 
   function status() {
@@ -107,7 +133,7 @@ export function createSync({
     return {
       on: !!cfg.on,
       paused: !!cfg.paused,
-      choice: pendingChoice(),
+      choice: openChoice(),
       clockWarning: cfg.on && ahead && ahead.at > now() + AHEAD_MS ? ahead.name : null,
       signedIn: live.signedIn,
       account: live.account,
@@ -171,7 +197,7 @@ export function createSync({
   function persist() {
     writing = writing.then(async () => {
       // A tab that was taken over from notes nothing (tab.js).
-      if (!shadow || applying || !mayWrite()) return;
+      if (!shadow || applying || holding || !mayWrite()) return;
       const rows = shadow.take();
       const { key, ...config } = cfg;
       config.clock = shadow.clock.state();
@@ -208,15 +234,25 @@ export function createSync({
 
   function stampState(state) {
     if (unfinished) {
-      shadow.finish(unfinished, state);
+      // Cut short while a choice was carried out: it is done only if the whole state was saved.
+      const choice = cfg.choice?.mode;
+      if (shadow.finish(unfinished, state, !!choice) && choice) delete cfg.choice;
       unfinished = null;
       // What was not taken over is read again.
       Object.assign(cfg, { reapply: true, read: {} });
     }
-    // Until the person has said what the state is, it is not taken for changes.
-    if (cfg.choice) return 0;
-    const changed = shadow.stamp(state);
-    if (changed) cfg.dirty = true;
+    // A restored state is taken as it is; what is done to it afterwards is stamped.
+    if (cfg.choice?.open) {
+      if (state === replaced) return 0;
+      shadow.baseline(state);
+      delete cfg.choice.open;
+    }
+    const touched = cfg.choice ? new Set(cfg.choice.touched) : null;
+    const changed = shadow.stamp(state, touched);
+    if (changed) {
+      cfg.dirty = true;
+      if (touched) cfg.choice.touched = [...touched];
+    }
     return changed;
   }
 
@@ -383,7 +419,7 @@ export function createSync({
         let merged;
         if (choice) {
           undo = shadow.hold();
-          shadow.rebase(choice.copies.records, before, choice.mode);
+          shadow.rebase(choice.copies.records, before, choice.mode, new Set(cfg.choice?.touched));
           merged = replica(new Map(shadow.records), choice.copies.pruned);
         } else merged = withRemote(others);
         // The looser rules of one phone are only for records without fingerprints, on joining.
@@ -415,6 +451,8 @@ export function createSync({
     if (shadow !== session) return null;
     shadow.again(rows);
     cfg.reapply = false;
+    // Only now that the state is stored: until then a restart carries the choice out again.
+    if (choice) delete cfg.choice;
     watched = { state: next, version: dataVersion() };
     if (next.settings.language !== language) setLocale(next.settings.language);
     ctx.applyTheme?.();
@@ -425,13 +463,27 @@ export function createSync({
     return count;
   }
 
+  /** Whether the copies that `meta` stood for are no more. */
+  async function gone(remote, meta) {
+    const bytes = await remote.read(META);
+    if (!bytes) return true;
+    try {
+      return decodeMeta(bytes).kdf.salt !== meta.kdf.salt;
+    } catch (error) {
+      // Half written is still there.
+      if (error.code !== 'damaged') throw error;
+      return false;
+    }
+  }
+
   /** `upTo` is when what is written was last brought up to date with the others. */
   async function push(remote, files, meta, upTo) {
     const name = deviceFile(cfg.deviceId);
     const there = files.find((f) => f.name === name);
     const stale = now() - (cfg.pushedAt ?? 0) > REWRITE_MS;
     let pushed = false;
-    if (cfg.dirty || stale || !there || there.size !== cfg.size) {
+    // `sending` stays when the app was killed, or failed, while a file was on its way.
+    if (cfg.dirty || cfg.sending || stale || !there || there.size !== cfg.size) {
       const at = upTo ?? now();
       const records = new Map(shadow.records);
       cfg.dirty = false;
@@ -439,6 +491,7 @@ export function createSync({
         // A mark of this write, kept before it: how the file is known to be this device's own.
         const w = newId();
         cfg.tokens = [w, ...(cfg.tokens ?? [])].slice(0, 3);
+        cfg.sending = true;
         await persist();
         const bytes = await encode({
           device: cfg.deviceId, name: cfg.name, at, pruned: cfg.pruned ?? 0, w, records,
@@ -446,7 +499,13 @@ export function createSync({
         // "Delete synced copies" on another device while this one was busy stays done.
         if (!(await remote.read(META))) throw new SyncError('no-remote');
         await remote.write(name, bytes);
+        // Deleted, or made anew, while the file was on its way up: it does not stay behind.
+        if (await gone(remote, meta)) {
+          await remote.remove(name);
+          throw new SyncError('no-remote');
+        }
         Object.assign(cfg, { pushedAt: now(), size: bytes.length });
+        delete cfg.sending;
         const written = (await remote.list()).find((f) => f.name === name);
         cfg.ownMark = written?.size === bytes.length ? `${written.modified}:${written.size}` : null;
         pushed = true;
@@ -458,6 +517,8 @@ export function createSync({
     const own = meta.devices.find((d) => d.id === cfg.deviceId);
     if (!own || own.name !== cfg.name || now() - own.seen > SEEN_MS) {
       const fresh = await checkMeta(remote);
+      // A deletion takes the device files first: without its own, nothing is written.
+      if (!(await remote.list()).some((f) => f.name === name)) throw new SyncError('no-remote');
       fresh.devices = [...fresh.devices.filter((d) => d.id !== cfg.deviceId), { id: cfg.deviceId, name: cfg.name, seen: now() }];
       await remote.write(META, encodeMeta(fresh));
       meta.devices = fresh.devices;
@@ -482,12 +543,19 @@ export function createSync({
       stampState(ctx.state);
       await persist();
       const remote = await getTransport();
-      const meta = await checkMeta(remote);
+      let meta;
+      try {
+        meta = await checkMeta(remote);
+      } catch (error) {
+        // Also a file of this device that was left when the copies were deleted.
+        if (error.code === 'no-remote' && mayWrite()) await remote.remove(deviceFile(cfg.deviceId)).catch(() => {});
+        throw error;
+      }
       if (off()) return NOTHING;
       cfg.meta = { ...meta, devices: [] };
       cfg.devices = meta.devices;
       // Nothing is exchanged until the person has chosen.
-      if (cfg.choice && !cfg.choice.mode) {
+      if (cfg.choice && !answered(cfg.choice)) {
         live.error = null;
         return NOTHING;
       }
@@ -505,17 +573,9 @@ export function createSync({
         // With the same copies, what was noted here before the choice is part of them.
         const copies = merge(replica(new Map(shadow.records), cfg.pruned ?? 0, cfg.lastSync ?? 0), got.copies);
         if (off()) return NOTHING;
-        delete cfg.choice;
-        let applied;
-        try {
-          applied = await apply(ctx, null, { ...choice, copies });
-        } catch (error) {
-          cfg.choice = choice;
-          throw error;
-        }
+        const applied = await apply(ctx, null, { ...choice, copies });
         if (off()) return NOTHING;
         if (applied === null) {
-          cfg.choice = choice;
           whenFree(ctx);
           return { pulled: 0, pushed: false, changed: 0, deferred: true };
         }
@@ -596,21 +656,38 @@ export function createSync({
   }
 
   /** Turns sync on with copies whose key has been made. `adopt` is the person's answer, if asked. */
-  async function turnOn(remote, { key, meta, joining }, adopt) {
+  async function turnOn(remote, { key, meta, joining }, adopt, confirmed = false) {
     const same = !!shadow && cfg.meta?.kdf.salt === meta.kdf.salt;
     const local = app?.state?.purchases.length ?? 0;
-    const open = same && cfg.choice && !cfg.choice.mode;
-    // Copies that were not made from what is here: never put together without being asked.
-    if (!adopt && (open || (!same && joining && local))) {
-      const others = meta.devices.filter((d) => d.id !== cfg.deviceId).length;
-      if (!open) asked = { key, meta, joining, local, remote: others };
-      else cfg.devices = meta.devices;
+    const open = same && cfg.choice && !answered(cfg.choice);
+    // A "replace", given now or kept from before, is carried out only by adopt() with its
+    // confirmation, after the numbers are known: never by start() alone.
+    const wanted = adopt ?? (same ? cfg.choice?.mode : undefined);
+    if (wanted === 'replace' && joining && (!same || cfg.choice) && !confirmed) {
+      if (app && same) stampState(app.state);
+      const others = otherDevices(meta.devices);
+      const records = new Map(same ? shadow.records : []);
+      const counts = app ? await count(remote, key, records, 'replace', app.state) : null;
+      shown = !!counts;
+      asked = { key, meta, joining, local, remote: others, counts, confirm: true };
       emit();
+      throw new SyncError('needs-choice', 'needs-choice', { account: live.account, ...confirmation(asked) });
+    }
+    // Copies that were not made from what is here: never put together without being asked.
+    if (!adopt && (open || (!same && joining && hasData(app?.state)))) {
+      // There are copies, so some device made them, also when none is listed any more.
+      const others = open ? otherDevices(meta.devices) : Math.max(1, otherDevices(meta.devices));
+      asked = open ? null : { key, meta, joining, local, remote: others };
+      if (open) cfg.devices = meta.devices;
+      emit();
+      shown = false;
       throw new SyncError('needs-choice', 'needs-choice', {
         reason: open ? cfg.choice.reason : 'foreign', account: live.account, local, remote: others,
       });
     }
     asked = null;
+    // Numbers handed out for this turn-on are used up.
+    shown = false;
     const deviceId = cfg.deviceId ?? newId();
     const name = cfg.name ?? defaultName();
     meta.devices = [...meta.devices.filter((d) => d.id !== deviceId), { id: deviceId, name, seen: now() }];
@@ -618,20 +695,48 @@ export function createSync({
     if (same) {
       // Paused, or the key had to be entered again: what was kept still holds.
       Object.assign(cfg, { on: true, paused: false, key, devices: meta.devices, read: {}, bad: {}, dirty: true });
-      if (cfg.choice && adopt) cfg.choice.mode = adopt;
+      if (cfg.choice && adopt) Object.assign(cfg.choice, { mode: adopt, confirmed });
     } else {
       await writing;
       await disk.clear();
       cfg = {
         on: true, deviceId, name, key, meta: { ...meta, devices: [] }, devices: meta.devices, dirty: true,
-        choice: { reason: joining ? 'foreign' : 'create', mode: joining ? adopt ?? 'combine' : 'combine' },
+        choice: { reason: joining ? 'foreign' : 'create', mode: joining ? adopt ?? 'combine' : 'combine', confirmed, open: true },
       };
       shadow = createShadow({ device: deviceId, now });
       unfinished = null;
+      // What is here now; what is done before the copies are read is stamped like any change.
+      replaced = null;
+      if (app) stampState(app.state);
     }
     Object.assign(live, { error: null, failures: 0 });
     await persist();
     emit();
+  }
+
+  /**
+   * What `mode` would do to the copies, counted in purchases. `records` is what was noted here,
+   * without what was done since a restore: the question is what the others hold.
+   */
+  async function count(remote, key, records, mode, state) {
+    for (const name of cfg.choice?.touched ?? []) records.delete(name);
+    records = merge(replica(records), (await readAll(remote, await remote.list(), key)).copies).records;
+    const out = { added: 0, changed: 0, removedElsewhere: 0 };
+    const here = new Set();
+    const { home } = state.settings;
+    for (const [name, value] of project(state)) {
+      if (collectionOf(name) !== 'purchases') continue;
+      here.add(name);
+      const copy = records.get(name);
+      if (!copy || copy.d) out.added++;
+      else if (recordSignature(name, copy.v) !== signature(name, value, home)) out.changed++;
+    }
+    if (mode === 'replace') {
+      for (const [name, rec] of records) {
+        if (!rec.d && collectionOf(name) === 'purchases' && !here.has(name)) out.removedElsewhere++;
+      }
+    }
+    return out;
   }
 
   /** Turns sync off on this device; what it noted is kept. */
@@ -639,6 +744,7 @@ export function createSync({
     if (!cfg.on) return;
     clearTimeout(timer);
     Object.assign(cfg, { on: false, paused: true });
+    shown = false;
     delete cfg.key;
     Object.assign(live, { error: null, failures: 0 });
     await persist();
@@ -648,11 +754,16 @@ export function createSync({
   /** Every copy goes, and the others find that there is nothing left to sync with. */
   async function removeCopies() {
     const remote = await signedIn();
-    // The meta document first: a device that is busy does not write once it is gone.
+    const sweep = async () => {
+      for (const file of await remote.list()) {
+        if (DEVICE_FILE.test(file.name)) await remote.remove(file.name);
+      }
+    };
+    await sweep();
+    // The meta document last: as long as anything is left, it says there are copies.
     await remote.remove(META);
-    for (const file of await remote.list()) {
-      if (DEVICE_FILE.test(file.name) || file.name === META) await remote.remove(file.name);
-    }
+    // A file that arrived meanwhile. One that arrives later is removed by who sent it (push).
+    await sweep();
   }
 
   const api = {
@@ -668,11 +779,13 @@ export function createSync({
 
     /**
      * Whether there are synced copies to join, and whether they are the ones this device had:
-     * {remote, sameAsLast}. Changes nothing.
+     * {remote, sameAsLast, leftovers}. `leftovers`: device files without copies to join, which only
+     * deleteRemote() is for. Changes nothing.
      */
     exists() {
       return serial(async () => {
-        const bytes = await (await signedIn()).read(META);
+        const remote = await signedIn();
+        const bytes = await remote.read(META);
         let sameAsLast = false;
         if (bytes) {
           try {
@@ -682,7 +795,8 @@ export function createSync({
             if (error.code !== 'damaged') throw error;
           }
         }
-        return { remote: !!bytes, sameAsLast };
+        const leftovers = !bytes && (await remote.list()).some((f) => DEVICE_FILE.test(f.name));
+        return { remote: !!bytes, sameAsLast, leftovers };
       });
     },
 
@@ -699,6 +813,10 @@ export function createSync({
           const clean = normalizePassphrase(passphrase);
           if (!clean) throw new SyncError('wrong-passphrase');
           ({ meta, key } = await createMeta(clean));
+          // Files left from copies that were deleted are under another key.
+          for (const file of await remote.list()) {
+            if (DEVICE_FILE.test(file.name)) await remote.remove(file.name);
+          }
           await remote.write(META, encodeMeta(meta));
           // Two first devices at once: the transport keeps one meta document. The one whose is
           // gone joins the other, with the same passphrase.
@@ -753,6 +871,7 @@ export function createSync({
     deleteRemote() {
       return serial(async () => {
         asked = null;
+        shown = false;
         await removeCopies();
         await pause();
         emit();
@@ -767,52 +886,44 @@ export function createSync({
     /**
      * Answers the question that is pending: 'combine' or 'replace'. With sync on the answer is
      * carried out at once; while it is paused it is kept for when it is turned on.
+     * A "replace" needs `{confirmed: true}`, given after the person saw the numbers (preview() or
+     * the 'replace-confirm' of start()). Without it, or where no numbers have been known, it
+     * changes nothing on the other devices and the question stays.
      */
-    async adopt(mode) {
+    async adopt(mode, { confirmed = false } = {}) {
       await load();
       if (!MODES.includes(mode)) throw new SyncError('failed', `adopt: ${mode}`);
+      const sure = mode !== 'replace' || (confirmed === true && shown);
       if (asked) {
+        if (!sure) return null;
         await serial(async () => {
-          if (asked) await turnOn(await signedIn(), asked, mode);
+          if (asked) await turnOn(await signedIn(), asked, mode, mode === 'replace');
         });
       } else {
         if (!cfg.choice) return null;
-        cfg.choice.mode = mode;
+        Object.assign(cfg.choice, { mode, confirmed: mode === 'replace' && sure });
         await persist();
         emit();
       }
+      shown = false;
       return cfg.on && app ? runNow(app) : null;
     },
 
     /**
      * What `mode` would do, counted in purchases, for the confirmation: {added, changed,
      * removedElsewhere}. `state` is what would be on this device, a backup's before it is restored.
+     * Null when it can not be known: without the key the copies can not be read.
      */
     preview(mode, state = app?.state) {
       return serial(async () => {
         await load();
         const key = asked?.key ?? cfg.key;
-        let records = asked ? new Map() : new Map(shadow?.records);
-        if (key) {
-          const remote = await signedIn();
-          records = merge(replica(records), (await readAll(remote, await remote.list(), key)).copies).records;
-        }
-        const out = { added: 0, changed: 0, removedElsewhere: 0 };
-        const here = new Set();
-        const { home } = state.settings;
-        for (const [name, value] of project(state)) {
-          if (collectionOf(name) !== 'purchases') continue;
-          here.add(name);
-          const copy = records.get(name);
-          if (!copy || copy.d) out.added++;
-          else if (recordSignature(name, copy.v) !== signature(name, value, home)) out.changed++;
-        }
-        if (mode === 'replace') {
-          for (const [name, rec] of records) {
-            if (!rec.d && collectionOf(name) === 'purchases' && !here.has(name)) out.removedElsewhere++;
-          }
-        }
-        return out;
+        if (mode === 'replace') shown = false;
+        if (!key) return null;
+        const records = asked && !asked.confirm ? new Map() : new Map(shadow?.records);
+        const counts = await count(await signedIn(), key, records, mode, state);
+        if (mode === 'replace') shown = true;
+        return counts;
       });
     },
 
@@ -826,16 +937,65 @@ export function createSync({
         await load();
         if (!kept()) return null;
         stampState(ctx.state);
+        asked = null;
         const before = cfg.choice;
-        cfg.choice = { reason: 'restored', mode: null };
+        replaced = ctx.state;
+        cfg.choice = { reason: 'restored', mode: null, open: true };
         await persist();
         emit();
-        return async () => {
-          if (before) cfg.choice = before;
-          else delete cfg.choice;
+        let release = null;
+        const over = async () => {
+          holding = false;
+          replaced = null;
           await persist();
           emit();
         };
+        // Takes it back.
+        const undo = async () => {
+          release?.();
+          if (before) cfg.choice = before;
+          else delete cfg.choice;
+          await over();
+        };
+        // The new state is in place: what is done from now on is stamped.
+        undo.restored = (state) => {
+          release = shadow.hold();
+          shadow.baseline(state);
+          delete cfg.choice.open;
+          holding = true;
+        };
+        undo.stored = over;
+        return undo;
+      });
+    },
+
+    /**
+     * The person has looked at a budget figure that was typed in another home currency
+     * (`kind` 'month', 'goal' or 'trip'; `id` of the goal or trip): the figure on screen is in the
+     * home currency from now on, on every device, and its check mark does not come back.
+     */
+    confirmBudget(kind, id) {
+      return serial(async () => {
+        await load();
+        const state = app?.state;
+        if (!state) return;
+        const holder = kind === 'month' ? state.settings : state[kind === 'goal' ? 'goals' : 'trips'].find((x) => x.id === id);
+        const mark = kind === 'month' ? 'budgetCheck' : 'check';
+        if (!holder) return;
+        const marked = !!holder[mark];
+        delete holder[mark];
+        if (kept()) {
+          stampState(state);
+          const key = kind === 'month' ? '=/monthBudget' : `${kind}s/${id}`;
+          const touched = cfg.choice ? new Set(cfg.choice.touched) : null;
+          if (shadow.confirm(key, state, touched)) {
+            cfg.dirty = true;
+            if (touched) cfg.choice.touched = [...touched];
+          }
+          await persist();
+          if (cfg.on) schedule(DEBOUNCE_MS);
+        }
+        if (marked) app.save();
       });
     },
 

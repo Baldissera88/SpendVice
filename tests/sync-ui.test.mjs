@@ -18,12 +18,12 @@ test('a sync passphrase has at least 12 characters and is not a trivial one', ()
   assert.equal(normalized('  e\u0301t og to  '), '\u00e9t og to');
 });
 
-test('a suggested passphrase is four words from the list and passes the rule', () => {
+test('a suggested passphrase is five words from the list and passes the rule', () => {
   assert.ok(WORDS.length >= 300 && new Set(WORDS).size === WORDS.length);
   assert.ok(WORDS.every((w) => /^[a-z]{3,}$/.test(w)));
   for (let i = 0; i < 200; i++) {
     const words = suggestPassphrase();
-    assert.equal(words.split(' ').filter((w) => WORDS.includes(w)).length, 4, words);
+    assert.equal(words.split(' ').filter((w) => WORDS.includes(w)).length, 5, words);
     assert.ok(strongEnough(words), words);
   }
 });
@@ -67,7 +67,8 @@ test('every error code of sync has its own sentence', () => {
   }
   setLocale('en');
   assert.equal(problemText('something-new'), problemText('failed'));
-  assert.match(problemText('failed'), /Nothing on this device was changed/);
+  // A run can fail after the others' news was taken in: the sentence claims nothing about that.
+  assert.equal(problemText('failed'), 'Sync did not work. Try again in a while.');
 });
 
 test('every language has the same sync texts with the same placeholders', () => {

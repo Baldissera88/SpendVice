@@ -12,7 +12,8 @@ import { summaryDialog, suggestionCard } from './travel.js';
 import { uid } from '../ingest.js';
 import { sum, inTrip, byDay, byCategory, tripStatus, tripPerDay } from '../totals.js';
 import { exportCsv } from './settings.js';
-import { budgetBar, pendingNote, catGlyph } from './common.js';
+import { budgetBar, pendingNote, catGlyph, checkNote } from './common.js';
+import { Sync } from '../sync/index.js';
 
 /** The trip form. `preset` fills a new trip: {name, from, to, currency}. */
 export function editTrip(ctx, trip, preset = {}) {
@@ -44,10 +45,14 @@ export function editTrip(ctx, trip, preset = {}) {
             ...trip, id: trip?.id ?? uid(), name: name.value.trim(), from: from.value, to: to.value,
             budget: limit, dailyBudget: perDay, currency: currency.value || null,
           };
+          // A new figure takes the mark of the old one with it.
+          const retyped = !!trip?.check && (budget.value !== budget.defaultValue || daily.value !== daily.defaultValue);
+          if (retyped) delete saved.check;
           if (!canSaveTrip(ctx.state, saved)) { requirePro(ctx, 'trips_unlimited'); return; }
           ctx.state.trips = [...ctx.state.trips.filter((x) => x.id !== saved.id), saved];
           close(true);
           await ctx.changed();
+          if (retyped) await Sync.confirmBudget('trip', saved.id);
         },
       },
       field(t('trips.name'), name),
@@ -105,6 +110,11 @@ function tripDetails(ctx, list) {
   return node;
 }
 
+/** The mark on a trip's budget, total or daily. */
+export const tripCheck = (ctx, trip) => (trip.check ? checkNote(ctx, 'trip', trip.check,
+  trip.dailyBudget === trip.check.n ? trip.dailyBudget : trip.budget ?? trip.dailyBudget,
+  { id: trip.id, onEdit: () => editTrip(ctx, trip) }) : null);
+
 function tripCard(ctx, trip) {
   const list = inTrip(ctx.state.purchases, trip);
   const total = sum(list);
@@ -122,6 +132,7 @@ function tripCard(ctx, trip) {
       h('div', { class: 'kv' }, h('dt', {}, t('trips.total')), h('dd', { class: 'numbers' }, ctx.money(total.total))),
       h('div', { class: 'kv' }, h('dt', {}, t('trips.perDay')), h('dd', { class: 'numbers' }, ctx.money(tripPerDay(ctx.state, trip, undefined, list))))),
     status ? budgetBar(ctx, status) : null,
+    tripCheck(ctx, trip),
     pendingNote(total.pending),
     open ? h('p', { class: 'small' }, h('strong', {}, tn('split.open.transfers', open))) : null,
     phase === 'ended' ? h('button', {

@@ -13,7 +13,7 @@ Source consulted on 28 December 2026 (read as an automated summary of a stored c
 
 | Data | Where it goes |
 | --- | --- |
-| Notification title and text from picked apps | Read and stored on the device only (with sync on, the one example of a taught message type, and a fingerprint of each notification a purchase was made from, not its text, are in the encrypted copies) |
+| Notification title and text from picked apps | Read and stored on the device only (with sync on, the one example of a taught message type, and a fingerprint of the message each purchase was made from, not the message itself, are in the encrypted copies; backup files hold the fingerprint too, also with sync off) |
 | Purchases, money back, trips, budgets, settings, time of consent | Stored on the device (and, with sync on, in the encrypted copies; the time of consent never) |
 | Message types you've taught, with the one notification title and text each was made from | Stored on the device; included in backup files (and, with sync on, in the encrypted copies). A shared message type file holds only the pattern |
 | Imported bank statements | Read on the device; the file is not stored. The purchases, the file name (which may contain an account number), the column headings and column choices are kept, also in backups (and, with sync on, in the encrypted copies) |
@@ -29,7 +29,7 @@ Source consulted on 28 December 2026 (read as an automated summary of a stored c
 | Year in review summary | Android share sheet, only when the user starts it; shop names only if ticked, trip names never |
 | Sync (optional, off by default): records | Purchases, money back, trips, budgets, cash, goals, rules, names and settings, encrypted on the device with a key from the user's passphrase, written to the hidden app folder (`appDataFolder`) of the user's own Google Drive. Neither the developer nor Google can read them. Google does see the number of files, their names (with a random number per device), sizes and times |
 | Sync: `meta.svsync` | **Not encrypted**, so Google can read it, same folder: what is needed to check the passphrase, and each device's name (by default the kind of system, such as "Android"; the user can change it), a random number made by the app and the time of its last sync |
-| Sync: sign-in | Google Play services (`AuthorizationClient`), single scope `drive.appdata`. The app gets an access token and asks Drive for the account's e-mail address, which stays on the device. The app creates no account |
+| Sync: sign-in | Google Play services (`AuthorizationClient`), single scope `drive.appdata`. The app gets an access token. The account's e-mail address, which stays on the device, is normally the name picked in Android's account chooser; in a web browser (and if the chooser gives none) Drive is asked for it. The app creates no account |
 | Rate request to `api.frankfurter.dev` | Date (or `latest`) and home currency code. The server also sees the IP address and ordinary HTTP headers |
 | Google Play Billing Library | When the Pro page is opened, the app asks Google Play on the device for the product and price. The library may send its own diagnostics to Google |
 | CSV, backup, trip summary, balance text, message type file | Android share sheet, only when the user starts it |

@@ -8,7 +8,7 @@ import { t, tn, setLocale, locale, language } from '../i18n/index.js';
 import { backLink } from './common.js';
 import { onBoot } from '../hooks.js';
 import { Spend } from '../native.js';
-import { isNative } from '../native/fake.js';
+import { isNative } from '../platform.js';
 import * as engine from '../sync/index.js';
 import { WORDS } from './words.js';
 import { Account } from '../native/sync.js';
@@ -39,12 +39,12 @@ export function strongEnough(passphrase) {
   return [...text].length >= 12 && !/^[\p{Nd}\p{P}]+$/u.test(bare) && new Set(bare).size > 2 && !COMMON.has(bare);
 }
 
-/** Four words picked at random, to start from. */
+/** Five words picked at random, to start from. */
 export function suggestPassphrase(words = WORDS) {
   const limit = Math.floor(2 ** 32 / words.length) * words.length;
   const buffer = new Uint32Array(1);
   const picked = [];
-  while (picked.length < 4) {
+  while (picked.length < 5) {
     globalThis.crypto.getRandomValues(buffer);
     if (buffer[0] < limit) picked.push(words[buffer[0] % words.length]);
   }
@@ -64,7 +64,7 @@ export function ago(at, now = Date.now()) {
 /** What Home has to say, or null: only what the person has to do something about. */
 export function homeProblem(status, failures = 0) {
   if (!status?.on) return null;
-  if (status.choice) return 'choice';
+  if (status.choice && !status.choice.mode) return 'choice';
   if (status.error === 'signed-out' || status.signedIn === false) return 'signedOut';
   if (status.error === 'wrong-passphrase' || status.hasKey === false) return 'passphrase';
   return status.error && (status.failures ?? failures) >= 3 ? 'failing' : null;
@@ -137,49 +137,110 @@ onBoot.push(async (ctx) => {
 
 const button = (key, label, cls, onclick) => h('button', { type: 'button', class: cls, 'data-key': `sync-${key}`, onclick }, label);
 
+const BULLET = '•';
+
 /**
- * A passphrase field or two, with one button that shows and hides what is typed. They are text
- * fields hidden by style, not password fields, so that no password manager offers to keep them,
- * least of all in the account that holds the copies.
+ * A text field whose own value is only bullets while masked: what is typed is kept beside it, so
+ * that no password manager, screen reader or accessibility service finds the words in the page.
  */
-function passphraseFields(create) {
-  const maskable = !!globalThis.CSS?.supports?.('-webkit-text-security', 'disc');
-  const input = (name) => h('input', {
-    type: maskable ? 'text' : 'password', class: 'sync-secret', name, autocomplete: 'off', autocapitalize: 'off',
-    autocorrect: 'off', spellcheck: 'false', 'data-lpignore': 'true', 'data-1p-ignore': true, 'data-bwignore': true,
-    'data-form-type': 'other',
+function maskedInput(input) {
+  let typed = '';
+  let shown = false;
+  let composing = false;
+  let start = 0;
+  const bullets = () => BULLET.repeat(typed.length);
+
+  /** Puts the edit just made to the bullets into the words. */
+  const take = () => {
+    if (shown) {
+      typed = input.value;
+      return;
+    }
+    const now = input.value;
+    const caret = input.selectionStart ?? now.length;
+    const from = Math.min(start, caret);
+    const tail = now.length - caret;
+    typed = typed.slice(0, from) + now.slice(from, caret) + typed.slice(Math.max(from, typed.length - tail));
+    input.value = bullets();
+    input.setSelectionRange(caret, caret);
+  };
+  input.addEventListener('beforeinput', (e) => {
+    // Undo would bring back bullets, and a drag moves two things at once: neither can be followed.
+    if (!shown && /^(history|insertFromDrop|deleteByDrag)/.test(e.inputType)) e.preventDefault();
+    else if (!composing) start = input.selectionStart ?? 0;
   });
-  const first = input('syncWords');
-  const second = create ? input('syncWords2') : null;
-  const inputs = [first, second].filter(Boolean);
+  input.addEventListener('compositionstart', () => {
+    composing = true;
+    start = input.selectionStart ?? 0;
+  });
+  input.addEventListener('compositionend', () => {
+    composing = false;
+    take();
+  });
+  input.addEventListener('input', () => { if (!composing) take(); });
+  return {
+    input,
+    get value() { return typed; },
+    set value(value) {
+      typed = value;
+      input.value = shown ? typed : bullets();
+    },
+    show(on) {
+      shown = on;
+      input.value = on ? typed : bullets();
+    },
+  };
+}
+
+/** On the phone a password field: the keyboard learns nothing, and autofill is off for the app. */
+function passwordInput(input) {
+  return {
+    input,
+    get value() { return input.value; },
+    set value(value) { input.value = value; },
+    show(on) { input.type = on ? 'text' : 'password'; },
+  };
+}
+
+/** A passphrase field or two, with one button that shows and hides what is typed. */
+function passphraseFields(create) {
+  const native = isNative();
+  const make = (name) => {
+    const input = h('input', {
+      type: native ? 'password' : 'text', class: 'sync-secret', name, autocomplete: 'off', autocapitalize: 'off',
+      autocorrect: 'off', spellcheck: 'false', 'data-lpignore': 'true', 'data-1p-ignore': true, 'data-bwignore': true,
+      'data-form-type': 'other',
+    });
+    return native ? passwordInput(input) : maskedInput(input);
+  };
+  const first = make('syncWords');
+  const second = create ? make('syncWords2') : null;
+  const both = [first, second].filter(Boolean);
   let shown = false;
   const reveal = (on) => {
     shown = on;
-    for (const node of inputs) {
-      node.classList.toggle('shown', on);
-      if (!maskable) node.type = on ? 'text' : 'password';
-    }
+    for (const one of both) one.show(on);
     show.textContent = on ? t('sync.passHide') : t('sync.passShow');
   };
   const show = button('show', t('sync.passShow'), 'btn quiet sync-show', () => reveal(!shown));
   const suggest = create ? button('suggest', t('sync.suggest'), 'btn quiet sync-suggest', () => {
     const words = suggestPassphrase();
-    for (const node of inputs) {
-      clearFieldError(node);
-      node.value = words;
+    for (const one of both) {
+      clearFieldError(one.input);
+      one.value = words;
     }
     reveal(true);
     said.textContent = t('sync.suggested');
   }) : null;
   const said = h('p', { class: 'muted small sync-suggested', role: 'status' });
   const clear = () => {
-    for (const node of inputs) node.value = '';
+    for (const one of both) one.value = '';
     said.textContent = '';
     reveal(false);
   };
   const nodes = [
-    field(t('sync.passField'), first, create ? t('sync.passRule') : undefined),
-    second ? field(t('sync.passAgain'), second) : null,
+    field(t('sync.passField'), first.input, create ? t('sync.passRule') : undefined),
+    second ? field(t('sync.passAgain'), second.input) : null,
     show,
     suggest,
     said,
@@ -204,12 +265,12 @@ function passphraseForm({ create, submit, send }) {
       e.preventDefault();
       if (working) return;
       const { first, second } = fields;
-      for (const node of [first, second]) if (node) clearFieldError(node);
+      for (const one of [first, second]) if (one) clearFieldError(one.input);
       problem.textContent = '';
       const passphrase = normalized(first.value);
-      if (!passphrase) return fieldError(first, t('sync.passEmpty'));
-      if (create && !strongEnough(passphrase)) return fieldError(first, t('sync.passShort'));
-      if (create && passphrase !== normalized(second.value)) return fieldError(second, t('sync.passDiffer'));
+      if (!passphrase) return fieldError(first.input, t('sync.passEmpty'));
+      if (create && !strongEnough(passphrase)) return fieldError(first.input, t('sync.passShort'));
+      if (create && passphrase !== normalized(second.value)) return fieldError(second.input, t('sync.passDiffer'));
       working = true;
       go.setAttribute('aria-disabled', 'true');
       busy.textContent = t('sync.working');
@@ -217,7 +278,7 @@ function passphraseForm({ create, submit, send }) {
         // False: the person was asked something and said no; what is typed stays.
         if (await send(passphrase) !== false) fields.clear();
       } catch (error) {
-        if (error?.code === 'wrong-passphrase') fieldError(first, t('sync.wrong'));
+        if (error?.code === 'wrong-passphrase') fieldError(first.input, t('sync.wrong'));
         else problem.textContent = problemText(error?.code);
       } finally {
         working = false;
@@ -233,6 +294,9 @@ function passphraseForm({ create, submit, send }) {
 // ---------- The questions about which purchases count ----------
 
 const counted = (key, n) => tn(key, Number(n) || 0);
+
+/** What is on this device, counted in purchases where there are any. */
+const hereLine = (local) => (local > 0 ? counted('sync.ask.here', local) : t('sync.ask.hereOther'));
 
 /** A question with one sentence per answer. The first answer is the safe one, and has the focus. */
 function ask({ title, lines, actions }) {
@@ -253,8 +317,9 @@ function askCombine({ account, local, remote }) {
     title: t('sync.ask.foreignTitle'),
     lines: [
       account ? t('sync.ask.foreignAccount', { email: account }) : t('sync.ask.foreign'),
-      counted('sync.ask.here', local),
-      counted('sync.ask.there', remote),
+      hereLine(local),
+      // Paused devices have left the list: "0 devices" would say there is nothing there.
+      remote > 0 ? counted('sync.ask.there', remote) : null,
       t('sync.ask.foreignCombine'),
     ],
     actions: [{ label: t('common.cancel'), value: false }, { label: t('sync.ask.combine'), value: true, kind: 'primary' }],
@@ -265,16 +330,19 @@ function askCombine({ account, local, remote }) {
 export const restoreAnswers = () => [t('sync.ask.onlyText'), t('sync.ask.combineText'), t('sync.ask.replaceText')];
 
 /**
- * Before the other devices are made like this one: the count, and a word to type. `state` is what
- * would be on this device, when that is not what is there now.
+ * Before the other devices are made like this one: what goes, and a word to type. `counts` are the
+ * engine's own; `state` is what would be on this device, when that is not what is there now.
+ * While sync is off the copies can not be read: no number is shown, and the question comes again,
+ * with the numbers, before anything is replaced.
  */
-export async function confirmReplace(state) {
-  let counts;
-  try {
-    counts = await Sync.preview('replace', state);
-  } catch (error) {
-    toast(problemText(error?.code));
-    return false;
+export async function confirmReplace({ state, counts } = {}) {
+  if (!counts && Sync.status().on) {
+    try {
+      counts = await Sync.preview('replace', state);
+    } catch (error) {
+      toast(problemText(error?.code));
+      return false;
+    }
   }
   const word = t('sync.replaceWord');
   let typed = '';
@@ -282,11 +350,12 @@ export async function confirmReplace(state) {
   const answer = await dialog({
     title: t('sync.ask.replaceTitle'),
     body: (close) => h('form', { class: 'sync-question', onsubmit: (e) => { e.preventDefault(); if (matches()) close('try'); } },
-      h('p', { class: 'danger-text' }, counted('sync.ask.removed', counts?.removedElsewhere)),
-      // While sync is off the copies can not be opened: the count is of what was last seen.
-      Sync.status().on ? null : h('p', {}, t('sync.ask.removedMore')),
+      counts
+        ? h('p', { class: 'danger-text' }, counted('sync.ask.removed', counts.removedElsewhere))
+        : h('p', { class: 'danger-text' }, t('sync.ask.countLater')),
       counts?.changed ? h('p', {}, counted('sync.ask.changed', counts.changed)) : null,
       counts?.added ? h('p', {}, counted('sync.ask.added', counts.added)) : null,
+      h('p', {}, t('sync.ask.replaceAll')),
       field(t('settings.deleteType', { word }), h('input', {
         type: 'text', name: 'confirm', autocomplete: 'off', autocapitalize: 'characters',
         oninput: (e) => {
@@ -306,15 +375,23 @@ export async function pauseSync() {
   await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
 }
 
-/** The answer to a choice: 'combine', 'replace', 'only', or null when the person said no. */
-async function askAnswer(choice) {
+/**
+ * The answer to a choice: 'combine', 'replace', 'only', or null when the person said no.
+ * Without `confirm`, "replace" is returned as picked, for a caller that confirms it itself.
+ */
+async function askAnswer(choice, { confirm = true } = {}) {
+  // A stored "replace" is never carried out on the old word: asked again, now with the numbers.
+  if (choice.reason === 'replace-confirm') {
+    return await confirmReplace({ counts: choice.counts }) ? 'replace' : null;
+  }
   if (choice.reason !== 'restored') {
     const account = choice.account ?? Sync.status().account;
     return await askCombine({ ...choice, account }) ? 'combine' : null;
   }
   const answer = await ask({
     title: t('sync.ask.restoredTitle'),
-    lines: [t('sync.ask.restored'), counted('sync.ask.here', choice.local), counted('sync.ask.there', choice.remote), ...restoreAnswers()],
+    lines: [t('sync.ask.restored'), hereLine(choice.local),
+      choice.remote > 0 ? counted('sync.ask.there', choice.remote) : null, ...restoreAnswers()],
     actions: [
       { label: t('sync.ask.only'), value: 'only', kind: 'primary' },
       { label: t('sync.ask.combine'), value: 'combine' },
@@ -322,7 +399,7 @@ async function askAnswer(choice) {
       { label: t('common.cancel'), value: false },
     ],
   });
-  if (answer === 'replace' && !await confirmReplace()) return null;
+  if (answer === 'replace' && confirm && !await confirmReplace()) return null;
   return answer || null;
 }
 
@@ -335,19 +412,39 @@ const waitingChoice = () => Sync.pendingChoice?.() ?? null;
 
 /** Turns sync on, asking first where two sets of purchases would be put together. False: said no. */
 async function startSync(options) {
-  try {
-    await Sync.start(options);
-  } catch (error) {
-    if (error?.code !== 'needs-choice') throw error;
-    const answer = await askAnswer(error);
-    if (answer === 'only') await onlyThisDevice();
-    if (answer !== 'combine' && answer !== 'replace') return false;
-    await Sync.start({ ...options, adopt: answer });
+  let adopt;
+  for (;;) {
+    try {
+      await Sync.start(adopt ? { ...options, adopt } : options);
+      return true;
+    } catch (error) {
+      if (error?.code !== 'needs-choice') throw error;
+      let answer;
+      if (error.reason === 'replace-confirm') {
+        // The numbers, then the word; only that carries a replace out.
+        if (await askAnswer(error)) {
+          await Sync.adopt('replace', { confirmed: true });
+          return true;
+        }
+        // Cancel there goes back to the three answers, as in the restore preview.
+        answer = await askAnswer({ ...error, reason: 'restored' }, { confirm: false });
+      } else answer = await askAnswer(error, { confirm: false });
+      if (answer === 'only') await onlyThisDevice();
+      if (answer !== 'combine' && answer !== 'replace') return false;
+      // start() carries no replace out: it comes back as 'replace-confirm', with the numbers.
+      adopt = answer;
+    }
   }
-  return true;
 }
 
 // ---------- The settings page ----------
+
+/** What a person has to know about sync, folded away on a narrow screen. */
+function goodToKnow() {
+  return h('details', { class: 'card sync-know', open: !!globalThis.matchMedia?.('(min-width: 700px)').matches },
+    h('summary', {}, t('sync.know.title')),
+    h('ul', { class: 'small' }, ['apps', 'late', 'same', 'manual', 'restore', 'pass'].map((key) => h('li', {}, t(`sync.know.${key}`)))));
+}
 
 let page = null;
 
@@ -365,7 +462,7 @@ globalThis.window?.addEventListener?.('hashchange', () => {
 
 function unavailable() {
   return h('section', { class: 'card' },
-    h('p', {}, isNative ? t('sync.unavailable.phone') : t('sync.unavailable.web')));
+    h('p', {}, isNative() ? t('sync.unavailable.phone') : t('sync.unavailable.web')));
 }
 
 /** Google's page where a permission is removed by hand, when the app could not do it. */
@@ -447,6 +544,7 @@ function offContent(p) {
     p.paused ? h('p', { class: 'sync-paused' }, t('sync.paused')) : null,
     go,
     problem,
+    goodToKnow(),
   ];
 }
 
@@ -463,7 +561,9 @@ async function signOut(p) {
 /** Which form is needed: 'create' when no copies exist, 'join' when they do, else an error code. */
 async function probe() {
   try {
-    return (await Sync.exists()).remote ? 'join' : 'create';
+    const found = await Sync.exists();
+    if (found.remote) return 'join';
+    return found.leftovers ? 'leftovers' : 'create';
   } catch (error) {
     return error?.code ?? 'failed';
   }
@@ -500,8 +600,8 @@ async function choose(p) {
     const answer = await askAnswer(choice);
     if (answer === 'only') await onlyThisDevice();
     else if (answer) {
-      // With sync on, the answer is carried out as it is given.
-      await Sync.adopt(answer);
+      // With sync on, the answer is carried out as it is given; a replace has had its word typed.
+      await Sync.adopt(answer, { confirmed: answer === 'replace' });
       await syncNow(p);
     }
   } catch (error) {
@@ -518,7 +618,7 @@ function keyContent(p, status, account) {
     ? button('turnoff', t('sync.off'), 'btn quiet big gap', () => turnOff(p))
     : button('signout', t('sync.signOut'), 'btn quiet big gap', () => signOut(p));
 
-  if (p.kind !== 'create' && p.kind !== 'join') {
+  if (!['create', 'leftovers', 'join'].includes(p.kind)) {
     // The copies could not be looked for.
     const retry = button('retry', p.kind === 'signed-out' ? t('sync.signInAgain') : t('sync.retry'), 'btn primary big', async () => {
       if (p.kind === 'signed-out' && !await signIn(retry)) return;
@@ -529,7 +629,7 @@ function keyContent(p, status, account) {
       p.kind === 'signed-out' ? null : deleteCard(p)];
   }
 
-  const create = p.kind === 'create';
+  const create = p.kind === 'create' || p.kind === 'leftovers';
   const form = passphraseForm({
     create,
     submit: create ? t('sync.create.start') : t('sync.join.start'),
@@ -564,7 +664,8 @@ function keyContent(p, status, account) {
     out,
     another(p, status),
     // A forgotten passphrase must not leave the copies where they can never be removed.
-    create ? null : deleteCard(p),
+    // Also when a delete was cut short and files are left in Drive.
+    p.kind === 'create' ? null : deleteCard(p),
   ];
 }
 
@@ -576,8 +677,11 @@ function another(p, status) {
     p.kind = null;
     await p.update(true);
   });
-  return [choose_, isNative ? h('p', { class: 'muted small' }, t('sync.anotherHint')) : null];
+  return [choose_, anotherHint()];
 }
+
+/** On a phone, choosing another account takes the permission from the one before. */
+const anotherHint = () => (isNative() ? h('p', { class: 'muted small sync-another' }, t('sync.anotherHint')) : null);
 
 const deleteCard = (p) => h('section', { class: 'card' },
   h('p', { class: 'muted small' }, t('sync.deleteHint')),
@@ -689,6 +793,7 @@ function onContent(p) {
     h('p', {}, t('sync.choiceWaiting')),
     button('choose', t('sync.choose'), 'btn primary big', () => choose(p)));
   const clock = h('p', { class: 'sync-clock', role: 'status' });
+  const later = h('p', { class: 'muted small sync-later', role: 'status' });
 
   const list = h('ul', { class: 'sync-devices' });
   const name = h('input', { type: 'text', name: 'deviceName', autocomplete: 'off', maxlength: '40', enterkeyhint: 'done' });
@@ -713,6 +818,7 @@ function onContent(p) {
   const nodes = [
     h('section', { class: 'card sync-status' }, state, last, who, clock, now, result),
     pending,
+    later,
     problem,
     h('section', { class: 'card' }, h('h2', {}, t('sync.devices')), list, rename),
     h('section', { class: 'card' },
@@ -720,16 +826,21 @@ function onContent(p) {
       button('turnoff', t('sync.off'), 'btn', () => turnOff(p))),
     deleteCard(p),
     h('p', { class: 'muted small sync-own' }, t('sync.own')),
+    goodToKnow(),
   ];
 
   const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const patch = (status, account) => {
     problemCode = status.signedIn === false ? 'signed-out' : status.error ?? p.lastError;
-    const waits = !!status.choice;
+    // A choice that is answered and still to be carried out has nothing to ask (`mode` says so).
+    const waits = !!status.choice && !status.choice.mode;
     state.className = `state ${problemCode || waits ? 'bad' : 'on'}`;
     set(state, problemCode || waits ? t('sync.attention') : t('sync.on'));
     pending.hidden = !waits;
     now.hidden = waits;
+    const mode = status.choice?.mode;
+    set(later, mode ? t('sync.willRun', { answer: t(mode === 'replace' ? 'sync.ask.replace' : 'sync.ask.combine') }) : '');
+    later.hidden = !mode;
     set(clock, status.clockWarning ? t('sync.clock', { name: status.clockWarning }) : '');
     clock.hidden = !status.clockWarning;
     const email = account?.email ?? (typeof status.account === 'string' ? status.account : status.account?.email);
@@ -912,7 +1023,8 @@ function makeJoin(ctx) {
 
   const noCopies = () => {
     show(h('section', { class: 'card sync-trouble' }, h('p', { role: 'alert' }, t('sync.first.none'))),
-      button('other', t('sync.first.other'), 'btn primary big', otherAccount));
+      button('other', t('sync.first.other'), 'btn primary big', otherAccount),
+      anotherHint());
     body.querySelector('button').focus();
   };
 
@@ -964,6 +1076,7 @@ function makeJoin(ctx) {
       create: false,
       submit: t('sync.join.start'),
       send: async (passphrase) => {
+        const before = JSON.stringify(ctx.state.purchases);
         try {
           return await fetchAll(passphrase, getting);
         } catch (error) {
@@ -973,7 +1086,9 @@ function makeJoin(ctx) {
             j.signedIn = false;
             return askSignIn(problemText('signed-out'));
           }
-          form.problem.textContent = `${problemText(error?.code)} ${t('sync.first.unchanged')}`;
+          // Said only where it is so: a run can fail after the purchases were taken in.
+          const untouched = JSON.stringify(ctx.state.purchases) === before;
+          form.problem.textContent = `${problemText(error?.code)}${untouched ? ` ${t('sync.first.unchanged')}` : ''}`;
         }
         return undefined;
       },
@@ -984,7 +1099,8 @@ function makeJoin(ctx) {
       h('p', {}, t('sync.first.passText')),
       form.form,
       getting,
-      button('other', t('sync.first.other'), 'btn quiet', otherAccount));
+      button('other', t('sync.first.other'), 'btn quiet', otherAccount),
+      anotherHint());
     form.form.querySelector('input').focus();
     return undefined;
   };

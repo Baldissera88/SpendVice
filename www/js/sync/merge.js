@@ -10,18 +10,18 @@
 //   t   when it was folded, for forgetting it
 //   ch  field group → the stamp of the last time somebody changed it
 //   x   when the user deleted it, where that is not the stamp itself
+//   nf  the fingerprints of a deleted record, for a copy of it that arrives later
 // All of these only grow when two records are joined, whichever of the two holds.
 
 import { merchantKey } from '../categories.js';
 import { repeatOf, findTwin, foldPayment } from '../ingest.js';
 import { sameRule } from '../rules.js';
+import { samePrint } from '../prints.js';
 import { timeOfStamp } from './clock.js';
 import { text, canon, keyOf, idOf, childKey, collectionOf, parentKeyOf, siblingKey, GROUPS } from './replica.js';
 
 export const TOMBSTONE_MS = 180 * 86_400_000;
 const DAY_MS = 86_400_000;
-// How far apart the same notification can reach two phones and still be one payment.
-const PRINT_MS = DAY_MS;
 const WINDOW_MS = 3 * 60 * 60 * 1000;
 const REPEAT_MS = 2 * 60 * 1000;
 const MANUAL_MS = 14 * DAY_MS;
@@ -55,19 +55,20 @@ export function join(a, b) {
   const win = newer(a, b);
   const other = win === a ? b : a;
   // The usual case: the other record has nothing to add.
-  if (!other.d && !other.to && !other.t && !other.ch && !other.x && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
+  if (!other.d && !other.to && !other.t && !other.ch && !other.x && !other.nf && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
   const o = union(a.o, b.o);
   const to = a.to && b.to ? (a.to < b.to ? a.to : b.to) : a.to ?? b.to;
   const t = Math.max(a.t ?? 0, b.t ?? 0);
   const ch = changed(a.ch, b.ch);
   let x = later(deletedAt(a), deletedAt(b));
   if (win.d && x === win.u) x = '';
+  const nf = union(a.nf, b.nf);
   const out = {
     u: win.u,
     ...(win.d ? { d: true } : { v: win.v }),
-    ...(o ? { o } : {}), ...(to ? { to } : {}), ...(t ? { t } : {}), ...(ch ? { ch } : {}), ...(x ? { x } : {}),
+    ...(o ? { o } : {}), ...(to ? { to } : {}), ...(t ? { t } : {}), ...(ch ? { ch } : {}), ...(x ? { x } : {}), ...(nf ? { nf } : {}),
   };
-  const meta = (r) => text([r.o, r.to, r.t, r.ch, r.x]);
+  const meta = (r) => text([r.o, r.to, r.t, r.ch, r.x, r.nf]);
   return meta(out) === meta(win) ? win : out;
 }
 
@@ -149,8 +150,9 @@ function target(records, key) {
   let at = key;
   for (let rec = records.get(at); rec?.to; rec = records.get(at)) {
     const next = siblingKey(at, rec.to);
-    // A survivor has the smaller id, so a chain always ends.
-    if (!records.has(next) || next >= at) break;
+    const there = records.get(next);
+    // A survivor has the smaller id, or is one the person deleted: a chain always ends.
+    if (!there || (next >= at && !(there.d && !there.to))) break;
     at = next;
   }
   return at;
@@ -167,8 +169,11 @@ function follow(records, env) {
     const kept = records.get(to);
     if (to === key || !kept) continue;
     if (!rec.d) {
-      // Edited after it was folded.
-      if (kept.d) continue;
+      // Edited after it was folded. A deletion by the person wins over that.
+      if (kept.d) {
+        if (!kept.to && deletedAt(kept)) records.set(key, folded(rec, rec.to, env));
+        continue;
+      }
       const v = structuredClone(kept.v);
       const ch = carry(v, kept.ch, rec.v, rec.ch);
       for (const list of ['pkgs', 'mergedFrom', 'nf']) if (rec.v[list]) v[list] = union(v[list], rec.v[list]);
@@ -182,7 +187,48 @@ function follow(records, env) {
     const untouched = Object.values(kept.ch ?? {}).every((u) => u < x);
     if (untouched && (kept.u < x || kept.u.endsWith('+'))) {
       const { v, ...meta } = kept;
-      records.set(to, { ...meta, d: true, u: after(kept.u, x), t: env.now });
+      records.set(to, { ...meta, d: true, u: after(kept.u, x), x: later(meta.x, x), t: env.now, ...(v.nf ? { nf: union(meta.nf, v.nf) } : {}) });
+    }
+  }
+}
+
+/**
+ * A record the person deleted takes the other phone's copy of the same notification with it, also
+ * one that arrives later: that copy is folded into the deleted one. At most one from each phone.
+ */
+function takeCopies(records, collection, env) {
+  const gone = [];
+  for (const [key, rec] of records) {
+    if (rec.d && !rec.to && rec.nf && deletedAt(rec) && collectionOf(key) === collection) gone.push(key);
+  }
+  if (!gone.length) return;
+  const prints = new Map();
+  for (const one of liveList(records, collection)) {
+    for (const print of one.v.nf ?? []) {
+      const hash = print.split('.')[0];
+      if (!prints.has(hash)) prints.set(hash, []);
+      prints.get(hash).push({ one, print });
+    }
+  }
+  const minute = (print) => parseInt(print.split('.')[1], 36);
+  for (const key of gone.sort(order)) {
+    for (;;) {
+      const tomb = records.get(key);
+      let best = null;
+      for (const mine of tomb.nf) {
+        for (const { one, print } of prints.get(mine.split('.')[0]) ?? []) {
+          if (one.dead || !apart(tomb, one) || !samePrint(mine, print)) continue;
+          const gap = Math.abs(minute(mine) - minute(print));
+          if (!best || gap < best.gap || (gap === best.gap && one.id < best.one.id)) best = { one, gap };
+        }
+      }
+      if (!best) break;
+      best.one.dead = true;
+      const rec = records.get(best.one.key);
+      const o = union(tomb.o, rec.o);
+      const nf = union(tomb.nf, rec.v.nf);
+      records.set(best.one.key, { ...folded(rec, idOf(key), env), o, nf });
+      records.set(key, { ...tomb, o, nf });
     }
   }
 }
@@ -192,7 +238,7 @@ function repoint(records) {
   const moved = new Map();
   for (const [key, rec] of records) {
     const collection = collectionOf(key);
-    if (rec.to && (collection === 'purchases' || collection === 'cash')) {
+    if (rec.d && rec.to && (collection === 'purchases' || collection === 'cash')) {
       const to = target(records, key);
       if (to !== key) moved.set(idOf(key), idOf(to));
     }
@@ -233,8 +279,9 @@ function repoint(records) {
 // ---------- The same payment on two phones ----------
 
 const isRow = (id) => String(id).startsWith('stmt-');
-/** Made before notifications were fingerprinted, and not named by a statement. */
-const unmarked = (v) => !v.nf?.length && !v.mergedFrom?.some(isRow);
+/** Made before notifications were fingerprinted, or not from one. */
+const unmarked = (v) => !v.nf?.length;
+const fromRow = (v) => !!v.mergedFrom?.some(isRow);
 
 /** How two purchases are the same payment by ingest.js's rules for one phone, or null. */
 function alike(a, b, env) {
@@ -259,8 +306,8 @@ function alike(a, b, env) {
 
 /**
  * Pairs of records that are one, the surest and closest first: a shared notification or
- * statement row, else the same fingerprint within a day. Only between records that have
- * neither, and only while a device joins for the first time, `check` decides.
+ * statement row, else the same fingerprint, close enough for its text (prints.js). Where one of
+ * the two has no fingerprint, and only while a device joins for the first time, `check` decides.
  */
 function pairsOf(list, check, env) {
   const pairs = [];
@@ -275,24 +322,24 @@ function pairsOf(list, check, env) {
     for (const print of one.v.nf ?? []) {
       const [hash, minute] = print.split('.');
       if (!prints.has(hash)) prints.set(hash, []);
-      prints.get(hash).push({ one, time: parseInt(minute, 36) * 60_000 });
+      prints.get(hash).push({ one, print, time: parseInt(minute, 36) * 60_000 });
     }
   }
   for (const same of prints.values()) {
     same.sort((a, b) => a.time - b.time || order(a.one.id, b.one.id));
     for (let i = 0; i < same.length; i++) {
-      for (let j = i + 1; j < same.length && same[j].time - same[i].time <= PRINT_MS; j++) {
+      for (let j = i + 1; j < same.length && same[j].time - same[i].time <= DAY_MS; j++) {
         const [a, b] = [same[i].one, same[j].one];
-        if (apart(a, b) && a.v.kind === b.v.kind) pairs.push({ rank: 1, gap: same[j].time - same[i].time, a, b });
+        if (apart(a, b) && a.v.kind === b.v.kind && samePrint(same[i].print, same[j].print)) pairs.push({ rank: 1, gap: same[j].time - same[i].time, a, b });
       }
     }
   }
   if (env.legacy) {
-    const old = list.filter((one) => unmarked(one.v));
-    for (let i = 0; i < old.length; i++) {
-      const a = old[i];
-      for (let j = i + 1; j < old.length && old[j].at - a.at <= WINDOW_MS; j++) {
-        const b = old[j];
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < list.length && list[j].at - a.at <= WINDOW_MS; j++) {
+        const b = list[j];
+        if (!(unmarked(a.v) || unmarked(b.v)) || (fromRow(a.v) && fromRow(b.v))) continue;
         if (apart(a, b) && check(a, b)) pairs.push({ rank: 2, gap: b.at - a.at, a, b });
       }
     }
@@ -303,8 +350,9 @@ function pairsOf(list, check, env) {
 function liveList(records, collection) {
   const out = [];
   for (const [key, rec] of records) {
-    // A record that was folded before is follow()'s business.
-    if (rec.d || rec.to || collectionOf(key) !== collection) continue;
+    // One that was folded before has been seen to by follow(). Still here, it is a record of its
+    // own again: what it was folded into is gone without the person having deleted it.
+    if (rec.d || collectionOf(key) !== collection) continue;
     out.push({ key, id: idOf(key), v: rec.v, u: rec.u, o: rec.o, at: Date.parse(rec.v.at) });
   }
   return out.sort((a, b) => a.at - b.at || order(a.id, b.id));
@@ -386,11 +434,7 @@ function cash(records, env) {
   });
 }
 
-const sharePrint = (a, b) => (a.nf ?? []).some((x) => (b.nf ?? []).some((y) => {
-  const [one, at] = x.split('.');
-  const [two, then] = y.split('.');
-  return one === two && Math.abs(parseInt(at, 36) - parseInt(then, 36)) * 60_000 <= PRINT_MS;
-}));
+const sharePrint = (a, b) => (a.nf ?? []).some((x) => (b.nf ?? []).some((y) => samePrint(x, y)));
 
 const sameMoney = (a, b) => a.currency === b.currency && Math.abs(Math.abs(a.amount) - Math.abs(b.amount)) < 0.005;
 const sameShop = (a, b) => !a.merchant || !b.merchant || merchantKey(a.merchant) === merchantKey(b.merchant);
@@ -406,7 +450,7 @@ function refunds(records, env) {
   }
   const names = (r) => [r.id, ...(r.also ?? [])];
   const near = (a, b) => {
-    if (!env.legacy || a.nf || b.nf || !sameMoney(a, b) || !sameShop(a, b)) return false;
+    if (!env.legacy || (a.nf && b.nf) || !sameMoney(a, b) || !sameShop(a, b)) return false;
     // Typed by hand on both: two entries.
     if (a.source === 'manual' && b.source === 'manual') return false;
     const manual = a.source === 'manual' || b.source === 'manual';
@@ -447,7 +491,7 @@ function refunds(records, env) {
       const r = rec.v;
       return names(r).some((id) => entry.v.mergedFrom?.includes(id))
         || (apart(entry, rec) && (sharePrint(r, entry.v)
-          || (env.legacy && !r.nf && unmarked(entry.v) && sameMoney(r, entry.v) && sameShop(r, entry.v)
+          || (env.legacy && !(r.nf && entry.v.nf) && !fromRow(entry.v) && sameMoney(r, entry.v) && sameShop(r, entry.v)
             && Math.abs(Date.parse(r.at) - entry.at) <= WINDOW_MS)));
     });
     if (!hit || records.get(parentKeyOf(hit.key))?.d !== undefined) continue;
@@ -509,6 +553,8 @@ export function unify(replicaOf, env) {
   const { records } = replicaOf;
   const state = { now: Date.now(), ...env, purchases: [] };
   follow(records, state);
+  takeCopies(records, 'purchases', state);
+  takeCopies(records, 'cash', state);
   let count = purchases(records, state) + cash(records, state);
   repoint(records);
   count += refunds(records, state)

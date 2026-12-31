@@ -37,15 +37,82 @@ export function shortHash(text) {
 
 const tidy = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 
+// Month names and common short forms of the app's languages; Chinese dates have their own form.
+const MONTHS = '(?:january|february|march|april|may|june|july|august|september|october|november|december'
+  + '|januar|februar|marts|maj|juni|juli|oktober|januari|februari|augusti|mars|desember|mai|märz|dezember'
+  + '|janvier|février|avril|juin|juillet|août|septembre|octobre|novembre|décembre'
+  + '|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre'
+  + '|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|okt|nov|dec|dez)(?!\\p{L})';
+const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
+const MONTH = '(?:0?[1-9]|1[0-2])';
+
+/** A clock time or a date, in the forms banks write them. A bare "14.32" is money, not a time. */
+const WHEN = [
+  '(?<![\\d.,])(?<!\\d:)(?:[01]?\\d|2[0-3]):[0-5]\\d(?!\\d)',
+  '(?<![\\d.,])(?:[01]?\\d|2[0-3]) ?h ?[0-5]\\d(?!\\d)',
+  '(?<!\\p{L})(?:kl\\.?|klokken|klockan) ?(?:[01]?\\d|2[0-3])[.:][0-5]\\d(?!\\d)',
+  '(?<![\\d.,])(?:[01]?\\d|2[0-3])\\.[0-5]\\d ?uhr',
+  '\\d{1,2} ?[点點时時] ?\\d{1,2} ?分',
+  `(?<![\\d.,])${DAY}([./-])${MONTH}\\1(?:20)?\\d\\d(?![\\d])`,
+  `(?<!\\d)${MONTH}/${DAY}/20\\d\\d(?!\\d)`,
+  `(?<!\\d)20\\d\\d-${MONTH}-${DAY}(?!\\d)`,
+  `(?<!\\p{L})(?:d\\.|den|dato|date|datum|on|am|el|le) ?${DAY}(?:/${MONTH}(?!\\d)|\\.${MONTH}\\.)`,
+  `(?<![\\d.,])${DAY}(?:\\.|er|st|nd|rd|th)? ?(?:de )?${MONTHS}`,
+  `(?<!\\p{L})${MONTHS}\\.? ${DAY}(?![\\d\\p{L}]|[.,]\\d)`,
+  '\\d{1,2} ?月 ?\\d{1,2} ?日',
+].map((source) => new RegExp(source, 'iu'));
+
+const CUR = '(?:(?<!\\p{L})(?:kr\\.?|dkk|sek|nok|eur|usd|gbp|chf|cny|rmb)(?!\\p{L})|[€$£¥元])';
+const NUM = "\\d+(?:[.,' ]\\d{3})*(?:[.,]\\d{1,2}|[.,]-)?";
+const MONEY = new RegExp(`${CUR} ?-?${NUM}|${NUM} ?${CUR}|\\d+(?:[.,' ]\\d{3})*[.,]\\d\\d(?!\\d)`, 'giu');
+const BALANCE = /saldo|balance|kontostand|guthaben|solde|disponib|available|remaining|til rådighed|tillgänglig|verfügbar|余额|餘額|可用/giu;
+
+/** Whether a balance is named with its figure, beside another amount. */
+function statesBalance(text) {
+  const money = [...text.matchAll(MONEY)].map((m) => m.index);
+  if (money.length < 2) return false;
+  return [...text.matchAll(BALANCE)].some((word) => {
+    const from = word.index + word[0].length;
+    return money.some((at) => at >= from && at - from <= 20);
+  });
+}
+
+/**
+ * Whether a notification text is its own: it names a time, a date or a balance, so that the next
+ * payment of the same money at the same shop reads differently. When in doubt it is not.
+ */
+export function tellsApart(text) {
+  const plain = tidy(String(text ?? '').normalize('NFKC'));
+  return WHEN.some((form) => form.test(plain)) || statesBalance(plain);
+}
+
+export const isWalletApp = (label, pkg) => /wallet|pay\b/i.test(`${label || ''} ${pkg || ''}`);
+
+const MINUTES = { wallet: 5, other: 10, own: 24 * 60 };
+
+/**
+ * Whether two fingerprints, from two phones, are of one notification: the same words, posted close
+ * enough for that kind of text. A fingerprint without a mark counts as one that could repeat.
+ */
+export function samePrint(a, b) {
+  const [one, at, mark] = a.split('.');
+  const [two, then, other] = b.split('.');
+  if (one !== two) return false;
+  const limit = mark === 'u' && other === 'u' ? MINUTES.own : mark === 'w' || other === 'w' ? MINUTES.wallet : MINUTES.other;
+  return Math.abs(parseInt(at, 36) - parseInt(then, 36)) <= limit;
+}
+
 /**
  * What a notification said, so that the same one read on another phone is known again: a hash of
- * app, title and text, and after the dot the minute it was posted. Null for an item without text.
+ * app, title and text, after the dot the minute it was posted, and a mark: 'u' for a text that is
+ * its own (tellsApart), 'w' for another one from a wallet app. Null for an item without text.
  */
 export function fingerprint(item) {
   const title = tidy(item?.title);
   const text = tidy(item?.text);
   if ((!title && !text) || !(item.postedAt > 0)) return null;
-  return `${shortHash(`${item.pkg}\n${title}\n${text}`)}.${Math.floor(item.postedAt / 60_000).toString(36)}`;
+  const mark = tellsApart(`${title} | ${text}`) ? '.u' : isWalletApp(item.appLabel, item.pkg) ? '.w' : '';
+  return `${shortHash(`${item.pkg}\n${title}\n${text}`)}.${Math.floor(item.postedAt / 60_000).toString(36)}${mark}`;
 }
 
 /** Notes on `target` what `from` (a notification item, or another record) was made from. */

@@ -577,11 +577,11 @@ test('news waits for an open sheet, says so, and is taken in when the sheet is c
 test('looking for synced copies changes nothing and says when nobody is signed in', async () => {
   const w = world();
   const a = await w.device(phone());
-  assert.deepEqual(await a.sync.exists(), { remote: false, sameAsLast: false });
+  assert.deepEqual(await a.sync.exists(), { remote: false, sameAsLast: false, leftovers: false });
   await a.create();
   const b = await w.device(phone());
   const before = w.storage.time;
-  assert.deepEqual(await b.sync.exists(), { remote: true, sameAsLast: false });
+  assert.deepEqual(await b.sync.exists(), { remote: true, sameAsLast: false, leftovers: false });
   assert.equal(w.storage.time, before);
   b.transport.faults.offline = true;
   await assert.rejects(b.sync.exists(), code('offline'));

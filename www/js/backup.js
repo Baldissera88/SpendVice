@@ -129,7 +129,7 @@ function plain(v, maxText, depth = 4) {
 
 const source = (v) => (isObject(v) && str(v.pkg, 255) ? { pkg: str(v.pkg, 255), label: str(v.label, 100) || str(v.pkg, 255) } : null);
 
-const PRINT = /^[0-9a-f]{16}\.[0-9a-z]{1,10}$/;
+const PRINT = /^[0-9a-f]{16}\.[0-9a-z]{1,10}(\.[uw])?$/;
 /** What a notification said, as ingest.js notes it; and the figure of a cash count. */
 const prints = (v) => {
   const out = list(v, 40).filter((x) => typeof x === 'string' && PRINT.test(x));

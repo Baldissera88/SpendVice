@@ -16,7 +16,7 @@ SYNC = "async () => (await import('/js/sync/index.js')).Sync"
 T = {
     "en": {
         "locale": "en-GB", "signin": "Sign in with Google", "create": "Turn on sync", "open": "Open and sync",
-        "on": "Sync is on", "cancel": "Cancel", "combine": "Combine", "only": "Only this device",
+        "on": "Sync is on", "cancel": "Cancel", "combine": "Combine", "will": "Will be carried out when the device is online: Combine", "only": "Only this device",
         "replace": "Replace everywhere", "off": "Turn off on this device", "offyes": "Turn off", "choose": "Choose",
         "word": "replace", "delete": "Delete synced copies from Google Drive", "deleteyes": "Delete copies",
         "deleteword": "delete",
@@ -24,7 +24,8 @@ T = {
         "another_removed": "SpendVice’s permission for the previous account is removed.",
         "remove": "Remove permission", "removed_permission": "The permission is removed.",
         "paused": "Sync is turned off on this device. What you change now is sent when you turn it on again.",
-        "own": "Sync is for your own devices. A purchase you type in by hand is needed on one device only.",
+        "own": "Sync is for your own devices. Two people cannot share one set of copies yet.",
+        "all": "Trips, cash, goals, splits and rules are replaced too, not only purchases.",
         "preview_on": "Sync is on: choose what the restore means for your other devices.",
         "preview_paused": "Sync is turned off on this device. Combine or Replace everywhere is carried out when you turn it on.",
         "restored": "A backup was loaded on this device. Nothing is exchanged before you choose.",
@@ -33,14 +34,13 @@ T = {
         "here": "There are {n} purchases on this device.", "there": "The synced copies come from 1 device.",
         "combined": "Combine puts all the purchases together: none is deleted, here or on your other devices.",
         "removed": "{n} purchases will be removed from your other devices.",
-        "stale": "This count is from the last time this device synced.",
         "removed_one": "{n} purchase will be removed from your other devices.",
         "replaced": "Replace everywhere: your other devices get exactly what is on this device, and purchases that are not here are removed from them.",
         "remains": "Google still lists SpendVice as allowed to use its own folder. You can remove that at myaccount.google.com/permissions.",
     },
     "da": {
         "locale": "da-DK", "signin": "Log ind med Google", "create": "Slå synkronisering til", "open": "Åbn og synkroniser",
-        "on": "Synkronisering er slået til", "cancel": "Annuller", "combine": "Læg sammen", "only": "Kun denne enhed",
+        "on": "Synkronisering er slået til", "cancel": "Annuller", "combine": "Læg sammen", "will": "Udføres, når enheden er online: Læg sammen", "only": "Kun denne enhed",
         "replace": "Erstat alle steder", "off": "Slå fra på denne enhed", "offyes": "Slå fra", "choose": "Vælg",
         "word": "erstat", "delete": "Slet synkroniserede kopier fra Google Drev", "deleteyes": "Slet kopierne",
         "deleteword": "slet",
@@ -48,7 +48,8 @@ T = {
         "another_removed": "SpendVices tilladelse til den forrige konto er fjernet.",
         "remove": "Fjern tilladelsen", "removed_permission": "Tilladelsen er fjernet.",
         "paused": "Synkronisering er slået fra på denne enhed. Det, du ændrer nu, sendes, når du slår den til igen.",
-        "own": "Synkronisering er til dine egne enheder. Et køb, du selv skriver ind, skal kun skrives på én enhed.",
+        "own": "Synkronisering er til dine egne enheder. To personer kan endnu ikke dele de samme kopier.",
+        "all": "Rejser, kontanter, mål, delinger og regler erstattes også, ikke kun køb.",
         "preview_on": "Synkronisering er slået til: vælg, hvad gendannelsen betyder for dine andre enheder.",
         "preview_paused": "Synkronisering er slået fra på denne enhed. Læg sammen eller Erstat alle steder udføres, når du slår den til.",
         "restored": "Der er indlæst en sikkerhedskopi på denne enhed. Intet udveksles, før du har valgt.",
@@ -57,7 +58,6 @@ T = {
         "here": "Der er {n} køb på denne enhed.", "there": "De synkroniserede kopier kommer fra {d} enhed.",
         "combined": "Læg sammen samler alle købene: intet slettes, hverken her eller på dine andre enheder.",
         "removed": "{n} køb fjernes fra dine andre enheder.",
-        "stale": "Tallet er fra sidst, denne enhed synkroniserede.",
         "removed_one": "{n} køb fjernes fra dine andre enheder.",
         "replaced": "Erstat alle steder: dine andre enheder får præcis det, der er på denne enhed, og køb, der ikke er her, fjernes fra dem.",
         "remains": "Google viser stadig, at SpendVice har lov til at bruge sin egen mappe. Du kan fjerne tilladelsen på myaccount.google.com/permissions.",
@@ -318,9 +318,20 @@ def paused(browser, url, lang):
         # And at last "Replace everywhere".
         turn_on(a, w)
         button(a.get_by_role("dialog"), w["replace"]).click()
+        # With the copies open it is asked with what would go. Cancel keeps it waiting.
+        expect(a.get_by_role("dialog")).to_contain_text(w["all"])
         confirm_replace(a, w, 1)
-        expect(a.get_by_role("dialog")).to_contain_text(w["stale"])
+        button(a.get_by_role("dialog"), w["cancel"]).click()
+        sheet = a.get_by_role("dialog")
+        expect(sheet).to_contain_text(w["restored"])
+        button(sheet, w["cancel"]).click()
+        expect(a.get_by_role("dialog")).to_have_count(0)
+        sync_now(a)
+        sync_now(b)
+        assert shops(a) == here and shops(b) == there
+        turn_on(a, w)
         button(a.get_by_role("dialog"), w["replace"]).click()
+        confirm_replace(a, w, 1).click()
         expect(a.locator("main")).to_contain_text(w["on"])
         idle(a)
         settle(a, b)
@@ -345,9 +356,19 @@ def waiting(browser, url, lang):
         a.locator(".sync-warning").click()
         expect(a.locator(".sync-pending")).to_contain_text(w["waiting"])
         shot(a, "sync", f"waiting-{lang}")
+        # Answered without a connection: it says what will happen, and Home does not ask for anything.
+        a.context.route("https://www.googleapis.com/**", lambda route: route.abort())
         button(a, w["choose"]).click()
         button(a.get_by_role("dialog"), w["combine"]).click()
         expect(a.locator(".sync-pending")).to_be_hidden()
+        expect(a.locator(".sync-later")).to_have_text(w["will"])
+        shot(a, "sync", f"will-run-{lang}")
+        tab(a, "home")
+        expect(a.locator(".sync-warning")).to_have_count(0)
+        a.context.unroute("https://www.googleapis.com/**")
+        sync_now(a)
+        tab(a, "settings/sync")
+        expect(a.locator(".sync-later")).to_be_hidden()
         idle(a)
 
 
@@ -371,7 +392,7 @@ def foreign(browser, url, lang):
         fits(b, f"question-foreign-{lang}")
         before = dict((k, f["data"]) for k, f in drive.files.items())
         button(sheet, w["cancel"]).click()
-        expect(b.locator("input[name=syncWords]")).to_have_value(PASS)
+        expect(b.locator("input[name=syncWords]")).to_have_value("•" * len(PASS))
         assert not status(b)["on"] and shops(b) == ["Godisboden Exempel", "Rav Butik"]
         assert before == dict((k, f["data"]) for k, f in drive.files.items()), "nothing was written"
         button(b, w["open"]).click()

@@ -12,7 +12,7 @@ import { applyFee } from '../ingest.js';
 import { toCsv, shareFile, clearExports } from '../export.js';
 import { clearAll, defaultState } from '../store.js';
 import { isWeb } from '../platform.js';
-import { appPicker, installedApps, restrictedHelp } from './common.js';
+import { appPicker, installedApps, restrictedHelp, checkNote, checked } from './common.js';
 import { editPurchase } from './edit.js';
 import { teachView, teachLink } from './teach.js';
 import { importView } from './import.js';
@@ -136,11 +136,16 @@ function budgetCard(ctx) {
     const pct = fee.value.trim() ? parseNum(fee.value) : 0;
     if (budget.value.trim() && !(limit > 0)) { toast(t('settings.badBudget')); return; }
     if (!(pct >= 0 && pct <= 10)) { toast(t('settings.badFee')); return; }
+    // A new figure is one the person has looked at: the mark on the old one goes with it.
+    const retyped = !!settings.budgetCheck && budget.value !== budget.defaultValue;
     settings.monthBudget = limit;
     settings.feePct = pct;
     applyFee(ctx.state);
     toast(t('common.saved'));
-    await ctx.changed();
+    if (retyped) {
+      await checked(ctx, 'month');
+      ctx.render();
+    } else await ctx.changed();
   }
 
   const alerts = h('input', {
@@ -162,6 +167,7 @@ function budgetCard(ctx) {
       field(t('settings.monthBudget', { currency: ctx.home() }), budget, t('settings.monthBudgetHint')),
       field(t('settings.fee'), fee, t('settings.feeHint')),
       h('button', { type: 'submit', class: 'btn primary' }, t('common.save'))),
+    checkNote(ctx, 'month', settings.budgetCheck, settings.monthBudget, { onEdit: () => budget.focus() }),
     // A computer shows no budget alerts; the choice is the phones'.
     isWeb() ? null : h('label', { class: 'choice gap' }, alerts, h('span', {},
       h('strong', {}, t('settings.alerts')), h('small', {}, t('settings.alertsHint')))),
@@ -313,9 +319,11 @@ async function confirmAndWipe(ctx) {
   });
   if (ok !== true && !(ok === 'try' && matches())) return false;
   try {
+    // Asked before the data goes. Nobody who never signed in is sent to Play services.
+    const signedIn = await Account.current().catch(() => null);
     await wipe(ctx);
     // The sign-in for sync goes too; the copies in Google Drive stay (views/sync.js deletes those).
-    await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
+    if (signedIn) await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
   } catch (error) {
     console.error(error);
     toast(t('settings.deleteFailed'));

@@ -113,9 +113,8 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <!-- The app draws its text in the web view and needs no downloadable emoji font. Without
-             this start-up step the app is not tied to Google Play services' font provider, and is
-             not closed when that process restarts. -->
+        <!-- The app draws its text in the web view and needs no downloadable emoji font, so this
+             start-up step is left out. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

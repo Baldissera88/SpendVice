@@ -22,7 +22,7 @@
 - **I already use SpendVice on another device** on the first screen of a new install.
 - A link of the form `#add?amount=…&shop=…` opens SpendVice on a computer or in a browser with a new purchase filled in, to be saved by you; with a [guide for Apple Pay on an iPhone](docs/apple-pay-shortcut.md).
 - Restoring a backup on a synced device asks what it means for the others: only this device, combine, or replace everywhere. Copies made on another device or account are only combined with this device's purchases, cash, trips, goals, splits and rules after a question.
-- A web edition for computers, where purchases can be seen, edited and added. Reading payment notifications happens on phones.
+- A web edition for computers, where purchases can be seen, edited and added. Reading payment notifications happens on phones. It is built with `npm run build:web` and is not published yet: the address it will live on is chosen first (see the guide below).
 - A guide for setting up the Google sign-in: [store/google-sign-in-setup.md](store/google-sign-in-setup.md).
 
 ### Changed
@@ -30,7 +30,10 @@
 - The privacy policy covers sync and the web edition, and the short promises in the app name sync as the one way copies leave by themselves.
 - **Delete all data** also turns sync off on the device and signs out of Google. The copies in Google Drive are deleted only from the Sync page.
 
-- Tested on: [TO BE FILLED IN]
+- Purchases made from a notification keep a fingerprint of the message, not the message itself, so that the same payment seen by two phones can be recognised. Backups hold it too.
+- The app includes Google's sign-in library (Google Play services). It is used only when you sign in for sync.
+- Password managers are asked not to offer to save what is typed in the app (the sync and backup passphrases).
+- Run on Android emulators before release, with sync switched off: Android 13, 14, 16 and 17 (first run, reading notifications from another app, Back, backup and restore, widgets, the tile, reminders, the Sync page in its off state and an upgrade from 2.0.0), the app lock on Android 14 and 16, and the page for an old WebView on Android 12. Signing in with Google and sync between devices have been tried only against a stand-in for Google Drive, in a browser: not with a real Google account, a real phone or two real devices. Details: [docs/TESTING.md](docs/TESTING.md).
 
 ## 2.3.0
 

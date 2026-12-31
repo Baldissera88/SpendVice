@@ -108,6 +108,20 @@ def broken_lines(log):
     return out
 
 
+def process_events(log):
+    telling = re.compile('am_proc_died|am_kill|am_crash|am_anr|ANR in|Force stopping|Process .* has died'
+                         '|depends on provider|FATAL EXCEPTION|Fatal signal|Renderer process')
+    return [line[:400] for line in log.splitlines() if telling.search(line) and (APP in line or 'FATAL' in line
+            or 'Fatal signal' in line)]
+
+
+def killed_with_play_services(log):
+    """Android closes every app that holds Google Play services' font provider (the WebView does)
+    when that process dies on the emulator."""
+    return any('depends on provider com.google.android.gms' in line and APP in line
+               and BANK + '/' not in line and BANK + ',' not in line for line in log.splitlines())
+
+
 def total_time(output):
     found = re.search(r'TotalTime:\s*(\d+)', output)
     return int(found.group(1)) if found else None
@@ -140,7 +154,7 @@ def run(apk, test_apk):
     for package in (APP, BANK):
         adb('shell', 'pm', 'grant', package, 'android.permission.POST_NOTIFICATIONS', check=False)
     adb('shell', 'cmd', 'notification', 'allow_listener', '%s/%s.PurchaseListener' % (APP, APP))
-    adb('logcat', '-c', check=False)
+    adb('logcat', '-b', 'all', '-c', check=False)
 
     adb('shell', 'am', 'start', '-W', '-n', ACTIVITY)
     find('Next', 120)
@@ -183,6 +197,11 @@ def self_test():
            '12-31 18:22:34.399  4000  4000 E AndroidRuntime: java.lang.NoSuchMethodError: x')
     assert len(broken_lines(app)) == 2
     assert len(broken_lines('01-01 00:00:00.000  1  1 E Capacitor: Unable to find a Capacitor plugin x')) == 1
+    kill = ('12-31 17:50:33.526   486  1792 I am_kill : [0,7793,dk.baldissera.spendvice,0,depends on provider '
+            'com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]')
+    assert killed_with_play_services(kill) and len(process_events(kill)) == 1
+    assert not killed_with_play_services(kill.replace('dk.baldissera.spendvice,', 'dk.baldissera.spendvice.test,'))
+    assert not killed_with_play_services('I am_proc_died: [0,7793,dk.baldissera.spendvice,0,2]')
     print('ok')
 
 
@@ -193,18 +212,29 @@ def main(args):
     if len(args) not in (2, 3):
         print(__doc__)
         return 2
-    try:
-        run(args[0], args[1])
-        return 0
-    except (Failed, subprocess.TimeoutExpired) as error:
-        print('RELEASE SMOKE FAILED:', error)
-        folder = args[2] if len(args) == 3 else '.'
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, 'release-smoke-screen.png'), 'wb') as picture:
-            subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=picture, timeout=60)
-        with open(os.path.join(folder, 'release-smoke-logcat.txt'), 'w') as log:
-            log.write(adb('logcat', '-d', check=False))
-        return 1
+    folder = args[2] if len(args) == 3 else '.'
+    for attempt in (1, 2):
+        try:
+            run(args[0], args[1])
+            return 0
+        except (Failed, subprocess.TimeoutExpired) as error:
+            print('RELEASE SMOKE FAILED (run %d):' % attempt, error)
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, 'release-smoke-screen-%d.png' % attempt), 'wb') as picture:
+                subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=picture, timeout=60)
+            log = adb('logcat', '-d', '-b', 'main,system,crash,events', check=False)
+            with open(os.path.join(folder, 'release-smoke-logcat-%d.txt' % attempt), 'w') as saved:
+                saved.write(log)
+            # Why the app went away, if it did: the job's own log must be enough to tell.
+            events = process_events(log)
+            print('Process events of the app:')
+            print('\n'.join(events[-25:]) or '(none)')
+            if attempt == 1 and killed_with_play_services(log):
+                print("NOTE: Android closed the app because the emulator's Google Play services died."
+                      ' That says nothing about the app; the whole run is done once more.')
+                continue
+            return 1
+    return 1
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 // Fingerprints of notifications: how sync knows that two phones read the same one. Each is
-// "<hash of app, title and text>.<the minute it was posted, base 36>"; the text can not be got back.
+// "<hash of app, title and text>.<the minute it was posted, base 36>", with a mark (below). A hash,
+// not the text; a short text could still be found by trying.
 
 const K = Uint32Array.from([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
@@ -37,35 +38,23 @@ export function shortHash(text) {
 
 const tidy = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 
-// Month names and common short forms of the app's languages; Chinese dates have their own form.
-const MONTHS = '(?:january|february|march|april|may|june|july|august|september|october|november|december'
-  + '|januar|februar|marts|maj|juni|juli|oktober|januari|februari|augusti|mars|desember|mai|märz|dezember'
-  + '|janvier|février|avril|juin|juillet|août|septembre|octobre|novembre|décembre'
-  + '|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre'
-  + '|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|okt|nov|dec|dez)(?!\\p{L})';
-const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
-const MONTH = '(?:0?[1-9]|1[0-2])';
-
-/** A clock time or a date, in the forms banks write them. A bare "14.32" is money, not a time. */
-const WHEN = [
+/** A clock time, hours and minutes, as banks write it. A bare "14.32" is money, not a time. */
+const CLOCK = [
   '(?<![\\d.,])(?<!\\d:)(?:[01]?\\d|2[0-3]):[0-5]\\d(?!\\d)',
   '(?<![\\d.,])(?:[01]?\\d|2[0-3]) ?h ?[0-5]\\d(?!\\d)',
   '(?<!\\p{L})(?:kl\\.?|klokken|klockan) ?(?:[01]?\\d|2[0-3])[.:][0-5]\\d(?!\\d)',
   '(?<![\\d.,])(?:[01]?\\d|2[0-3])\\.[0-5]\\d ?uhr',
   '\\d{1,2} ?[点點时時] ?\\d{1,2} ?分',
-  `(?<![\\d.,])${DAY}([./-])${MONTH}\\1(?:20)?\\d\\d(?![\\d])`,
-  `(?<!\\d)${MONTH}/${DAY}/20\\d\\d(?!\\d)`,
-  `(?<!\\d)20\\d\\d-${MONTH}-${DAY}(?!\\d)`,
-  `(?<!\\p{L})(?:d\\.|den|dato|date|datum|on|am|el|le) ?${DAY}(?:/${MONTH}(?!\\d)|\\.${MONTH}\\.)`,
-  `(?<![\\d.,])${DAY}(?:\\.|er|st|nd|rd|th)? ?(?:de )?${MONTHS}`,
-  `(?<!\\p{L})${MONTHS}\\.? ${DAY}(?![\\d\\p{L}]|[.,]\\d)`,
-  '\\d{1,2} ?月 ?\\d{1,2} ?日',
 ].map((source) => new RegExp(source, 'iu'));
+
+/** Two times with a dash between are opening hours, the same on every notice. */
+const HOURS = /\d{1,2}[.:h]\d\d ?(?:[-–—~]|to|til|bis) ?\d{1,2}[.:h]\d\d/giu;
 
 const CUR = '(?:(?<!\\p{L})(?:kr\\.?|dkk|sek|nok|eur|usd|gbp|chf|cny|rmb)(?!\\p{L})|[€$£¥元])';
 const NUM = "\\d+(?:[.,' ]\\d{3})*(?:[.,]\\d{1,2}|[.,]-)?";
 const MONEY = new RegExp(`${CUR} ?-?${NUM}|${NUM} ?${CUR}|\\d+(?:[.,' ]\\d{3})*[.,]\\d\\d(?!\\d)`, 'giu');
-const BALANCE = /saldo|balance|kontostand|guthaben|solde|disponib|available|remaining|til rådighed|tillgänglig|verfügbar|余额|餘額|可用/giu;
+// Words for what is on an account. Not "available" or "remaining" alone: offers use those.
+const BALANCE = /saldo|balance|kontostand|solde|til rådighed|disponibelt beløb|余额|餘額/giu;
 
 /** Whether a balance is named with its figure, beside another amount. */
 function statesBalance(text) {
@@ -78,12 +67,14 @@ function statesBalance(text) {
 }
 
 /**
- * Whether a notification text is its own: it names a time, a date or a balance, so that the next
- * payment of the same money at the same shop reads differently. When in doubt it is not.
+ * Whether a notification text is its own: it names a time of day or a balance, so that the next
+ * payment of the same money at the same shop reads differently. A date alone does not: two
+ * payments on one day have it in common. When in doubt it is not.
  */
 export function tellsApart(text) {
   const plain = tidy(String(text ?? '').normalize('NFKC'));
-  return WHEN.some((form) => form.test(plain)) || statesBalance(plain);
+  const times = plain.replace(HOURS, ' ');
+  return CLOCK.some((form) => form.test(times)) || statesBalance(plain);
 }
 
 export const isWalletApp = (label, pkg) => /wallet|pay\b/i.test(`${label || ''} ${pkg || ''}`);

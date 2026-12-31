@@ -147,7 +147,8 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
           records.set(key, { ...kept(rec), ...to, u: `${u}+`, d: true, o });
         } else {
           const nf = collection === 'purchases' || collection === 'cash' ? rec?.v?.nf ?? nfKnown : undefined;
-          records.set(key, { ...kept(rec), u, d: true, o, ...(nf ? { nf } : {}) });
+          const { nf: before, dt, ...rest } = kept(rec);
+          records.set(key, { ...rest, u, d: true, o, ...(nf ? { nf, dt: [now(), self] } : {}) });
         }
         changed++;
       };
@@ -244,7 +245,7 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
         const copy = copies.get(key);
         if (!copy) records.set(key, mine);
         else if (copy.to) records.set(key, { ...copy, x: next(copy.u) });
-        else if (!copy.d) records.set(key, { ...kept(copy), u: next(copy.u), d: true, ...(mine.nf ? { nf: mine.nf } : {}) });
+        else if (!copy.d) records.set(key, { ...kept(copy), u: next(copy.u), d: true, ...(mine.nf ? { nf: mine.nf, dt: mine.dt } : {}) });
         dirty.add(key);
       }
       if (mode !== 'replace') return;
@@ -355,7 +356,7 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
     differs: (merged) => merged.size !== records.size || [...merged].some(([key, rec]) => {
       const have = records.get(key);
       return have !== rec && (!have || have.u !== rec.u || !!have.d !== !!rec.d
-        || text([have.o, have.to, have.ch, have.x, have.nf]) !== text([rec.o, rec.to, rec.ch, rec.x, rec.nf]));
+        || text([have.o, have.to, have.ch, have.x, have.nf, have.dt]) !== text([rec.o, rec.to, rec.ch, rec.x, rec.nf, rec.dt]));
     }),
   };
 }

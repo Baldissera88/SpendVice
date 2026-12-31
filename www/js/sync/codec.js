@@ -94,7 +94,8 @@ export async function keyFor(meta, passphrase) {
 
 const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
-const EXTRA = ['to', 't', 'ch', 'x', 'nf'];
+const EXTRA = ['to', 't', 'ch', 'x', 'nf', 'dt'];
+const LISTS = ['nf', 'dt'];
 
 /** The records of a replica as plain JSON, keys in order: equal replicas give equal text. */
 export function replicaText({ device = '', name = '', at = 0, pruned = 0, w, records }) {
@@ -116,7 +117,7 @@ export function parseReplica(plain) {
   for (const [key, u, v, o, extra] of file.r) {
     if (typeof key !== 'string' || !key.includes('/') || typeof u !== 'string' || !STAMP.test(u)) throw new SyncError('damaged');
     const rec = { u, ...(v === null && !key.startsWith('=/') ? { d: true } : { v }), ...(Array.isArray(o) ? { o } : {}) };
-    for (const field of EXTRA) if (extra?.[field] && (field !== 'nf' || Array.isArray(extra.nf))) rec[field] = extra[field];
+    for (const field of EXTRA) if (extra?.[field] && (!LISTS.includes(field) || Array.isArray(extra[field]))) rec[field] = extra[field];
     records.set(key, rec);
   }
   return {

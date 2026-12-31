@@ -62,7 +62,7 @@ test('one notification on two phones is one purchase when the two got it close t
   const wallet = { pkg: 'com.example.wallet', appLabel: 'Google Wallet' };
   assert.equal(await two(4 * MIN, wallet), 1);
   assert.equal(await two(8 * MIN, wallet), 2);
-  // With a time, a date or a balance in it the text is its own: a day.
+  // With a time of day or a balance in it the text is its own: a day.
   const own = { text: '42,50 kr hos Lyng Bageri 29.12.2026 kl. 09:00' };
   for (const gap of [45 * MIN, 600 * MIN]) assert.equal(await two(gap, own), 1, `${gap}`);
   assert.equal(await two(25 * 60 * MIN, own), 2);

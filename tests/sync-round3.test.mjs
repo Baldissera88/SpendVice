@@ -550,3 +550,228 @@ test('any history with restores, pauses and lost networks keeps every change', a
   const seeds = Number(process.env.SEEDS ?? 30);
   for (let seed = 1; seed <= seeds; seed++) await survive(seed);
 });
+
+// ---------- A deletion takes only what was there ----------
+
+const coffee = 'Du har betalt 42,50 kr hos Lyng Bageri';
+
+test('a payment made after a deletion with the same words stays, on the same phone and on the other', async () => {
+  for (const [text, gap] of [[coffee, 3 * 60_000], [`${coffee} kl. 09.00`, 6 * 3_600_000]]) {
+    for (const who of ['same', 'other']) {
+      const { w, a, b } = await pair();
+      // The clock of the test is that of the notices: the deletion comes after the first.
+      w.clock.time = NINE;
+      told(b.ctx.state, notice({ text, postedAt: NINE }));
+      await b.changed();
+      await w.settle();
+      remove(a.ctx.state, a.ctx.state.purchases[0].id);
+      await a.changed();
+      await w.settle();
+      w.clock.time = NINE + gap;
+      told((who === 'same' ? a : b).ctx.state, notice({ text, postedAt: NINE + gap }));
+      await (who === 'same' ? a : b).changed();
+      await w.settle();
+      for (const d of [a, b]) assert.equal(d.ctx.state.purchases.length, 1, `${who} ${gap}`);
+    }
+  }
+});
+
+test('a second payment recorded on the deleting phone before the sync stays', async () => {
+  const { w, a, b } = await pair();
+  told(a.ctx.state, notice({ text: coffee, postedAt: NINE }));
+  await a.changed();
+  await w.settle();
+  const first = a.ctx.state.purchases[0].id;
+  told(a.ctx.state, notice({ text: coffee, postedAt: NINE + 8 * 60_000 }));
+  await a.changed();
+  remove(a.ctx.state, first);
+  await a.changed();
+  await w.settle();
+  for (const d of [a, b]) assert.equal(d.ctx.state.purchases.length, 1);
+});
+
+test('one second before the deletion it is a copy, one second after it is a new payment', async () => {
+  for (const [offset, left] of [[-1000, 0], [1000, 1]]) {
+    const { w, a, b } = await pair();
+    w.clock.time = NINE + 90_000;
+    told(a.ctx.state, notice({ text: coffee, postedAt: NINE + 89_000 }));
+    await a.changed();
+    remove(a.ctx.state, a.ctx.state.purchases[0].id);
+    const deletedAt = w.clock.time + 1000;
+    await a.changed();
+    told(b.ctx.state, notice({ text: coffee, postedAt: deletedAt + offset }));
+    await b.changed();
+    await w.settle();
+    for (const d of [a, b]) assert.equal(d.ctx.state.purchases.length, left, `${offset}`);
+  }
+});
+
+test('three phones: one copy from each goes with the deletion, what comes later stays', async () => {
+  const { w, a, b } = await pair();
+  const c = await w.device(phone());
+  await c.join();
+  w.clock.time = NINE + 10_000;
+  for (const [i, d] of [a, b, c].entries()) {
+    told(d.ctx.state, notice({ text: coffee, postedAt: NINE + i * 1000 }));
+    await d.changed();
+  }
+  remove(a.ctx.state, a.ctx.state.purchases[0].id);
+  await a.changed();
+  w.clock.time = NINE + 4 * 60_000;
+  told(c.ctx.state, notice({ text: coffee, postedAt: NINE + 4 * 60_000 }));
+  await c.changed();
+  await w.settle();
+  for (const d of [a, b, c]) assert.equal(d.ctx.state.purchases.length, 1);
+});
+
+// p1.mjs: a date is no time of day.
+test('two payments on one day, one seen by each phone, stay two when the text only has the date', async () => {
+  for (const text of ['Købt 28.12 hos Lyng Bageri 42,50 kr d. 28/12', '42,50 kr Lyng Bageri. Card expires 31.12.27',
+    'You paid $4.20 at Lyng Bageri. Rewards available $5.00', coffee]) {
+    const { w, a, b } = await pair();
+    told(a.ctx.state, notice({ text, postedAt: NINE }));
+    await a.changed();
+    told(b.ctx.state, notice({ text, postedAt: NINE + 7 * 3_600_000 }));
+    await b.changed();
+    await w.settle();
+    for (const d of [a, b]) assert.equal(d.ctx.state.purchases.length, 2, text);
+  }
+  const { w, a, b } = await pair();
+  const atm = (at) => ({ ...notice({ amount: 500, merchant: '', postedAt: at, text: 'Du har hævet 500 kr den 28. december' }), kind: 'cash' });
+  told(a.ctx.state, atm(NINE));
+  await a.changed();
+  told(b.ctx.state, atm(NINE + 5 * 3_600_000));
+  await b.changed();
+  await w.settle();
+  for (const d of [a, b]) assert.equal(d.ctx.state.cash.entries.filter((e) => e.amount === 500).length, 2);
+});
+
+// ---------- Deleting while another device writes the list ----------
+
+/**
+ * B runs with a change to upload and the device list due. At its `k`-th request to Drive, before
+ * or after it, A deletes the copies; with `dies`, B gets no further than that. Null when B made
+ * fewer requests.
+ */
+async function deletedAtRequest(k, when, dies) {
+  const { w, a, b } = await pair();
+  add(b.ctx.state, 'x', 1);
+  await b.changed();
+  w.clock.time += 11 * 60_000;
+  const real = {};
+  let n = 0;
+  let dead = false;
+  for (const op of ['read', 'list', 'write', 'remove']) {
+    real[op] = b.transport[op].bind(b.transport);
+    b.transport[op] = async (...args) => {
+      if (dead) throw Object.assign(new Error('killed'), { code: 'offline' });
+      const here = ++n === k;
+      if (here && when === 'before') await a.sync.deleteRemote();
+      const result = await real[op](...args);
+      if (here && when === 'after') await a.sync.deleteRemote();
+      if (here && dies) {
+        dead = true;
+        throw Object.assign(new Error('killed'), { code: 'offline' });
+      }
+      return result;
+    };
+  }
+  await b.run().catch(() => {});
+  Object.assign(b.transport, real);
+  return n >= k && { w, a, b };
+}
+
+test('deleted at any request of another device\'s run, nothing is made again', async () => {
+  for (const when of ['before', 'after']) {
+    for (const dies of [false, true]) {
+      let k = 1;
+      for (;; k++) {
+        const got = await deletedAtRequest(k, when, dies);
+        if (!got) break;
+        const { w, a, b } = got;
+        const where = `request ${k}, ${when}${dies ? ', then killed' : ''}`;
+        await b.run().catch(() => {});
+        assert.deepEqual(files(w), [], where);
+        assert.equal(b.sync.status().error, 'no-remote', where);
+        assert.deepEqual(await a.sync.exists(), { remote: false, sameAsLast: false, leftovers: false }, where);
+      }
+      assert.ok(k > 6, `${k}`);
+    }
+  }
+});
+
+test('a list written again by one that then went away is taken down by the next to run', async () => {
+  const { w, a, b } = await pair();
+  const c = await w.device(phone());
+  await c.join();
+  const meta = w.storage.files.get('meta.svsync');
+  await a.sync.deleteRemote();
+  w.storage.files.set('meta.svsync', meta);
+  await assert.rejects(c.run(), (e) => e.code === 'no-remote');
+  await b.run().catch(() => {});
+  assert.deepEqual(files(w), []);
+});
+
+// ---------- A confirmation is for now ----------
+
+test('a confirmed "replace" that could not be carried out is asked about again', async () => {
+  for (const how of ['offline', 'restarted']) {
+    const x = await three();
+    const { w, a, b } = x;
+    await restore(b, x.backup);
+    await b.sync.preview('replace');
+    b.transport.faults.offline = true;
+    await b.sync.adopt('replace', { confirmed: true }).catch(() => {});
+    if (how === 'restarted') {
+      b.sync = b.open();
+      await b.sync.boot(b.ctx);
+    }
+    b.transport.faults.offline = false;
+    add(a.ctx.state, 'Later', 1);
+    await a.changed();
+    await w.settle();
+    for (const d of [a]) assert.equal(d.ctx.state.purchases.length, 4, how);
+    assert.equal(b.sync.pendingChoice()?.reason, 'restored', how);
+  }
+});
+
+test('turning on while the copies are deleted makes nothing again', async () => {
+  for (const when of ['before', 'after']) {
+    let k = 1;
+    for (;; k++) {
+      const { w, a, b } = await pair();
+      await b.sync.stop();
+      const real = {};
+      let n = 0;
+      for (const op of ['read', 'list', 'write', 'remove']) {
+        real[op] = b.transport[op].bind(b.transport);
+        b.transport[op] = async (...args) => {
+          const here = ++n === k;
+          if (here && when === 'before') await a.sync.deleteRemote();
+          const result = await real[op](...args);
+          if (here && when === 'after') await a.sync.deleteRemote();
+          return result;
+        };
+      }
+      await b.sync.start({ passphrase: PASS, create: false }).then(() => b.run()).catch(() => {});
+      Object.assign(b.transport, real);
+      if (n < k) break;
+      await b.run().catch(() => {});
+      assert.deepEqual(files(w), [], `request ${k}, ${when}`);
+    }
+    assert.ok(k > 4, `${k}`);
+  }
+});
+
+test('a failure to write leaves a joining device without the purchases', async () => {
+  const w = world();
+  const a = await w.device(phone());
+  add(a.ctx.state, 'MINE', 1);
+  await a.create();
+  const b = await w.device(phone());
+  b.transport.faults.before = (op) => {
+    if (op === 'write') throw Object.assign(new Error('refused'), { code: 'failed' });
+  };
+  await assert.rejects(b.join());
+  assert.equal(b.ctx.state.purchases.length, 0);
+});

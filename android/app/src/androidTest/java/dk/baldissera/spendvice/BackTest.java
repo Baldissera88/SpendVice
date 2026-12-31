@@ -50,15 +50,32 @@ public class BackTest {
         App.go("purchases");
         App.clickButton("+ Add purchase");
         App.waitForElement(AMOUNT);
+        // The sheet focuses the amount and brings up the keyboard by itself, which moves the page
+        // for a moment. A tap aimed during that time can land on another field.
+        Device.waitFor("the amount field to have the focus", 20_000,
+            () -> App.is("document.activeElement === document.querySelector('" + AMOUNT + "')"));
+        SystemClock.sleep(2_000);
+    }
+
+    /**
+     * Types into the amount field. Keys sent before the keyboard and the page are ready are lost, so
+     * what arrived is checked, and typed again if it is not all there.
+     */
+    private static void typeAmount(String value) throws Exception {
+        Device.waitFor("'" + value + "' typed into the amount", 30_000, () -> {
+            App.is("(() => { const n = document.querySelector('" + AMOUNT + "'); n.value = ''; n.focus(); "
+                + "return true; })()");
+            App.type(value);
+            SystemClock.sleep(1_500);
+            return value.equals(App.text("document.querySelector('" + AMOUNT + "').value"));
+        });
     }
 
     @Test
     public void aSheetWithTypedTextAsksBeforeItIsDiscarded() throws Exception {
         App.setUp();
         openAddSheet();
-        App.tap(AMOUNT);
-        App.type("123");
-        waitForAmount("123");
+        typeAmount("123");
         App.hideKeyboard();
 
         back();
@@ -85,9 +102,7 @@ public class BackTest {
     public void backWhileThePageIsBusyKeepsTheTypedText() throws Exception {
         App.setUp();
         openAddSheet();
-        App.tap(AMOUNT);
-        App.type("123");
-        waitForAmount("123");
+        typeAmount("123");
         App.hideKeyboard();
         MainActivity activity = App.resumed();
 
@@ -146,10 +161,10 @@ public class BackTest {
         // An emulator has a hardware keyboard, which would keep the on-screen one away.
         Device.change("secure", "show_ime_with_hard_keyboard", "1");
         openAddSheet();
-        App.tap(AMOUNT);
+        // Should the sheet not have brought it up, a finger on the field does.
+        if (!App.keyboardShown()) App.tap(AMOUNT);
         Device.waitFor("the keyboard", 30_000, App::keyboardShown);
-        App.type("12");
-        waitForAmount("12");
+        typeAmount("12");
 
         back();
         Device.waitFor("the keyboard to be hidden", 20_000, () -> !App.keyboardShown());

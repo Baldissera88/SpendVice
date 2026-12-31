@@ -178,6 +178,8 @@ export function createSync({
         if (disk.exists && !(await disk.exists())) return;
         const { kv, rows } = await disk.load();
         cfg = { on: false, ...kv.config, ...(kv.key ? { key: kv.key } : {}) };
+        // A "replace" was confirmed for numbers of then: after a restart it is asked about again.
+        if (cfg.choice) delete cfg.choice.confirmed;
         if (kept()) {
           shadow = createShadow({ device: cfg.deviceId, now, rows, clock: cfg.clock });
           unfinished = kv.pending ?? null;
@@ -476,6 +478,23 @@ export function createSync({
     }
   }
 
+  /**
+   * Writes the device list, unless the copies `salt` stood for are gone or being deleted: false
+   * then. A deletion takes the device files first, so `there` says which of them have to be left
+   * (this device's own; before it has one, any), before the write and after it: a list that
+   * arrived while they were being deleted is taken away again.
+   */
+  async function writeList(remote, meta, salt, there = (files) => files.includes(deviceFile(cfg.deviceId))) {
+    const left = async () => there((await remote.list()).map((f) => f.name).filter((n) => DEVICE_FILE.test(n)));
+    if (!(await left())) return false;
+    const bytes = await remote.read(META);
+    if (!bytes || decodeMeta(bytes).kdf.salt !== salt) return false;
+    await remote.write(META, encodeMeta(meta));
+    if (await left()) return true;
+    await remote.remove(META);
+    return false;
+  }
+
   /** `upTo` is when what is written was last brought up to date with the others. */
   async function push(remote, files, meta, upTo) {
     const name = deviceFile(cfg.deviceId);
@@ -517,10 +536,8 @@ export function createSync({
     const own = meta.devices.find((d) => d.id === cfg.deviceId);
     if (!own || own.name !== cfg.name || now() - own.seen > SEEN_MS) {
       const fresh = await checkMeta(remote);
-      // A deletion takes the device files first: without its own, nothing is written.
-      if (!(await remote.list()).some((f) => f.name === name)) throw new SyncError('no-remote');
       fresh.devices = [...fresh.devices.filter((d) => d.id !== cfg.deviceId), { id: cfg.deviceId, name: cfg.name, seen: now() }];
-      await remote.write(META, encodeMeta(fresh));
+      if (!(await writeList(remote, fresh, meta.kdf.salt))) throw new SyncError('no-remote');
       meta.devices = fresh.devices;
     }
     cfg.devices = meta.devices;
@@ -553,13 +570,21 @@ export function createSync({
       }
       if (off()) return NOTHING;
       cfg.meta = { ...meta, devices: [] };
-      cfg.devices = meta.devices;
+      // This device is shown also before its first upload has put it on the list.
+      const listed = meta.devices.some((d) => d.id === cfg.deviceId);
+      cfg.devices = listed ? meta.devices : [...meta.devices, { id: cfg.deviceId, name: cfg.name, seen: now() }];
       // Nothing is exchanged until the person has chosen.
       if (cfg.choice && !answered(cfg.choice)) {
         live.error = null;
         return NOTHING;
       }
       const files = await remote.list();
+      // This device has uploaded, and not one device file is left: the copies were deleted, and
+      // what says there are some was written again by somebody who had not seen that.
+      if (cfg.pushedAt && !files.some((f) => DEVICE_FILE.test(f.name))) {
+        if (mayWrite()) await remote.remove(META);
+        throw new SyncError('no-remote');
+      }
       const { choice } = cfg;
       let read;
       let count;
@@ -614,6 +639,8 @@ export function createSync({
       if (!off()) {
         live.error = failure.code;
         live.failures++;
+        // Not carried out now: by the time it could be, the copies may hold more.
+        if (cfg.choice) delete cfg.choice.confirmed;
         if (failure.code === 'signed-out') live.signedIn = false;
         await persist();
       }
@@ -690,17 +717,22 @@ export function createSync({
     shown = false;
     const deviceId = cfg.deviceId ?? newId();
     const name = cfg.name ?? defaultName();
-    meta.devices = [...meta.devices.filter((d) => d.id !== deviceId), { id: deviceId, name, seen: now() }];
-    await remote.write(META, encodeMeta(meta));
+    const listed = [...meta.devices.filter((d) => d.id !== deviceId), { id: deviceId, name, seen: now() }];
+    // With no device file at all there is nothing to show that the copies are not being deleted
+    // right now: the list is then left to the run, which has uploaded by then.
+    if ((await remote.list()).some((f) => DEVICE_FILE.test(f.name))
+      && !(await writeList(remote, { ...meta, devices: listed }, meta.kdf.salt, (files) => files.length > 0))) {
+      throw new SyncError('no-remote');
+    }
     if (same) {
       // Paused, or the key had to be entered again: what was kept still holds.
-      Object.assign(cfg, { on: true, paused: false, key, devices: meta.devices, read: {}, bad: {}, dirty: true });
+      Object.assign(cfg, { on: true, paused: false, key, devices: listed, read: {}, bad: {}, dirty: true });
       if (cfg.choice && adopt) Object.assign(cfg.choice, { mode: adopt, confirmed });
     } else {
       await writing;
       await disk.clear();
       cfg = {
-        on: true, deviceId, name, key, meta: { ...meta, devices: [] }, devices: meta.devices, dirty: true,
+        on: true, deviceId, name, key, meta: { ...meta, devices: [] }, devices: listed, dirty: true,
         choice: { reason: joining ? 'foreign' : 'create', mode: joining ? adopt ?? 'combine' : 'combine', confirmed, open: true },
       };
       shadow = createShadow({ device: deviceId, now });
@@ -858,7 +890,7 @@ export function createSync({
           const remote = await getTransport();
           const meta = await checkMeta(remote);
           meta.devices = meta.devices.filter((d) => d.id !== cfg.deviceId);
-          await remote.write(META, encodeMeta(meta));
+          await writeList(remote, meta, cfg.meta?.kdf.salt);
         } catch (error) {
           // Turning off does not need the network.
           console.warn('the device list was not updated', error?.code);

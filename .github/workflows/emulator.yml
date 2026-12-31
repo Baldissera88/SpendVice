@@ -159,6 +159,10 @@ jobs:
               print('=== Process events during', name, '===')
               deaths = re.compile('am_proc_died|am_kill|am_crash|am_anr|lowmemorykiller|Force stopping|Renderer process')
               print('\n'.join([line[:300] for line in log[max(start - 60, 0):end] if deaths.search(line)][-40:]))
+              if any('spendvice' in line and 'depends on provider com.google.android.gms' in line
+                     for line in log[max(start - 60, 0):end]):
+                  print('NOTE: Android killed the app because Google Play services on the emulator died.',
+                        'That says nothing about the app; run the failed job again.')
               # What Gradle means by "Check <test>.txt for details".
               for path in glob.glob('app/build/outputs/**/*#%s*.txt' % name, recursive=True):
                   print('=== End of', path, '===')

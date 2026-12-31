@@ -11,6 +11,7 @@
 //   ch  field group → the stamp of the last time somebody changed it
 //   x   when the user deleted it, where that is not the stamp itself
 //   nf  the fingerprints of a deleted record, for a copy of it that arrives later
+//   dt  [when, device] of that deletion by the deleting phone's clock; of two the earlier
 // All of these only grow when two records are joined, whichever of the two holds.
 
 import { merchantKey } from '../categories.js';
@@ -51,11 +52,14 @@ function changed(a, b) {
   return out;
 }
 
+/** Of two notes of a deletion the earlier one: it takes away the fewest copies. */
+const first = (a, b) => (!a || !b ? a ?? b : a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]) ? a : b);
+
 export function join(a, b) {
   const win = newer(a, b);
   const other = win === a ? b : a;
   // The usual case: the other record has nothing to add.
-  if (!other.d && !other.to && !other.t && !other.ch && !other.x && !other.nf && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
+  if (!other.d && !other.to && !other.t && !other.ch && !other.x && !other.nf && !other.dt && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
   const o = union(a.o, b.o);
   const to = a.to && b.to ? (a.to < b.to ? a.to : b.to) : a.to ?? b.to;
   const t = Math.max(a.t ?? 0, b.t ?? 0);
@@ -63,12 +67,13 @@ export function join(a, b) {
   let x = later(deletedAt(a), deletedAt(b));
   if (win.d && x === win.u) x = '';
   const nf = union(a.nf, b.nf);
+  const dt = first(a.dt, b.dt);
   const out = {
     u: win.u,
     ...(win.d ? { d: true } : { v: win.v }),
-    ...(o ? { o } : {}), ...(to ? { to } : {}), ...(t ? { t } : {}), ...(ch ? { ch } : {}), ...(x ? { x } : {}), ...(nf ? { nf } : {}),
+    ...(o ? { o } : {}), ...(to ? { to } : {}), ...(t ? { t } : {}), ...(ch ? { ch } : {}), ...(x ? { x } : {}), ...(nf ? { nf } : {}), ...(dt ? { dt } : {}),
   };
-  const meta = (r) => text([r.o, r.to, r.t, r.ch, r.x, r.nf]);
+  const meta = (r) => text([r.o, r.to, r.t, r.ch, r.x, r.nf, r.dt]);
   return meta(out) === meta(win) ? win : out;
 }
 
@@ -187,19 +192,24 @@ function follow(records, env) {
     const untouched = Object.values(kept.ch ?? {}).every((u) => u < x);
     if (untouched && (kept.u < x || kept.u.endsWith('+'))) {
       const { v, ...meta } = kept;
-      records.set(to, { ...meta, d: true, u: after(kept.u, x), x: later(meta.x, x), t: env.now, ...(v.nf ? { nf: union(meta.nf, v.nf) } : {}) });
+      records.set(to, {
+        ...meta, d: true, u: after(kept.u, x), x: later(meta.x, x), t: env.now,
+        ...(v.nf ? { nf: union(meta.nf, v.nf) } : {}), ...(rec.dt ? { dt: rec.dt } : {}),
+      });
     }
   }
 }
 
 /**
  * A record the person deleted takes the other phone's copy of the same notification with it, also
- * one that arrives later: that copy is folded into the deleted one. At most one from each phone.
+ * one that arrives later: that copy is folded into the deleted one. Only a copy that was there
+ * when the person deleted: posted no later than that, close to the deleted one's own posting
+ * time, and not recorded by the phone that deleted. At most one from each phone.
  */
 function takeCopies(records, collection, env) {
   const gone = [];
   for (const [key, rec] of records) {
-    if (rec.d && !rec.to && rec.nf && deletedAt(rec) && collectionOf(key) === collection) gone.push(key);
+    if (rec.d && !rec.to && rec.nf && rec.dt && deletedAt(rec) && collectionOf(key) === collection) gone.push(key);
   }
   if (!gone.length) return;
   const prints = new Map();
@@ -214,10 +224,13 @@ function takeCopies(records, collection, env) {
   for (const key of gone.sort(order)) {
     for (;;) {
       const tomb = records.get(key);
+      const [when, by] = tomb.dt;
       let best = null;
       for (const mine of tomb.nf) {
         for (const { one, print } of prints.get(mine.split('.')[0]) ?? []) {
-          if (one.dead || !apart(tomb, one) || !samePrint(mine, print)) continue;
+          if (one.dead || !apart(tomb, one) || one.o.includes(by) || !samePrint(mine, print)) continue;
+          // Posted after the deletion: another payment, whatever its words.
+          if (one.at > when || minute(print) > Math.floor(when / 60_000)) continue;
           const gap = Math.abs(minute(mine) - minute(print));
           if (!best || gap < best.gap || (gap === best.gap && one.id < best.one.id)) best = { one, gap };
         }
@@ -226,9 +239,8 @@ function takeCopies(records, collection, env) {
       best.one.dead = true;
       const rec = records.get(best.one.key);
       const o = union(tomb.o, rec.o);
-      const nf = union(tomb.nf, rec.v.nf);
-      records.set(best.one.key, { ...folded(rec, idOf(key), env), o, nf });
-      records.set(key, { ...tomb, o, nf });
+      records.set(best.one.key, { ...folded(rec, idOf(key), env), o, nf: union(rec.nf, rec.v.nf) });
+      records.set(key, { ...tomb, o });
     }
   }
 }

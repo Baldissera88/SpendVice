@@ -31,7 +31,7 @@ DU FÅR OGSÅ
 • Applås med telefonens skjermlås og mulighet til å blokkere skjermbilder
 
 PERSONVERN
-Kjøpene dine lagres på telefonen. Appens egen kode kaller bare en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Ingen sporing, ingen reklame. Google Plays betalingsbibliotek, som brukes når du åpner Pro-siden, kan sende egne diagnosedata til Google. Filer forlater telefonen når du deler dem, eller hvis en annen app synkroniserer mappen for sikkerhetskopier du har valgt.
+Kjøpene dine lagres på telefonen. Appens egen kode kaller bare en valutakurstjeneste (api.frankfurter.dev) med en dato og en valutakode. Slår du på synkronisering (av som standard), lagres det også krypterte kopier i din egen Google Disk, som bare passordfrasen din kan åpne. Ingen sporing, ingen reklame. Google Plays betalingsbibliotek, som brukes når du åpner Pro-siden, kan sende egne diagnosedata til Google. Filer forlater telefonen når du deler dem, eller hvis en annen app synkroniserer mappen for sikkerhetskopier du har valgt.
 
 HVORFOR VARSELTILGANG
 Androids varseltilgang gjelder alle varsler. SpendVice sjekker hvilken app hvert varsel kommer fra, og leser bare innholdet fra appene du har valgt. De siste 100 av dem lagres på telefonen, så du kan se hvorfor et kjøp mangler. Du kan slå av tilgangen når som helst.
@@ -41,7 +41,7 @@ GREIT Å VITE
 • Banker formulerer varsler ulikt fra land til land. De SpendVice ikke kjenner igjen, vises i appen.
 • Omregnede beløp er anslag med mindre banken oppgir det trukne beløpet.
 • Noen valutaer mangler ECB-kurs. Disse beløpene skriver du inn selv.
-• Kun for Android.
+• Android-app; synkroniserte kjøp kan også brukes på en datamaskin i en nettleser.
 
 GRATIS OG PRO
 Gratis: automatisk logging, omregning, kategorier, én reise om gangen, månedsbudsjett, kontantlommeboken og hurtigregistrering.

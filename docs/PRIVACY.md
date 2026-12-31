@@ -1,8 +1,8 @@
 # Privacy policy
 
-*Last updated: 29 December 2026. Applies to SpendVice 2.3 for Android.*
+*Last updated: 31 December 2026. Applies to SpendVice 2.4 for Android and in a web browser.*
 
-SpendVice is made by Daniel L. Baldissera, who is the developer responsible for this policy. SpendVice has no server and no account. The developer does not receive your purchases, notifications or any other data from the app.
+SpendVice is made by Daniel L. Baldissera, who is the developer responsible for this policy. SpendVice has no server and no accounts of its own. The developer does not receive your purchases, notifications or any other data from the app.
 
 ## What the app reads
 
@@ -52,6 +52,20 @@ Automatic backup is off until you choose a folder. SpendVice then writes backup 
 
 The year summary leaves the phone only when you share it; shop names are included only if you tick the box, and trip names never.
 
+## Sync and use on a computer
+
+Sync between your phones and a computer is off until you turn it on. SpendVice has no server; when you turn sync on, encrypted copies are stored in your own Google Drive and only your passphrase can open them.
+
+You sign in with Google. Google handles the sign-in (on phones through Google Play services), and SpendVice never sees your Google password. SpendVice asks only for access to its own hidden app folder in your Google Drive and cannot see your other files. It asks Google Drive for the email address of the account, to show which one you use, and keeps it on the device.
+
+What is copied: purchases with shop names, notes and the payment app each came from, a fingerprint of each notification a purchase was made from (not its text), money back, trips, budgets, cash, goals, subscription marks and which reminders are off, names and splits, your categories, message types you’ve taught (with the notification each was made from), what you have imported (with the file names, which may contain an account number, and the column headings) and your settings. What belongs to one device is not copied: the choice of apps, notification access and your consent, the notification log, waiting purchases, the app lock, the backup folder, receipts, the widget and whether reminders are on.
+
+The copies are encrypted on the device with a key made from your sync passphrase. The passphrase is not stored or sent anywhere; the key is kept on each of your devices. Nobody can reset the passphrase. Google cannot read the encrypted copies, but it can see that SpendVice stores files, how many there are, their names (which hold a random number for each device), their size and when they change. One small file is not encrypted, so Google can read it: it holds what is needed to check the passphrase, and the name, a random number and the time of the last sync of each device.
+
+Turning sync off on a device pauses it and leaves the copies in Google Drive. To delete them, sign in under Settings, Sync and use Delete synced copies from Google Drive, or delete SpendVice’s hidden app data in Google Drive under Settings, Manage apps. Your devices keep their own data. Neither turning sync off nor deleting the copies removes the permission you gave: Google still lists SpendVice as allowed until you remove it at myaccount.google.com/permissions.
+
+The edition for a computer runs in your web browser, from the web address it is published on, hosted by GitHub Pages; GitHub receives your IP address, as any web host does. Your data is kept in that browser’s storage, without encryption by SpendVice. It reads no notifications. There you sign in on Google’s own page, and the temporary access Google gives is kept for that browser session.
+
 ## Your consent
 
 Before SpendVice leads you to Android’s notification access, it explains what is read and asks you to agree. You can choose “Not now” and add purchases yourself.
@@ -66,9 +80,9 @@ SpendVice is excluded from Android’s automatic cloud backup. Use the app’s o
 
 ## Deleting your data
 
-Settings, Delete all data removes everything the app holds: purchases and money back, trips, budgets, names and splits, your cash, goals, planned reminders, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, message types you’ve taught, the import history and column choices, the chosen backup folder and the key for protected backups, the figures held for receipts and the widget, what is remembered about Google Play, and exported files still in the app’s temporary storage.
+Settings, Delete all data removes everything the app holds: purchases and money back, trips, budgets, names and splits, your cash, goals, planned reminders, settings and your consent, the notification log, waiting purchases, the list against double counting, the fingerprints of recorded notifications, budget sums, saved exchange rates, the choice of apps, message types you’ve taught, the import history and column choices, the chosen backup folder and the key for protected backups, the figures held for receipts and the widget, what is remembered about Google Play, and exported files still in the app’s temporary storage. If you used sync, it is turned off on this device, its key is removed and the Google sign-in is forgotten; only the name and random number this device had in sync are kept. Google still lists SpendVice as allowed until you remove that yourself.
 
-Android’s notification access stays switched on until you turn it off in Android’s settings. Files you have already exported or shared, and backup files in a folder you chose, are yours to delete.
+Android’s notification access stays switched on until you turn it off in Android’s settings. Files you have already exported or shared, backup files in a folder you chose and the synced copies in your Google Drive are yours to delete.
 
 ## Payments
 

@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice n’envoie vos achats nulle part.',
+  'ux.promise': 'SpendVice n’envoie vos achats nulle part, sauf si vous activez la synchronisation, qui stocke des copies chiffrées dans votre propre Google Drive.',
   'ux.continueManual': 'Continuer sans enregistrement automatique',
   'ux.nameLimit': 'Un nom peut compter {max} caractères au maximum.',
   'ux.goal.hasBudget': 'Votre budget mensuel limite déjà l’ensemble.',

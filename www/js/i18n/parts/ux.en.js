@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice sends your purchases nowhere.',
+  'ux.promise': 'SpendVice sends your purchases nowhere, unless you turn on sync, which stores encrypted copies in your own Google Drive.',
   'ux.continueManual': 'Continue without automatic logging',
   'ux.nameLimit': 'Names can be up to {max} characters.',
   'ux.goal.hasBudget': 'Your monthly budget already limits everything.',

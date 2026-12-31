@@ -1,6 +1,6 @@
 // The SpendReminders plugin on the phone, and its stand-in in a plain browser.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 function fakePlugin() {
   const store = fakeStore('reminders', { on: false, items: [], keep: [], pushes: 0, link: null, sent: {}, blocked: false });
@@ -33,4 +33,12 @@ function fakePlugin() {
   };
 }
 
-export const Reminders = isNative ? window.Capacitor.Plugins.SpendReminders : fakePlugin();
+// A computer: nothing posts reminders.
+const absent = () => ({
+  schedule: async () => {},
+  status: async () => ({ blocked: false, sent: {} }),
+  takeLink: async () => ({}),
+  addListener: () => {},
+});
+
+export const Reminders = isNative ? window.Capacitor.Plugins.SpendReminders : isTest ? fakePlugin() : absent();

@@ -1,6 +1,6 @@
 // The SpendWidget plugin on the phone (the widget and receipt notifications), and its stand-in in a plain browser.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 import { isoDate, daysBetween } from '../dates.js';
 import { round2 } from '../money.js';
 
@@ -97,4 +97,14 @@ function fakePlugin() {
   };
 }
 
-export const Widget = isNative ? window.Capacitor.Plugins.SpendWidget : fakePlugin();
+// A computer: no widget and no receipt notifications.
+const absent = () => ({
+  push: async () => {},
+  takeLink: async () => ({}),
+  corrections: async () => ({ items: [] }),
+  ackCorrections: async () => {},
+  status: async () => ({ blocked: false, widgets: 0 }),
+  addListener: () => {},
+});
+
+export const Widget = isNative ? window.Capacitor.Plugins.SpendWidget : isTest ? fakePlugin() : absent();

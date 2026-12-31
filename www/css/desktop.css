@@ -1,0 +1,74 @@
+/* The web edition on a computer. Everything is scoped to :root[data-web] (set by app.js in a real
+   browser only), so neither the Android app nor a screen under 900 px is touched. */
+
+@media (hover: hover) {
+  :root[data-web] .btn:hover:not(:disabled) { filter: brightness(0.94); }
+  :root[data-web] .purchase:hover { background: var(--surface-2); box-shadow: 0 0 0 6px var(--surface-2); }
+  :root[data-web] a.card:hover { border-color: var(--accent); }
+  :root[data-web] :is(.tabs a, .gear):hover { background: var(--surface-2); color: var(--text); }
+  :root[data-web] .filter-chip:hover { border-color: var(--text); }
+  :root[data-web] :is(summary, .back):hover { color: var(--accent); }
+  :root[data-web] .choice:hover { border-color: var(--field-line); }
+  :root[data-web] :is(input[type="text"], input[type="search"], input[type="date"], select):hover { border-color: var(--text); }
+}
+
+:root[data-web] kbd { font: inherit; font-size: var(--t-small); padding: 2px 8px; border: 1px solid var(--field-line); border-radius: 6px; white-space: nowrap; }
+
+@media (min-width: 900px) {
+  :root[data-web] { --rail: 216px; --tabs-h: 0px; }
+
+  /* ---------- The rail: the brand, the four pages, and Settings at the foot ---------- */
+
+  :root[data-web] body:not([data-route="setup"]) { padding: 0 0 var(--s6) var(--rail); }
+  :root[data-web] body:not([data-route="setup"]) header.top {
+    position: fixed; z-index: 4; inset: 0 auto 0 0; width: var(--rail); max-width: none; margin: 0;
+    flex-direction: column; align-items: stretch; padding: var(--s4) var(--s3);
+    background: var(--surface); border-inline-end: 1px solid var(--line);
+  }
+  :root[data-web] body:not([data-route="setup"]) .brand { padding-inline: var(--s3); }
+  :root[data-web] body:not([data-route="setup"]) .gear {
+    position: relative; z-index: 6; display: flex; justify-content: flex-start; gap: var(--s3); width: auto; margin: 0;
+    padding: 0 var(--s3); border-radius: var(--r-s); text-decoration: none; font-weight: 650; font-size: 0.95rem;
+  }
+  :root[data-web] body:not([data-route="setup"]) .gear::after { content: attr(aria-label); }
+  :root[data-web] body[data-route="settings"] .gear { background: var(--surface-2); color: var(--text); }
+  :root[data-web] body:not([data-route="setup"]) .tabs {
+    inset: 84px auto auto 0; width: var(--rail); flex-direction: column; justify-content: flex-start; gap: var(--s1);
+    padding: 0 var(--s3); background: none; border: 0;
+  }
+  :root[data-web] .tabs a { flex: none; flex-direction: row; justify-content: flex-start; gap: var(--s3); max-width: none; min-height: 48px; padding: var(--s1) var(--s3); border-radius: var(--r-s); font-size: 0.95rem; text-align: start; }
+  :root[data-web] .tabs a span { font-size: inherit; }
+  :root[data-web] .tabs svg { width: 34px; height: 30px; padding: 4px 6px; }
+  :root[data-web] .tabs a[data-dot]::after { top: calc(50% - 4px); left: auto; right: var(--s4); }
+
+  /* ---------- Content ---------- */
+
+  :root[data-web] main { max-width: 760px; padding-inline: var(--s5); }
+  :root[data-web] body:not([data-route="setup"]) main { padding-top: var(--s4); }
+  :root[data-web] main .btn.big { max-width: 440px; margin-inline: auto; }
+  /* A mouse can not swipe a row of chips. */
+  :root[data-web] .chips.scrolling { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+
+  /* ---------- Sheets are dialogs in the middle ---------- */
+
+  :root[data-web] .dialog {
+    inset: 0; margin: auto; width: min(520px, calc(100% - 64px)); height: fit-content; max-height: calc(100% - 64px);
+    border-radius: var(--r-l); padding: 0 var(--s5) var(--s5); box-shadow: 0 16px 56px rgb(10 20 17 / 0.3);
+  }
+  /* The handle is for a finger; Esc and the buttons close a dialog here. */
+  :root[data-web] .grab { visibility: hidden; height: 20px; }
+  :root[data-web] body:not([data-route="setup"]) > .toast { left: calc(50% + var(--rail) / 2); }
+  :root[data-web] .toast { bottom: var(--s5); }
+  :root[data-web] .dialog .toast { bottom: auto; }
+  /* No keyboard takes half the screen here, and a Save bar that stays put would lie over a field. */
+  :root[data-web] .dialog .quick-save { position: static; }
+}
+
+/* ---------- Home in two columns: figures and warnings, then the latest purchases ---------- */
+
+@media (min-width: 1180px) {
+  :root[data-web] body[data-route="home"] main { max-width: 1060px; }
+  :root[data-web] body[data-route="home"] main > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(11, max-content) 1fr; column-gap: var(--s4); align-items: start; }
+  :root[data-web] body[data-route="home"] main > div > * { grid-column: 1; min-width: 0; }
+  :root[data-web] body[data-route="home"] main > div > .latest { grid-column: 2; grid-row: 1 / -1; }
+}

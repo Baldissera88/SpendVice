@@ -5,7 +5,7 @@ import tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from lib import PHONE, app, expect, finish_setup, no_overflow, notify, run, seed, shot, stored, tab
+from lib import PHONE, app, expect, finish_setup, no_overflow, notify, run, seed, shot, stored, tab, stand_in
 
 BANK = "com.example.bank"
 PAGE = "settings/backup"
@@ -240,6 +240,7 @@ def injected_bridge(browser, url):
     """An older WebView gets Capacitor's bridge as an inline script, put right after <head>. It is
     ahead of the policy and runs; an inline script after the policy does not."""
     context = browser.new_context(viewport=PHONE)
+    stand_in(context)
     html = (Path(__file__).resolve().parents[2] / "www" / "index.html").read_text()
     html = html.replace("<head>", '<head>\n<script type="text/javascript">window.ahead = true</script>\n', 1)
     html = html.replace("</body>", "<script>window.behind = true</script></body>")

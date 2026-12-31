@@ -1,0 +1,17 @@
+export default {
+  'widget.title': 'Widget de inicio',
+  'widget.intro': 'El gasto de hoy y de este mes en tu pantalla de inicio. Durante un viaje también muestra lo que queda para hoy.',
+  'widget.hide': 'Ocultar importes en el widget',
+  'widget.hideHint': 'El widget muestra entonces •••• en lugar de cifras.',
+  'widget.howTitle': 'Cómo añadirlo',
+  'widget.how1': 'Mantén pulsado un hueco vacío de la pantalla de inicio.',
+  'widget.how2': 'Elige Widgets y busca SpendVice.',
+  'widget.how3': 'Arrastra el widget pequeño (2×1) o el grande (4×2) a la pantalla de inicio.',
+  'widget.how4': 'Después puedes cambiar su tamaño manteniéndolo pulsado.',
+  'widget.privacy': 'Quien vea tu pantalla de inicio verá lo que muestra el widget. Activa “Ocultar importes” si eso te importa.',
+  'widget.today': 'Hoy',
+  'widget.month': 'Este mes',
+  'widget.left': 'Queda hoy',
+  'widget.over': 'Exceso hoy',
+  'widget.hidden': 'importe oculto',
+};

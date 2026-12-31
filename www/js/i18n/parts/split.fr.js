@@ -7,7 +7,7 @@ export default {
   'split.noTrips': 'Créez d’abord un voyage, puis répartissez ses frais ici.',
   'split.you': 'Vous',
   'split.people': 'Qui est avec vous ?',
-  'split.peopleEmpty': 'Ajoutez les personnes avec qui vous répartissez les frais. SpendVice n’envoie leurs noms nulle part.',
+  'split.peopleEmpty': 'Ajoutez les personnes avec qui vous répartissez les frais. Leurs noms restent sur cet appareil, sauf si vous activez la synchronisation, qui les stocke chiffrés dans votre propre Google Drive.',
   'split.personName': 'Prénom',
   'split.add': 'Ajouter',
   'split.addPerson': 'Ajouter un compagnon',

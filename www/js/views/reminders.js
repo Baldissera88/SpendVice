@@ -6,6 +6,7 @@ import { Spend } from '../native.js';
 import { can, proLock } from '../pro.js';
 import { REMINDER_DAYS } from '../store.js';
 import { channelBlocked } from '../reminders.js';
+import { isWeb } from '../platform.js';
 
 async function allow(ctx) {
   ctx.status.alerts = (await Spend.requestAlerts()).alerts;
@@ -14,6 +15,8 @@ async function allow(ctx) {
 
 /** The section below the list of subscriptions. */
 export function reminderSection(ctx) {
+  // Only a phone posts reminders.
+  if (isWeb()) return null;
   if (!can(ctx.state, 'reminders')) return proLock(ctx, 'reminders');
   const settings = ctx.state.reminders;
   const { alerts } = ctx.status;
@@ -74,7 +77,7 @@ export function reminderSection(ctx) {
 /** A control in the unfolded part of one subscription (`sub` from findSubscriptions), or null. */
 export function reminderToggle(ctx, sub) {
   const settings = ctx.state.reminders;
-  if (!can(ctx.state, 'reminders') || !settings.on || sub.cancelled) return null;
+  if (isWeb() || !can(ctx.state, 'reminders') || !settings.on || sub.cancelled) return null;
   const box = h('input', {
     type: 'checkbox', name: 'remind', 'data-shop': sub.key, checked: !settings.off.includes(sub.key),
     onchange: async () => {

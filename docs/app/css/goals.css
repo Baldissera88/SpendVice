@@ -1,0 +1,33 @@
+/* Goals. Colours come from the tokens in app.css. */
+
+.goal-period { margin: var(--s4) var(--s1) var(--s2); }
+.goal-period::first-letter { text-transform: uppercase; }
+.goal-head { display: flex; align-items: center; gap: var(--s2); }
+.goal-head h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.goal-head .btn { flex: none; margin-inline-end: calc(-1 * var(--s2)); }
+.goal-spent { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; margin: var(--s1) 0 var(--s2); white-space: nowrap; }
+@container (max-width: 15.4em) { .goal-spent { font-size: min(1.75rem, 9cqw); } }
+@container (max-width: 11em) { .goal-spent { font-size: 6.4cqw; } }
+.goal-pace { font-weight: 700; margin: var(--s2) 0 0; }
+.goal-pace.ok { color: var(--done); }
+.goal-pace.warn { color: var(--warn); }
+.goal-pace.over { color: var(--danger); }
+.goal-pace.plain { color: var(--muted); }
+.goal-note { margin: var(--s2) 0 0; overflow-wrap: anywhere; }
+.goal-past { margin-top: var(--s2); border-top: 1px solid var(--line); }
+.goal-past ul { list-style: none; padding: 0; margin: 0 0 var(--s2); }
+.goal-past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.goal-month::first-letter { text-transform: uppercase; }
+.goal-verdict { font-weight: 750; text-align: end; }
+.goal-past .kept .goal-verdict { color: var(--done); }
+.goal-past .missed .goal-verdict { color: var(--danger); }
+.goal-past li .numbers { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-small); white-space: normal; }
+.goal-suggest { margin: -6px 0 14px; }
+.goal-suggest p { margin-bottom: var(--s1); }
+
+/* The card on Home */
+.goal-home h2 { margin-bottom: 2px; overflow-wrap: anywhere; }
+.goal-of { margin-bottom: var(--s2); white-space: normal; }
+.goal-home .goal-pace { font-size: 0.9rem; }
+.goal-figures { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); margin: var(--s2) 0 0; font-variant-numeric: tabular-nums; }
+.goal-figures strong { margin-inline-start: auto; }

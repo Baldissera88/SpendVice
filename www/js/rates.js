@@ -18,7 +18,7 @@ const PUBLISHED_UTC = 14;
 const midnightUtc = (date) => Date.parse(`${date}T00:00:00Z`);
 
 /** A signal that gives up after `ms`; `done` stops the clock. WebViews before 103 lack AbortSignal.timeout. */
-function timeLimit(ms) {
+export function timeLimit(ms) {
   if (AbortSignal.timeout) return { signal: AbortSignal.timeout(ms), done: () => {} };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);

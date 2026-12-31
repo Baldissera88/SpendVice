@@ -1,0 +1,17 @@
+export default {
+  'billing.willCost': 'Pro will cost {price}, once. You have early access; there is nothing to buy yet.',
+  'billing.price': '{price}, paid once through Google Play. No subscription.',
+  'billing.buy': 'Buy Pro',
+  'billing.restore': 'Restore purchase',
+  'billing.free': 'You are using the free version.',
+  'billing.kept': 'You had early access, so Pro stays unlocked for you.',
+  'billing.checking': 'Asking Google Play. Everything is unlocked meanwhile.',
+  'billing.unreachable': 'Google Play cannot be reached, so everything is unlocked for now.',
+  'billing.pending': 'The payment is being processed. Pro unlocks when Google Play confirms it.',
+  'billing.done': 'Thank you. Pro is now active.',
+  'billing.cancelled': 'The purchase was cancelled. Nothing was charged.',
+  'billing.error': 'Google Play could not complete this. Try again later.',
+  'billing.revoked': 'Google Play no longer reports a purchase of Pro. You may have got your money back.',
+  'billing.restored': 'Your purchase is restored.',
+  'billing.nothing': 'Google Play has no purchase of Pro for this account.',
+};

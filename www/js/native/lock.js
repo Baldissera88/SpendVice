@@ -1,7 +1,7 @@
 // The SpendLock plugin on the phone (app lock and screen privacy), and its stand-in in a plain
 // browser. The settings belong to the phone, never to the app's state or its backups.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 function fakePlugin() {
   const store = fakeStore('lock', {
@@ -80,4 +80,13 @@ function fakePlugin() {
   };
 }
 
-export const Lock = isNative ? window.Capacitor.Plugins.SpendLock : fakePlugin();
+// A computer: there is no app lock, and nothing is ever locked.
+const OPEN = { supported: false, enabled: false, timeout: 60, secureScreen: false, locked: false, turnedOff: false };
+const absent = () => ({
+  status: async () => ({ ...OPEN }),
+  configure: async () => ({ ...OPEN }),
+  unlock: async () => ({ ...OPEN }),
+  addListener: () => {},
+});
+
+export const Lock = isNative ? window.Capacitor.Plugins.SpendLock : isTest ? fakePlugin() : absent();

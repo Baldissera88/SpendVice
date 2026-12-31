@@ -1,0 +1,56 @@
+/* Errors under a form field, and the sheet's Save that stays in reach. */
+.ux-error { display: block; color: var(--danger); font-size: var(--t-small); font-weight: 650; margin: var(--s1) 0 var(--s2); }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+/* A focused field is not left behind the sticky button. */
+.dialog { scroll-padding-bottom: 88px; }
+.ux-limit:empty { margin: 0; }
+
+/* The disclosure's parts are headings of the second level, and look as they did. */
+.disclosure h2 { font-size: 0.95rem; margin: var(--s3) 0 2px; }
+
+/* Long figures outside Home: set smaller so that they stay on one line. The sizes are low enough for
+   large system text too, which multiplies them; the steps are how wide the card is in letters. */
+.tv-big.wide { font-size: min(3rem, 11cqw); }
+.tv-big.wider { font-size: min(3rem, 8.2cqw); }
+.figure.wide { font-size: min(var(--t-figure), 11cqw); }
+.figure.wider { font-size: min(var(--t-figure), 8.2cqw); }
+@container (max-width: 15.4em) {
+  .tv-big.wide, .figure.wide { font-size: 9cqw; }
+  .tv-big.wider, .figure.wider { font-size: 6.6cqw; }
+}
+@container (max-width: 13.5em) {
+  .tv-big.wide, .figure.wide { font-size: 8cqw; }
+  .tv-big.wider, .figure.wider { font-size: 5.6cqw; }
+}
+@container (max-width: 12em) {
+  .tv-big.wide, .figure.wide { font-size: 6cqw; }
+  .tv-big.wider, .figure.wider { font-size: 4.3cqw; }
+}
+
+/* Stepping through a chart's bars. */
+.ux-stepper { display: flex; align-items: center; gap: var(--s2); margin: var(--s2) 0; }
+.ux-stepper p { flex: 1; min-width: 0; margin: 0; text-align: center; overflow-wrap: anywhere; }
+.ux-stepper .ux-step { flex: none; width: 48px; min-width: 48px; min-height: 48px; padding: 0; margin: 0; font-size: 1.3rem; }
+.ux-step:disabled { opacity: 0.4; cursor: default; }
+.tv-day.ux-selected { box-shadow: inset 0 0 0 2px var(--text); border-radius: 4px 4px 0 0; }
+.year-chart .ux-selected .hit { fill: var(--surface-2); }
+
+/* The groups of Settings are headings, and look as they did when they were paragraphs. */
+h2.group { letter-spacing: normal; line-height: inherit; hyphens: manual; overflow-wrap: inherit; }
+
+/* The add buttons on a trip's card, and where a link into Settings lands. */
+.ux-add { display: grid; gap: var(--s2); margin: var(--s3) 0; }
+.ux-add .btn { margin: 0; }
+[data-key="access"], [data-key="apps"] { scroll-margin-top: var(--s3); }
+.card:has([data-key="apps"]) { scroll-margin-top: var(--s3); }
+
+/* The longest figures on Home; app.css has the sizes for large system text. */
+.slip:where(:not(.compact)) .hero-number.wider { font-size: min(2.4rem, 10cqw); }
+
+/* WebViews before 105 have no container queries and no cqw, so the sizes above that need them are
+   dropped. Long figures then go by the screen, and any figure may wrap rather than leave its card. */
+@supports not (container-type: inline-size) {
+  .slip .hero-number, .figure, .tv-big, .tv-result, .goal-spent, .tv-tile strong, .slip-row strong { white-space: normal; overflow-wrap: anywhere; }
+  .slip:not(.compact) .hero-number.wide, .figure.wide, .tv-big.wide { font-size: 8vw; }
+  .slip:not(.compact) .hero-number.wider, .figure.wider, .tv-big.wider { font-size: 7vw; }
+}

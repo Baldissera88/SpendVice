@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.frankfurter.dev https://www.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>SpendVice</title>
+  <link rel="icon" href="data:,">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/insights.css">
+  <link rel="stylesheet" href="css/travel.css">
+  <link rel="stylesheet" href="css/teach.css">
+  <link rel="stylesheet" href="css/import.css">
+  <link rel="stylesheet" href="css/backup.css">
+  <link rel="stylesheet" href="css/refund.css">
+  <link rel="stylesheet" href="css/receipts.css">
+  <link rel="stylesheet" href="css/billing.css">
+  <link rel="stylesheet" href="css/cash.css">
+  <link rel="stylesheet" href="css/reminders.css">
+  <link rel="stylesheet" href="css/goals.css">
+  <link rel="stylesheet" href="css/year.css">
+  <link rel="stylesheet" href="css/quickadd.css">
+  <link rel="stylesheet" href="css/lock.css">
+  <link rel="stylesheet" href="css/sync.css">
+  <link rel="stylesheet" href="css/ux.css">
+  <link rel="stylesheet" href="css/desktop.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#home">
+      <svg viewBox="22 19 64 70" aria-hidden="true"><path fill="#f7f5ec" d="M39 28h30a4 4 0 0 1 4 4v48l-6.33-5-6.34 5-6.33-5-6.33 5-6.34-5-6.33 5V32a4 4 0 0 1 4-4z"/><path fill="#0f4238" d="M40 50l6-5 6 8 11-16 7 4-18 27z"/></svg>
+      <span>Spend<span>Vice</span></span>
+    </a>
+    <a class="gear" href="#settings" data-i18n-label="nav.settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </a>
+  </header>
+  <main id="main"><div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <nav class="tabs" data-i18n-label="nav.label">
+    <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span data-i18n="nav.home"></span></a>
+    <a href="#purchases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.6L14.4 21 12 19.4 9.6 21l-2.3-1.6L5 21zM9 8h6M9 12h6"/></svg><span data-i18n="nav.purchases"></span></a>
+    <a href="#trips"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM9 8V5h6v3M8 12v4M16 12v4"/></svg><span data-i18n="nav.trips"></span></a>
+    <a href="#insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span data-i18n="nav.insights"></span></a>
+  </nav>
+  <noscript>SpendVice needs JavaScript.</noscript>
+  <script src="js/old.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

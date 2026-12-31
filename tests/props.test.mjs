@@ -4,26 +4,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { bigState, inboxItems, random } from './fixtures/big-state.mjs';
+import { edit, END } from './fixtures/random-edits.mjs';
 import { sum, byDay, byCategory, inMonth, inTrip, onDay, newestFirst, latest } from '../www/js/totals.js';
 import { isoDate, daysBetween, timeOf, forgetDates } from '../www/js/dates.js';
 import { rateFor, latestRates, rateLookup } from '../www/js/money.js';
-import { ingest, saveEdit, retryPending, applyRates } from '../www/js/ingest.js';
-import { changeHome } from '../www/js/home-currency.js';
-import { readStatement, mappingFor, parseRows, planImport, commitImport, undoImport } from '../www/js/import.js';
-import { addRefund } from '../www/js/refunds.js';
-import { findSubscriptions, applySubscriptions, confirmSubscription, ignoreShop, restoreShop, normalizeMerchant } from '../www/js/subscriptions.js';
-import { priceCash, balances, convertCash } from '../www/js/cash.js';
+import { ingest } from '../www/js/ingest.js';
+import { findSubscriptions, applySubscriptions } from '../www/js/subscriptions.js';
+import { priceCash, balances } from '../www/js/cash.js';
 import { tripSplits, saveSplit } from '../www/js/split.js';
 import { yearReview } from '../www/js/year.js';
 import { migrate } from '../www/js/store.js';
 import { buildBackup, readBackup } from '../www/js/backup.js';
 import { bump, remember } from '../www/js/perf.js';
-import { CATEGORIES } from '../www/js/categories.js';
 import { setLocale } from '../www/js/i18n/index.js';
 
 setLocale('en', ['en-GB']);
 
-const END = '2026-12-29';
 const SEEDS = [1, 7, 42, 1234, 99999];
 const cents = (n) => Math.round(n * 100);
 const total = (list) => cents(sum(list).total);
@@ -129,69 +125,6 @@ test('taking the same inbox in twice changes nothing', () => {
     assert.deepStrictEqual(state, once, `seed ${seed}`);
   }
 });
-
-const ZONES = ['Europe/Copenhagen', 'Pacific/Auckland', 'America/Los_Angeles', 'Asia/Bangkok'];
-
-/** Takes in a made-up statement, and sometimes takes it back. */
-function statement(state, rnd, p, n) {
-  const dk = (iso) => iso.split('-').reverse().join('-');
-  const amount = (x) => `-${x.toFixed(2).replace('.', ',')}`;
-  const lines = [
-    // A purchase that is there already, one that is not, cash, and a withdrawal in bare words.
-    [isoDate(p.at), p.merchant || 'Kiosk Exempel', Number.isFinite(p.home) && p.home > 0 ? p.home : 25],
-    [END, `Bageri Exempel ${n}`, rnd.money(10, 90)],
-    [END, 'Kontanthævning 1234', 200],
-    ['2026-12-20', 'Nordlys Kiosk', 49],
-  ].map(([date, text, value]) => `${dk(date)};${text};${amount(value)}`);
-  const table = readStatement(`Dato;Tekst;Beløb\n${lines.join('\n')}\n`);
-  const { mapping } = mappingFor(state, table, { home: state.settings.home, today: END });
-  const rows = parseRows(table, mapping, { home: state.settings.home, today: END });
-  assert.ok(rows.length === 4 && rows.every((r) => !r.problem), 'the statement is read');
-  const now = Date.parse(`${END}T12:00:00Z`) + n;
-  const record = commitImport(state, planImport(state, rows, {}, now), { name: 'x.csv', label: 'x', now });
-  if (rnd.chance(0.5)) undoImport(state, record.id);
-}
-
-/** One change of the kinds the app makes. */
-function edit(state, rnd, n) {
-  const p = rnd.pick(state.purchases.filter((x) => x.kind !== 'refund'));
-  const values = (x) => ({
-    at: x.at, merchant: x.merchant, category: x.category, amount: x.amount, currency: x.currency, note: x.note, home: undefined,
-  });
-  const day = () => new Date(2026, rnd.int(8, 11), rnd.int(1, 28), 12, n % 60).toISOString();
-  const change = rnd.int(0, 15);
-  if (change === 0) saveEdit(state, null, { at: day(), merchant: 'Lyng Stream 2', category: '', amount: 39, currency: 'DKK', note: '' });
-  else if (change === 1) saveEdit(state, p.id, { ...values(p), at: day() });
-  else if (change === 2) saveEdit(state, p.id, { ...values(p), merchant: `Ny Butik ${rnd.int(1, 3)}`, amount: rnd.money(10, 100) });
-  else if (change === 3) saveEdit(state, p.id, { ...values(p), category: rnd.pick(CATEGORIES) });
-  // Removed and added in one go: the list keeps its length.
-  else if (change === 4) state.purchases = [...state.purchases.filter((x) => x !== p), { ...p, id: `${p.id}-${n}`, at: day() }];
-  else if (change === 5) state.purchases = state.purchases.filter((x) => x !== p);
-  else if (change === 6 && p.merchant) confirmSubscription(state, p.id, rnd.pick(['monthly', 'yearly']));
-  else if (change === 7 && p.merchant) (rnd.chance(0.7) ? ignoreShop : restoreShop)(state, normalizeMerchant(p.merchant));
-  else if (change === 8) addRefund(state, p.id, null, Date.parse(p.at) + 1000);
-  else if (change === 10) changeHome(state, rnd.pick(['DKK', 'EUR', 'SEK']), END);
-  // A shop is given a category, which what comes in afterwards follows.
-  else if (change === 11 && p.merchant) {
-    state.merchantCategory[normalizeMerchant(p.merchant)] = rnd.pick(CATEGORIES);
-    ingest(state, inboxItems(3, { seed: 2000 + n, end: END }));
-  } else if (change === 12) {
-    const trip = state.trips[0];
-    const [from, to] = [day(), day()].map((at) => isoDate(at)).sort();
-    Object.assign(trip, { from, to });
-  } else if (change === 13) {
-    process.env.TZ = rnd.pick(ZONES);
-    forgetDates();
-  } else if (change === 14) {
-    // Rates for one more day, or other rates for a day that is there.
-    const table = state.rates[state.settings.home] ??= {};
-    table[isoDate(day())] = { DKK: rnd.money(1, 8), SEK: rnd.money(1, 12), EUR: rnd.money(0.1, 1), THB: rnd.money(3, 40) };
-    retryPending(state);
-    applyRates(state);
-    convertCash(state);
-  } else if (change === 15) statement(state, rnd, p, n);
-  else ingest(state, inboxItems(3, { seed: 1000 + n, end: END }));
-}
 
 test('remembered values equal freshly worked out ones after any sequence of edits', () => {
   for (const seed of SEEDS.slice(0, 3)) {

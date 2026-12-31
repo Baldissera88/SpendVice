@@ -1,0 +1,4 @@
+/* Renewal reminders on the Subscriptions page. */
+.reminder-card .choice, .reminder-card > .state { margin-bottom: var(--s3); }
+.reminder-card > .btn { margin: 0 var(--s2) var(--s3) 0; }
+.reminder-choice { margin: var(--s3) 0; }

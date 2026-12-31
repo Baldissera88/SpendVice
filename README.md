@@ -1,13 +1,13 @@
 <h1 align="center">SpendVice</h1>
 
 <p align="center">
-  An Android app that records what you pay with your phone and shows it in your own currency. It reads the payment notifications of the apps you pick. No server, no account.
+  An Android app that records what you pay with your phone and shows it in your own currency. It reads the payment notifications of the apps you pick. No SpendVice server, no SpendVice account.
 </p>
 
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 2.3.0" src="https://img.shields.io/badge/version-2.3.0-1c7a6b">
+  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -27,6 +27,13 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
+
+## What's new in 2.4.0
+
+- **Sync between phones and a computer (off until you turn it on):** sign in with Google and your purchases, trips, cash, goals, rules and settings are the same everywhere. SpendVice has no server; when you turn sync on, encrypted copies are stored in your own Google Drive and only your passphrase can open them. Nobody can reset the passphrase, so write it down.
+- **SpendVice on a computer:** a web edition of the app, at the address it is published on.
+- **A new phone or computer:** **I already use SpendVice on another device** on the first screen fetches your purchases.
+- **Owner's setup:** signing in works once the Google Cloud project is set up: [store/google-sign-in-setup.md](store/google-sign-in-setup.md).
 
 ## What's new in 2.3.0
 
@@ -112,9 +119,21 @@ All changes are in the [changelog](CHANGELOG.md).
 - **Teach a message type.** Show SpendVice where the amount and the shop are in a message it did not recognise. Message types you've taught are listed under **Settings**. A shared or restored "Not a purchase" message type is only accepted if it looks for words of its own.
 - **Statement import.** A CSV export from your bank, read on the phone, reviewed before saving.
 - **Receipts and widget.** A notification per recorded purchase, and your totals on the home screen.
+- **Sync.** Under **Settings, Sync**: sign in with Google, choose a sync passphrase (at least 12 characters) on the first device and type it on the others. Purchases, trips, cash, goals, rules and settings follow; the choice of payment apps, notification access, the notification log, app lock, backup folder, receipts, widget and reminder switch stay with each device. Delete the copies with **Delete synced copies from Google Drive**; turning sync off on one device pauses it and leaves them, and what you change meanwhile is sent when you turn it on again. When you restore a backup on a synced device you choose: only this device, combine, or replace everywhere. Sync is for one person's own devices.
 - **Backup and export.** A backup file with everything, including the names used for splitting, saved by hand or daily to a folder you choose, optionally encrypted. CSV with the decimal mark and field separator of your language, dates as `yyyy-mm-dd`.
 
-SpendVice is an Android app only.
+SpendVice records payments on Android only; the web edition is for seeing, editing and adding purchases.
+
+## On a computer
+
+Open the address the web edition is published on (see [the owner's guide](store/google-sign-in-setup.md)) in a current browser. It is the same app, kept in that browser's storage.
+
+- **Works there:** seeing, editing and adding purchases, trips and splitting, cash, goals, insights and the year in review, CSV export, backup and restore through downloaded files, statement import, and sync with your phones (when signing in has been set up for the address).
+- **Phones only:** reading payment notifications and teaching message types, receipts, the home screen widget, the Quick Settings tile, renewal reminders, app lock and the backup folder.
+
+Without sync, what you type on the computer stays in that browser.
+
+**Apple Pay on an iPhone:** a Shortcut can open SpendVice with the shop and the amount filled in: [how to set it up](docs/apple-pay-shortcut.md) ([dansk](docs/da/apple-pay-shortcut.md)).
 
 ### Free and Pro
 
@@ -160,7 +179,9 @@ Pro cannot be bought yet. During early access everyone has all of it.
 
 ## Privacy and data
 
-SpendVice sends your purchases nowhere. Copies leave the phone only if you share them or choose a synced backup folder.
+SpendVice sends your purchases nowhere unless you turn on sync. Copies leave the phone only if you share them, choose a synced backup folder, or turn on sync to your own Google Drive, where they are encrypted.
+
+SpendVice has no server; when you turn sync on, encrypted copies are stored in your own Google Drive and only your passphrase can open them.
 
 See [Privacy and data](docs/PRIVACY.md).
 

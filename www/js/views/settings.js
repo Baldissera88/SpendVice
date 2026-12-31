@@ -11,6 +11,7 @@ import { inMonth, inTrip } from '../totals.js';
 import { applyFee } from '../ingest.js';
 import { toCsv, shareFile, clearExports } from '../export.js';
 import { clearAll, defaultState } from '../store.js';
+import { isWeb } from '../platform.js';
 import { appPicker, installedApps, restrictedHelp } from './common.js';
 import { editPurchase } from './edit.js';
 import { teachView, teachLink } from './teach.js';
@@ -18,6 +19,9 @@ import { importView } from './import.js';
 import { backupView, backupActions } from './backup.js';
 import { receiptsView } from './receipts.js';
 import { lockView } from './lock.js';
+import { syncView } from './sync.js';
+import { Sync } from '../sync/index.js';
+import { Account } from '../native/sync.js';
 import {
   disclosure, policyLink, privacyPage, hasConsent, giveConsent, withdrawConsent, consentDate,
 } from './setup.js';
@@ -158,7 +162,8 @@ function budgetCard(ctx) {
       field(t('settings.monthBudget', { currency: ctx.home() }), budget, t('settings.monthBudgetHint')),
       field(t('settings.fee'), fee, t('settings.feeHint')),
       h('button', { type: 'submit', class: 'btn primary' }, t('common.save'))),
-    h('label', { class: 'choice gap' }, alerts, h('span', {},
+    // A computer shows no budget alerts; the choice is the phones'.
+    isWeb() ? null : h('label', { class: 'choice gap' }, alerts, h('span', {},
       h('strong', {}, t('settings.alerts')), h('small', {}, t('settings.alertsHint')))),
   );
 }
@@ -243,7 +248,7 @@ const featureRow = (route, title) => h('a', { class: 'card link', href: `#settin
  * Removes everything the app holds: what the listener has stored, exported files still in
  * the cache, the database and what is in memory.
  */
-export async function wipe(ctx, { plugin = Spend, clearStore = clearAll, clearFiles = clearExports } = {}) {
+export async function wipe(ctx, { plugin = Spend, clearStore = clearAll, clearFiles = clearExports, stopSync = Sync.forget } = {}) {
   // Stop the reading, then let a running sync finish, so that nothing is written back afterwards.
   await plugin.setWatched({ packages: [] });
   // Nothing more is taken from the inbox: what is still there is cleared with it, or, if that
@@ -252,6 +257,8 @@ export async function wipe(ctx, { plugin = Spend, clearStore = clearAll, clearFi
   ctx.replacing = true;
   try {
     await ctx.sync();
+    // Off first: deleting here must not delete on the other devices.
+    await stopSync();
     const before = ctx.state;
     ctx.state = defaultState();
     try {
@@ -293,6 +300,7 @@ async function confirmAndWipe(ctx) {
     title: t('settings.deleteTitle'),
     text: t('settings.deleteText'),
     body: (close) => h('form', { onsubmit: (e) => { e.preventDefault(); if (matches()) close(true); } },
+      Sync.status().on || Sync.status().paused ? h('p', {}, t('sync.wipeNote')) : null,
       field(t('settings.deleteType', { word }), h('input', {
         type: 'text', name: 'confirm', autocomplete: 'off', autocapitalize: 'characters',
         oninput: (e) => {
@@ -306,6 +314,8 @@ async function confirmAndWipe(ctx) {
   if (ok !== true && !(ok === 'try' && matches())) return false;
   try {
     await wipe(ctx);
+    // The sign-in for sync goes too; the copies in Google Drive stay (views/sync.js deletes those).
+    await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
   } catch (error) {
     console.error(error);
     toast(t('settings.deleteFailed'));
@@ -327,22 +337,25 @@ export async function settings(ctx) {
   if (page === 'backup') return backupView(ctx);
   if (page === 'receipts') return receiptsView(ctx);
   if (page === 'lock') return lockView(ctx);
+  if (page === 'sync') return syncView(ctx);
   const { state } = ctx;
   const proText = isPro(state) ? proStatus(state) : t('pro.see');
+  // What only a phone can do is left out in the web edition (platform.js webRoute has its pages).
+  const phone = !isWeb();
   return h('div', {},
     h('h1', {}, t('settings.title')),
-    h('h2', { class: 'group' }, t('settings.groupRecording')),
-    accessCard(ctx),
-    await appsCard(ctx),
+    phone ? h('h2', { class: 'group' }, t('settings.groupRecording')) : null,
+    phone ? accessCard(ctx) : null,
+    phone ? await appsCard(ctx) : null,
     h('h2', { class: 'group' }, t('settings.groupMoney')),
     regionCard(ctx),
     budgetCard(ctx),
-    featureRow('receipts', t('receipt.title')),
-    h('a', { class: 'card link', href: '#pro' }, h('h2', {}, t('pro.title')), h('p', { class: 'muted small' }, proText)),
+    phone ? featureRow('receipts', t('receipt.title')) : null,
+    phone ? h('a', { class: 'card link', href: '#pro' }, h('h2', {}, t('pro.title')), h('p', { class: 'muted small' }, proText)) : null,
     h('h2', { class: 'group' }, t('settings.groupPurchases')),
-    earlierCard(ctx),
-    await logCard(ctx),
-    featureRow('teach', t('teach.title')),
+    phone ? earlierCard(ctx) : null,
+    phone ? await logCard(ctx) : null,
+    phone ? featureRow('teach', t('teach.title')) : null,
     featureRow('import', t('import.title')),
     exportCard(ctx),
     h('h2', { class: 'group' }, t('settings.groupApp')),
@@ -355,12 +368,14 @@ export async function settings(ctx) {
         }),
         h('span', {}, label)))),
     ),
-    featureRow('lock', t('lock.title')),
+    phone ? featureRow('lock', t('lock.title')) : null,
+    featureRow('sync', t('sync.title')),
     featureRow('backup', t('backup.title')),
     dataCard(ctx),
     h('footer', { class: 'muted small' },
       h('p', {}, `SpendVice ${ctx.version}`),
       h('p', {}, t('settings.rights')),
+      phone ? null : h('p', {}, policyLink()),
     ),
   );
 }

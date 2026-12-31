@@ -1,0 +1,15 @@
+/* Sync: the settings page, the first run's step and nothing else. */
+.sync-intro .welcome-line { margin-bottom: var(--s2); }
+.sync-warn { font-weight: 650; color: var(--warn); }
+.sync-form .field { margin-bottom: var(--s2); }
+.sync-form .sync-show { margin: 0 0 var(--s2); }
+.sync-form .sync-problem:empty, .sync-form .sync-busy:empty, .sync-getting:empty, .sync-result:empty { margin: 0; }
+.sync-account { margin: 0 0 var(--s3); overflow-wrap: anywhere; }
+.sync-last { overflow-wrap: anywhere; }
+.sync-trouble { border-color: var(--warn); }
+.sync-trouble[hidden], .sync-rename[hidden] { display: none; }
+.sync-devices { list-style: none; margin: 0 0 var(--s3); padding: 0; }
+.sync-devices li { padding: var(--s2) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.sync-devices li small { display: block; color: var(--muted); }
+.sync-page .btn, .sync-join .btn { white-space: normal; }
+.sync-page [aria-disabled="true"], .sync-join [aria-disabled="true"] { opacity: 0.6; cursor: default; }

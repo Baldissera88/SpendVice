@@ -129,6 +129,16 @@ function plain(v, maxText, depth = 4) {
 
 const source = (v) => (isObject(v) && str(v.pkg, 255) ? { pkg: str(v.pkg, 255), label: str(v.label, 100) || str(v.pkg, 255) } : null);
 
+const PRINT = /^[0-9a-f]{16}\.[0-9a-z]{1,10}$/;
+/** What a notification said, as ingest.js notes it; and the figure of a cash count. */
+const prints = (v) => {
+  const out = list(v, 40).filter((x) => typeof x === 'string' && PRINT.test(x));
+  return out.length ? { nf: out } : {};
+};
+const counted = (v) => (num(v) !== null && v >= 0 ? { counted: v } : {});
+/** A budget figure that could not be converted: {n: the figure, in: the currency it was typed in}. */
+const check = (v) => (isObject(v) && positive(v.n) && currency(v.in) ? { n: v.n, in: v.in } : null);
+
 function refundEntry(r) {
   if (!isObject(r) || !isId(r.id) || num(r.amount) === null) return null;
   const out = { id: r.id, amount: r.amount };
@@ -146,7 +156,7 @@ function refundEntry(r) {
   if (str(r.merchant)) out.merchant = str(r.merchant);
   if (Array.isArray(r.also)) out.also = list(r.also, 100).filter(isId);
   if (r.banked === true) out.banked = true;
-  return out;
+  return Object.assign(out, prints(r.nf));
 }
 
 // A taught format (rules.js checks the pattern itself before it is ever used).
@@ -224,6 +234,7 @@ function purchase(p) {
     ...(isId(p.rule) ? { rule: p.rule } : {}),
     ...(p.verified === true ? { verified: true } : {}),
     ...(p.paidWith === 'cash' ? { paidWith: 'cash' } : {}),
+    ...prints(p.nf), ...counted(p.counted),
   };
 }
 
@@ -240,6 +251,7 @@ function cashEntry(e) {
     ...(str(e.place) ? { place: str(e.place) } : {}),
     ...(str(e.pkg, 255) ? { pkg: str(e.pkg, 255) } : {}),
     ...(mergedFrom.length ? { mergedFrom } : {}),
+    ...prints(e.nf), ...counted(e.counted),
   };
 }
 
@@ -248,7 +260,7 @@ function goal(g) {
   if (!isId(g.id) || !positive(g.limit) || !date(g.from) || (kind === 'category' && !CATEGORIES.includes(g.category))) return null;
   return {
     id: g.id, kind, category: kind === 'total' ? null : g.category, period: 'month', limit: g.limit, from: g.from,
-    note: str(g.note, 200),
+    note: str(g.note, 200), ...(check(g.check) ? { check: check(g.check) } : {}),
   };
 }
 
@@ -274,6 +286,7 @@ function trip(x) {
     id: x.id, name: str(x.name, 100), from, to, budget: positive(x.budget),
     dailyBudget: positive(x.dailyBudget), currency: currency(x.currency),
     ...(x.settlements === undefined ? {} : { settlements }),
+    ...(check(x.check) ? { check: check(x.check) } : {}),
   };
 }
 
@@ -318,6 +331,7 @@ function settings(s) {
     watchedSetupDone: s.watchedSetupDone === true,
     receipts: s.receipts !== false,
     ...(s.widgetHide === true ? { widgetHide: true } : {}),
+    ...(check(s.budgetCheck) ? { budgetCheck: check(s.budgetCheck) } : {}),
     ...(Object.keys(travel).length ? { travelDismissed: travel } : {}),
     // Checked for shape only: a restore always puts this phone's own in their place.
     pro: typeof s.pro === 'boolean' ? s.pro : base.pro,
@@ -331,7 +345,7 @@ function settings(s) {
 }
 
 /** The state of a migrated backup, rebuilt from checked fields only. */
-function sanitize(s) {
+export function sanitize(s) {
   const objects = (v, max, clean) => list(v, max).filter(isObject).map(clean).filter(Boolean);
   const ids = new Set();
   const purchases = objects(s.purchases, 100_000, purchase).filter((p) => !ids.has(p.id) && ids.add(p.id));
@@ -485,7 +499,7 @@ function fromBase64(text, length) {
   return bytes;
 }
 
-async function deriveMaster(passphrase, salt, iterations) {
+export async function deriveMaster(passphrase, salt, iterations) {
   const base = await subtle().importKey('raw', utf8(String(passphrase).normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
   const bits = await subtle().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256);
   return subtle().importKey('raw', bits, 'HKDF', false, ['deriveKey']);

@@ -31,7 +31,7 @@ DU FÅR OCKSÅ
 • Applås med telefonens skärmlås och möjlighet att blockera skärmbilder
 
 INTEGRITET
-Dina köp sparas i din telefon. Appens egen kod anropar bara en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Ingen spårning, ingen reklam. Google Plays betalningsbibliotek, som används när du öppnar Pro-sidan, kan skicka egna diagnostikdata till Google. Filer lämnar telefonen när du delar dem, eller om en annan app synkroniserar den mapp för säkerhetskopior du valt.
+Dina köp sparas i din telefon. Appens egen kod anropar bara en valutakurstjänst (api.frankfurter.dev) med ett datum och en valutakod. Slår du på synkronisering (av som standard) sparas även krypterade kopior i din egen Google Drive, som bara din lösenfras kan öppna. Ingen spårning, ingen reklam. Google Plays betalningsbibliotek, som används när du öppnar Pro-sidan, kan skicka egna diagnostikdata till Google. Filer lämnar telefonen när du delar dem, eller om en annan app synkroniserar den mapp för säkerhetskopior du valt.
 
 VARFÖR NOTISÅTKOMST
 Androids notisåtkomst gäller alla notiser. SpendVice kontrollerar vilken app som skickat varje notis och läser bara innehållet från de appar du har valt. De senaste 100 av dem sparas i telefonen så att du kan se varför ett köp saknas. Du kan när som helst stänga av åtkomsten.
@@ -41,7 +41,7 @@ BRA ATT VETA
 • Banker formulerar notiser olika från land till land. Dem SpendVice inte känner igen visas i appen.
 • Omräknade belopp är uppskattningar om inte banken anger det dragna beloppet.
 • Vissa valutor saknar ECB-kurs. De beloppen skriver du in själv.
-• Endast för Android.
+• Android-app; synkade köp kan även användas på en dator i en webbläsare.
 
 GRATIS OCH PRO
 Gratis: automatisk loggning, omräkning, kategorier, en resa i taget, månadsbudget, kontantplånboken och snabbtillägg.

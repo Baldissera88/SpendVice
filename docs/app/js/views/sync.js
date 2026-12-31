@@ -1,0 +1,726 @@
+// Settings → Sync, the "I already use SpendVice" step of the first run, and the line on Home.
+//
+// A page is built once and then brought up to date in place: it keeps its own nodes through every
+// redraw of the app, so a half typed passphrase is never lost to a sync that runs by itself.
+
+import { h, toast, field, fieldError, clearFieldError, dialog, confirmDialog } from '../ui.js';
+import { t, tn, setLocale, locale, language } from '../i18n/index.js';
+import { backLink } from './common.js';
+import { onBoot } from '../hooks.js';
+import { Spend } from '../native.js';
+import { isNative } from '../native/fake.js';
+import { Sync } from '../sync/index.js';
+import { Account } from '../native/sync.js';
+
+// ---------- Pure ----------
+
+/** At least 12 characters or 4 words. */
+export function strongEnough(passphrase) {
+  const text = String(passphrase).trim();
+  return [...text].length >= 12 || text.split(/\s+/).filter(Boolean).length >= 4;
+}
+
+/** 'just now', '5 minutes ago', 'yesterday', in the app's language. */
+export function ago(at, now = Date.now()) {
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 45) return t('sync.justNow');
+  const format = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' });
+  if (seconds < 3600) return format.format(-Math.max(1, Math.round(seconds / 60)), 'minute');
+  if (seconds < 86_400) return format.format(-Math.round(seconds / 3600), 'hour');
+  return format.format(-Math.round(seconds / 86_400), 'day');
+}
+
+/** What Home has to say, or null: only what the person has to do something about. */
+export function homeProblem(status, failures = 0) {
+  if (!status?.on) return null;
+  if (status.error === 'signed-out' || status.signedIn === false) return 'signedOut';
+  if (status.error === 'wrong-passphrase' || status.hasKey === false) return 'passphrase';
+  return status.error && (status.failures ?? failures) >= 3 ? 'failing' : null;
+}
+
+const PROBLEMS = {
+  'signed-out': 'sync.err.signedOut', offline: 'sync.err.offline', quota: 'sync.err.quota',
+  'wrong-passphrase': 'sync.join.again', 'no-remote': 'sync.err.noRemote', failed: 'sync.err.failed',
+  damaged: 'sync.err.damaged', newer: 'sync.err.newer', 'remote-exists': 'sync.err.remoteExists',
+};
+export const problemText = (code) => t(PROBLEMS[code] ?? 'sync.err.failed');
+
+// ---------- What the engine says ----------
+
+let latest = null;
+let failures = 0;
+let wasBusy = false;
+let subscribed = false;
+let app = null;
+let homeShown = null;
+const listeners = new Set();
+
+function heard(status) {
+  if (!status) return;
+  // Counted here, for an engine that does not count the failed runs itself.
+  if (wasBusy && !status.busy) failures = status.error ? failures + 1 : 0;
+  else if (!status.busy && !status.error) failures = 0;
+  wasBusy = !!status.busy;
+  latest = status;
+  for (const listener of listeners) listener(status);
+  const problem = homeProblem(status, failures);
+  if (problem !== homeShown && document.body.dataset.route === 'home') app?.render();
+}
+
+function subscribe() {
+  if (subscribed) return;
+  subscribed = true;
+  Sync.onChange(heard);
+}
+
+/** The engine's status, once it has read what it keeps. */
+async function read() {
+  await Sync.load();
+  latest = Sync.status();
+  return latest;
+}
+
+/** Home shows this when sync needs the person, or null. */
+export function syncWarning(ctx, notice) {
+  app = ctx;
+  homeShown = homeProblem(latest, failures);
+  if (!homeShown) return null;
+  const text = { signedOut: t('sync.home.signedOut'), passphrase: t('sync.home.passphrase'), failing: t('sync.home.failing') }[homeShown];
+  const node = notice('warning', '#settings/sync', 'alert', t('sync.home.title'), text, t('sync.home.action'));
+  node.classList.add('sync-warning');
+  return node;
+}
+
+onBoot.push(async (ctx) => {
+  app = ctx;
+  subscribe();
+  heard(await read());
+  // A sign-in on the web that did not go through; one that did shows for itself.
+  const answer = await Account.returned();
+  if (answer?.error) toast(t('sync.signInFailed'));
+});
+
+// ---------- Small parts ----------
+
+const button = (key, label, cls, onclick) => h('button', { type: 'button', class: cls, 'data-key': `sync-${key}`, onclick }, label);
+
+/** A passphrase field or two, with one button that shows and hides what is typed. */
+function passphraseFields(create) {
+  const input = (name) => h('input', {
+    type: 'password', name, autocomplete: create ? 'new-password' : 'current-password',
+    autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false',
+  });
+  const first = input('syncPass');
+  const second = create ? input('syncPass2') : null;
+  const inputs = [first, second].filter(Boolean);
+  const show = button('show', t('sync.passShow'), 'btn quiet sync-show', () => {
+    const hidden = first.type === 'password';
+    for (const node of inputs) node.type = hidden ? 'text' : 'password';
+    show.textContent = hidden ? t('sync.passHide') : t('sync.passShow');
+  });
+  const hide = () => {
+    for (const node of inputs) {
+      node.value = '';
+      node.type = 'password';
+    }
+    show.textContent = t('sync.passShow');
+  };
+  const nodes = [
+    field(t('sync.passField'), first, create ? t('sync.passRule') : undefined),
+    second ? field(t('sync.passAgain'), second) : null,
+    show,
+  ];
+  return { first, second, nodes, clear: hide };
+}
+
+/**
+ * A form for the passphrase. `send(passphrase)` turns sync on; it may return a SyncError code
+ * that belongs under the field.
+ */
+function passphraseForm({ create, submit, send }) {
+  const fields = passphraseFields(create);
+  const problem = h('p', { class: 'danger-text sync-problem', role: 'alert' });
+  const busy = h('p', { class: 'muted small sync-busy', role: 'status' });
+  const go = h('button', { type: 'submit', class: 'btn primary big', 'data-key': 'sync-submit' }, submit);
+  let working = false;
+  const form = h('form', {
+    class: 'sync-form', novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (working) return;
+      const { first, second } = fields;
+      for (const node of [first, second]) if (node) clearFieldError(node);
+      problem.textContent = '';
+      if (!first.value) return fieldError(first, t('sync.passEmpty'));
+      if (create && !strongEnough(first.value)) return fieldError(first, t('sync.passShort'));
+      if (create && first.value !== second.value) return fieldError(second, t('sync.passDiffer'));
+      working = true;
+      go.setAttribute('aria-disabled', 'true');
+      busy.textContent = t('sync.working');
+      try {
+        await send(first.value);
+        fields.clear();
+      } catch (error) {
+        if (error?.code === 'wrong-passphrase') fieldError(first, t('sync.wrong'));
+        else problem.textContent = problemText(error?.code);
+      } finally {
+        working = false;
+        go.removeAttribute('aria-disabled');
+        busy.textContent = '';
+      }
+      return undefined;
+    },
+  }, fields.nodes, problem, busy, go);
+  return { form, clear: fields.clear, problem };
+}
+
+// ---------- The settings page ----------
+
+let page = null;
+
+function dispose() {
+  if (!page) return;
+  clearInterval(page.timer);
+  listeners.delete(page.listener);
+  page.clear?.();
+  page = null;
+}
+
+globalThis.window?.addEventListener?.('hashchange', () => {
+  if (location.hash !== '#settings/sync') dispose();
+});
+
+function unavailable() {
+  return h('section', { class: 'card' },
+    h('p', {}, isNative ? t('sync.unavailable.phone') : t('sync.unavailable.web')));
+}
+
+/** Runs a sign-in; true when it went through. What went wrong is put in `problem`. */
+async function signIn(button_, problem) {
+  if (button_.getAttribute('aria-disabled')) return false;
+  button_.setAttribute('aria-disabled', 'true');
+  const label = button_.textContent;
+  button_.textContent = t('sync.signingIn');
+  if (problem) problem.textContent = '';
+  try {
+    await Account.signIn();
+    return true;
+  } catch (error) {
+    const text = error?.code === 'offline' ? problemText('offline')
+      : error?.reason === 'setup' ? t('sync.err.setup') : t('sync.signInFailed');
+    if (problem) problem.textContent = text;
+    else toast(text);
+    return false;
+  } finally {
+    button_.removeAttribute('aria-disabled');
+    button_.textContent = label;
+  }
+}
+
+// A sign-in on the web leaves the page and comes back: where the person was is noted here.
+const RETURN = 'spendvice-sync-return';
+const note = (value) => { try { sessionStorage.setItem(RETURN, value); } catch { /* not kept */ } };
+const noted = () => { try { return sessionStorage.getItem(RETURN); } catch { return null; } };
+const forget = () => { try { sessionStorage.removeItem(RETURN); } catch { /* not kept */ } };
+
+function offContent(p) {
+  const problem = h('p', { class: 'danger-text', role: 'alert' });
+  const go = button('signin', t('sync.signIn'), 'btn primary big', async () => {
+    // On the web the page leaves for Google here, and comes back to this address.
+    const ok = await signIn(go, problem);
+    if (ok) await p.update(true);
+  });
+  return [
+    h('section', { class: 'slip sync-intro' },
+      h('p', { class: 'welcome-line' }, t('sync.what')),
+      h('p', {}, t('sync.where'))),
+    go,
+    problem,
+  ];
+}
+
+async function signOut(p) {
+  try {
+    await Account.signOut({ revoke: false });
+  } catch (error) {
+    console.warn('sign-out failed', error?.name);
+    toast(problemText(error?.code));
+  }
+  await p.update(true);
+}
+
+/** Which form is needed: 'create' when no copies exist, 'join' when they do, else an error code. */
+async function probe() {
+  try {
+    return (await Sync.exists()).remote ? 'join' : 'create';
+  } catch (error) {
+    return error?.code ?? 'failed';
+  }
+}
+
+/** A run whose news is in the app: one that had to wait for an open sheet is waited for. */
+async function syncFully(ctx) {
+  let done = await Sync.now(ctx);
+  while (done?.deferred) done = await Sync.applied() ?? await Sync.now(ctx);
+  return done;
+}
+
+async function started(p) {
+  p.kind = null;
+  p.lastError = null;
+  p.result = '';
+  // The first copy goes up, or the others come down, at once.
+  syncFully(p.ctx).then((done) => { p.result = resultText(done); }, (error) => { p.lastError = error?.code ?? 'failed'; })
+    .finally(() => p.update());
+  await p.update(true);
+}
+
+function keyContent(p, status, account) {
+  const who = h('p', { class: 'muted small' }, account?.email ? t('sync.signedInAs', { email: account.email }) : t('sync.signedIn'));
+  const out = status.on
+    ? button('turnoff', t('sync.off'), 'btn quiet big gap', () => turnOff(p))
+    : button('signout', t('sync.signOut'), 'btn quiet big gap', () => signOut(p));
+
+  if (p.kind !== 'create' && p.kind !== 'join') {
+    // The copies could not be looked for.
+    const retry = button('retry', p.kind === 'signed-out' ? t('sync.signInAgain') : t('sync.retry'), 'btn primary big', async () => {
+      if (p.kind === 'signed-out' && !await signIn(retry)) return;
+      p.kind = null;
+      await p.update(true);
+    });
+    return [h('section', { class: 'card sync-trouble' }, h('p', { role: 'alert' }, problemText(p.kind))), who, retry, out];
+  }
+
+  const create = p.kind === 'create';
+  const form = passphraseForm({
+    create,
+    submit: create ? t('sync.create.start') : t('sync.join.start'),
+    send: async (passphrase) => {
+      try {
+        await Sync.start({ passphrase, create });
+      } catch (error) {
+        // Somebody else was quicker, or the copies are gone: the other form is the right one.
+        const other = create ? error?.code === 'remote-exists' && 'join' : error?.code === 'no-remote' && 'create';
+        if (!other) throw error;
+        p.kind = other;
+        await p.update(true);
+        return;
+      }
+      await started(p);
+    },
+  });
+  p.clear = form.clear;
+  const text = create ? t('sync.create.text') : status.on ? t('sync.join.again') : t('sync.join.text');
+  return [
+    h('section', { class: 'card' },
+      h('h2', {}, create ? t('sync.create.title') : t('sync.join.title')),
+      h('p', {}, text),
+      create ? h('p', { class: 'sync-warn' }, t('sync.create.warning')) : null,
+      form.form),
+    who,
+    out,
+  ];
+}
+
+function resultText(done) {
+  const changed = typeof done?.changed === 'number' ? done.changed : done?.changed ? done.pulled || 1 : 0;
+  return changed ? tn('sync.changes', changed) : t('sync.upToDate');
+}
+
+async function syncNow(p) {
+  if (p.running) return;
+  p.running = true;
+  p.result = t('sync.syncing');
+  p.lastError = null;
+  await p.update();
+  try {
+    p.result = resultText(await syncFully(p.ctx));
+  } catch (error) {
+    p.result = '';
+    p.lastError = error?.code ?? 'failed';
+  } finally {
+    p.running = false;
+    await p.update();
+  }
+}
+
+async function turnOff(p) {
+  if (!await confirmDialog(t('sync.offTitle'), t('sync.offText'), t('sync.offYes'))) return;
+  try {
+    await Sync.stop({ removeRemote: false });
+  } catch (error) {
+    console.warn('turning sync off failed', error?.name);
+    toast(t('sync.offFailed'));
+    return;
+  }
+  await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
+  p.kind = null;
+  p.lastError = null;
+  failures = 0;
+  toast(t('sync.offDone'));
+  await p.update(true);
+}
+
+async function deleteCopies(p) {
+  const word = t('settings.deleteWord');
+  let typed = '';
+  const matches = () => typed.toLocaleUpperCase() === word.toLocaleUpperCase();
+  const ok = await dialog({
+    title: t('sync.deleteTitle'),
+    text: t('sync.deleteText'),
+    body: (close) => h('form', { onsubmit: (e) => { e.preventDefault(); if (matches()) close('try'); } },
+      field(t('settings.deleteType', { word }), h('input', {
+        type: 'text', name: 'confirm', autocomplete: 'off', autocapitalize: 'characters',
+        oninput: (e) => {
+          typed = e.target.value.trim();
+          e.target.closest('dialog').querySelector('.btn.danger').disabled = !matches();
+        },
+      }))),
+    onOpen: (node) => { node.querySelector('.btn.danger').disabled = true; },
+    actions: [{ label: t('sync.deleteYes'), value: 'try', kind: 'danger' }, { label: t('common.cancel'), value: false }],
+  });
+  if (ok !== 'try' || !matches()) return;
+  try {
+    await Sync.stop({ removeRemote: true });
+  } catch (error) {
+    console.warn('deleting the copies failed', error?.name);
+    toast(error?.code === 'offline' || error?.code === 'signed-out' ? problemText(error.code) : t('sync.deleteFailed'));
+    await p.update();
+    return;
+  }
+  await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
+  p.kind = null;
+  p.lastError = null;
+  failures = 0;
+  toast(t('sync.deleteDone'));
+  await p.update(true);
+}
+
+/** Off on this device without touching Drive: the copies are already gone. */
+async function forgetSync(p) {
+  await Sync.forget();
+  await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
+  p.kind = null;
+  p.lastError = null;
+  failures = 0;
+  toast(t('sync.offDone'));
+  await p.update(true);
+}
+
+/** The page while sync is on: built once, then `patch` puts the news in. */
+function onContent(p) {
+  const state = h('p', { class: 'state on', role: 'status' });
+  const who = h('p', { class: 'sync-account' });
+  const last = h('h2', { class: 'sync-last' });
+  const result = h('p', { class: 'muted small sync-result', role: 'status' });
+  const now = button('now', t('sync.now'), 'btn primary big', () => syncNow(p));
+
+  const problemLine = h('p', { role: 'alert' });
+  let problemCode = null;
+  const act = button('fix', '', 'btn primary big', async () => {
+    // The copies are gone: there is nothing left to ask about, or to reach.
+    if (problemCode === 'no-remote') return forgetSync(p);
+    if (problemCode === 'signed-out' && !await signIn(act)) return undefined;
+    return syncNow(p);
+  });
+  const problem = h('section', { class: 'card sync-trouble' }, problemLine, act);
+
+  const list = h('ul', { class: 'sync-devices' });
+  const name = h('input', { type: 'text', name: 'deviceName', autocomplete: 'off', maxlength: '40', enterkeyhint: 'done' });
+  let ownName = null;
+  const rename = h('form', {
+    class: 'sync-rename', novalidate: true,
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const value = name.value.trim();
+      if (!value) return fieldError(name, t('sync.nameEmpty'));
+      try {
+        await Sync.rename(value);
+        toast(t('sync.renamed'));
+      } catch (error) {
+        console.warn('rename failed', error?.name);
+        toast(problemText(error?.code));
+      }
+      return p.update();
+    },
+  }, field(t('sync.deviceName'), name), h('button', { type: 'submit', class: 'btn', 'data-key': 'sync-rename' }, t('sync.rename')));
+
+  const nodes = [
+    h('section', { class: 'card sync-status' }, state, last, who, now, result),
+    problem,
+    h('section', { class: 'card' }, h('h2', {}, t('sync.devices')), list, rename),
+    h('section', { class: 'card' },
+      h('p', { class: 'muted small' }, t('sync.offHint')),
+      button('turnoff', t('sync.off'), 'btn', () => turnOff(p))),
+    h('section', { class: 'card' },
+      h('p', { class: 'muted small' }, t('sync.deleteHint')),
+      button('delete', t('sync.delete'), 'btn danger', () => deleteCopies(p))),
+  ];
+
+  const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const patch = (status, account) => {
+    problemCode = status.signedIn === false ? 'signed-out' : status.error ?? p.lastError;
+    state.className = `state ${problemCode ? 'bad' : 'on'}`;
+    set(state, problemCode ? t('sync.attention') : t('sync.on'));
+    const email = account?.email ?? (typeof status.account === 'string' ? status.account : status.account?.email);
+    set(who, email ? t('sync.signedInAs', { email }) : t('sync.signedIn'));
+    set(last, status.lastSync ? t('sync.lastSync', { when: ago(status.lastSync) }) : t('sync.never'));
+    now.setAttribute('aria-disabled', String(!!(status.busy || p.running)));
+    set(result, status.busy || p.running ? t('sync.syncing') : problemCode ? '' : p.result);
+    problem.hidden = !problemCode;
+    if (problemCode) {
+      set(problemLine, problemText(problemCode));
+      set(act, problemCode === 'signed-out' ? t('sync.signInAgain') : problemCode === 'no-remote' ? t('sync.off') : t('sync.retry'));
+    } else set(problemLine, '');
+
+    const devices = status.devices ?? [];
+    const rows = devices.map((d) => [d.name || t('sync.unnamed'), d.self ? t('sync.thisDevice') : d.seen ? t('sync.seen', { when: ago(d.seen) }) : '']);
+    if (list.dataset.rows !== JSON.stringify(rows)) {
+      list.dataset.rows = JSON.stringify(rows);
+      list.replaceChildren(...rows.map(([label, note_]) => h('li', {}, h('strong', {}, label), h('small', {}, note_))));
+    }
+    const self = devices.find((d) => d.self);
+    rename.hidden = !self;
+    // What is being typed stays; only a name changed elsewhere replaces it.
+    if (self && (ownName === null || name.value === ownName)) name.value = self.name ?? '';
+    ownName = self?.name ?? null;
+  };
+  return { nodes, patch };
+}
+
+function makePage() {
+  const body = h('div', { class: 'sync-body' });
+  const p = {
+    lang: language(), ctx: null, kind: null, drawn: null, patch: null, clear: null,
+    lastError: null, result: '', running: false, probing: false,
+  };
+  p.node = h('div', { class: 'sync-page' },
+    backLink('settings', t('settings.title')),
+    h('h1', {}, t('sync.title')),
+    body);
+
+  let turn = 0;
+  const draw = (key, make, focus) => {
+    if (p.drawn === key) return false;
+    const hadFocus = p.node.contains(document.activeElement);
+    p.clear?.();
+    p.clear = null;
+    p.patch = null;
+    p.drawn = key;
+    body.replaceChildren(...make().filter(Boolean));
+    // The control that was used is gone: the page's heading is the next best place.
+    if ((hadFocus || focus) && p.node.isConnected && !document.querySelector('dialog[open]')) {
+      const title = p.node.querySelector('h1');
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+    return true;
+  };
+
+  /** `focus`: the person just did something that changes what the page is. */
+  p.update = async (focus = false) => {
+    if (p.probing) return;
+    const mine = ++turn;
+    const status = await read();
+    const account = await Promise.resolve(Account.current()).catch(() => null);
+    const available = await Account.available();
+    // The engine's own note is from its last run; whether someone is signed in is asked now.
+    const signedIn = !!account;
+    if (mine !== turn) return;
+    if (!status.on && !available) draw('unavailable', () => [unavailable()], focus);
+    else if (!status.on && !signedIn) {
+      p.kind = null;
+      draw('off', () => offContent(p), focus);
+    } else if (!status.on || status.hasKey === false || status.error === 'wrong-passphrase') {
+      if (status.on) p.kind = 'join';
+      if (p.kind === null) {
+        draw('looking', () => [h('p', { role: 'status', class: 'muted' }, t('sync.looking'))], focus);
+        p.probing = true;
+        try {
+          p.kind = await probe();
+        } finally {
+          p.probing = false;
+        }
+        await p.update(focus);
+        return;
+      }
+      draw(`key/${p.kind}/${status.on}`, () => keyContent(p, status, account), focus);
+    } else {
+      p.kind = null;
+      if (p.drawn !== 'on') {
+        const made = onContent(p);
+        draw('on', () => made.nodes, focus);
+        p.patch = made.patch;
+      }
+      p.patch(status, account);
+    }
+  };
+  p.listener = () => { p.update().catch((error) => console.error(error)); };
+  listeners.add(p.listener);
+  p.timer = setInterval(() => { if (p.node.isConnected) p.listener(); }, 20_000);
+  return p;
+}
+
+export async function syncView(ctx) {
+  app = ctx;
+  subscribe();
+  if (page && page.lang !== language()) dispose();
+  page ??= makePage();
+  page.ctx = ctx;
+  await page.update();
+  return page.node;
+}
+
+// ---------- The first run ----------
+
+let joining = null;
+
+/** Whether the first run can offer to fetch what another device has. */
+export async function canJoin() {
+  return Account.available();
+}
+
+export function joinLink(ctx) {
+  return button('join', t('sync.first.link'), 'btn quiet big gap sync-join-link', () => {
+    ctx.setupStep = 'join';
+    ctx.render();
+  });
+}
+
+/** True when a sign-in on the web has just come back to the first run. */
+export function returningToJoin() {
+  if (noted() !== 'setup') return false;
+  forget();
+  return true;
+}
+
+function makeJoin(ctx) {
+  const body = h('div', {});
+  const j = { lang: language(), ctx, signedIn: false };
+
+  const leave = async (step) => {
+    joining = null;
+    j.clear?.();
+    ctx.setupStep = step;
+    await ctx.render();
+  };
+  const cancel = async () => {
+    if (j.busy) return;
+    if (j.signedIn) await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
+    await leave(1);
+  };
+  const back = button('back', t('common.back'), 'btn quiet big gap', cancel);
+  const show = (...nodes) => body.replaceChildren(...nodes.flat().filter(Boolean));
+
+  const askSignIn = (text) => {
+    const problem = h('p', { class: 'danger-text', role: 'alert' }, text);
+    const go = button('signin', t('sync.signIn'), 'btn primary big', async () => {
+      note('setup');
+      const ok = await signIn(go, problem);
+      forget();
+      if (!ok) return;
+      j.signedIn = true;
+      await askPassphrase();
+    });
+    show(h('p', {}, t('sync.first.text')), go, problem);
+  };
+
+  const otherAccount = async () => {
+    await Account.signOut({ revoke: false }).catch(() => {});
+    j.signedIn = false;
+    askSignIn('');
+  };
+
+  const noCopies = () => {
+    show(h('section', { class: 'card sync-trouble' }, h('p', { role: 'alert' }, t('sync.first.none'))),
+      button('other', t('sync.first.other'), 'btn primary big', otherAccount));
+    body.querySelector('button').focus();
+  };
+
+  /** Turns sync on and fetches everything. A failure leaves this device as it was. */
+  const fetchAll = async (passphrase, status) => {
+    await Sync.start({ passphrase, create: false });
+    j.busy = true;
+    back.setAttribute('aria-disabled', 'true');
+    status.textContent = t('sync.first.getting');
+    const wasSetUp = ctx.state.settings.watchedSetupDone;
+    try {
+      await syncFully(ctx);
+      const after = await read();
+      if (!after.lastSync || after.error) throw Object.assign(new Error('not fetched'), { code: after.error ?? 'failed' });
+    } catch (error) {
+      await Sync.stop({ removeRemote: false }).catch(() => {});
+      throw error;
+    } finally {
+      j.busy = false;
+      back.removeAttribute('aria-disabled');
+      status.textContent = '';
+    }
+    // This phone still has to be set up, whatever came with the data.
+    ctx.state.settings.watchedSetupDone = wasSetUp;
+    await ctx.save();
+    setLocale(ctx.state.settings.language);
+    ctx.applyTheme();
+    await Spend.setHome({ currency: ctx.home() });
+    toast(t('sync.first.done'));
+    await leave(2);
+  };
+
+  const askPassphrase = async () => {
+    const account = await Promise.resolve(Account.current()).catch(() => null);
+    // Asking for a passphrase is no use when there is nothing to open. A failure to look is met
+    // again, and said, when the passphrase is sent.
+    show(h('p', { role: 'status', class: 'muted' }, t('sync.looking')));
+    try {
+      if (!(await Sync.exists()).remote) return noCopies();
+    } catch (error) {
+      if (error?.code === 'signed-out') {
+        j.signedIn = false;
+        return askSignIn(problemText('signed-out'));
+      }
+    }
+    const getting = h('p', { class: 'sync-getting', role: 'status' });
+    const form = passphraseForm({
+      create: false,
+      submit: t('sync.join.start'),
+      send: async (passphrase) => {
+        try {
+          await fetchAll(passphrase, getting);
+        } catch (error) {
+          if (error?.code === 'no-remote') return noCopies();
+          if (error?.code === 'wrong-passphrase') throw error;
+          if (error?.code === 'signed-out') {
+            j.signedIn = false;
+            return askSignIn(problemText('signed-out'));
+          }
+          form.problem.textContent = `${problemText(error?.code)} ${t('sync.first.unchanged')}`;
+        }
+        return undefined;
+      },
+    });
+    j.clear = form.clear;
+    show(
+      h('p', { class: 'muted small' }, account?.email ? t('sync.signedInAs', { email: account.email }) : t('sync.signedIn')),
+      h('p', {}, t('sync.first.passText')),
+      form.form,
+      getting,
+      button('other', t('sync.first.other'), 'btn quiet', otherAccount));
+    form.form.querySelector('input').focus();
+    return undefined;
+  };
+
+  j.node = h('div', { class: 'onboarding sync-join' }, h('h1', {}, t('sync.first.title')), body, back);
+  Promise.resolve(Account.current()).catch(() => null).then((account) => {
+    if (!account) return askSignIn('');
+    j.signedIn = true;
+    return askPassphrase();
+  });
+  return j;
+}
+
+/** The first run's own screen for someone who has SpendVice elsewhere. */
+export async function joinView(ctx) {
+  subscribe();
+  if (!joining || joining.lang !== language()) joining = makeJoin(ctx);
+  return joining.node;
+}

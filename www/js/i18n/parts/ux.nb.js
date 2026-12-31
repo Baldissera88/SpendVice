@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice sender ikke kjøpene dine noe sted.',
+  'ux.promise': 'SpendVice sender ikke kjøpene dine noe sted, med mindre du slår på synkronisering, som lagrer krypterte kopier i din egen Google Disk.',
   'ux.continueManual': 'Fortsett uten automatisk registrering',
   'ux.nameLimit': 'Et navn kan ha høyst {max} tegn.',
   'ux.goal.hasBudget': 'Månedsbudsjettet ditt er allerede grensen for alt.',

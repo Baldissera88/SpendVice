@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice 不会把你的消费记录发送到任何地方。',
+  'ux.promise': 'SpendVice 不会把你的消费记录发送到任何地方，除非你开启同步，这时加密副本会保存在你自己的 Google 云端硬盘中。',
   'ux.continueManual': '不启用自动记账，继续',
   'ux.nameLimit': '名称最多 {max} 个字符。',
   'ux.goal.hasBudget': '每月预算已经限制了全部支出。',

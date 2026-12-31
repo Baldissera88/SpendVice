@@ -1,0 +1,17 @@
+export default {
+  'widget.title': 'Home screen widget',
+  'widget.intro': 'Today’s and this month’s spending on your home screen. During a trip it also shows what is left for today.',
+  'widget.hide': 'Hide amounts on the widget',
+  'widget.hideHint': 'The widget then shows •••• instead of numbers.',
+  'widget.howTitle': 'How to add it',
+  'widget.how1': 'Touch and hold an empty spot on the home screen.',
+  'widget.how2': 'Choose Widgets and find SpendVice.',
+  'widget.how3': 'Drag the small (2×1) or the large (4×2) widget to the home screen.',
+  'widget.how4': 'You can resize it afterwards by touching and holding it.',
+  'widget.privacy': 'Anyone who can see your home screen can see what the widget shows. Turn on “Hide amounts” if that matters to you.',
+  'widget.today': 'Today',
+  'widget.month': 'This month',
+  'widget.left': 'Left today',
+  'widget.over': 'Over today',
+  'widget.hidden': 'amount hidden',
+};

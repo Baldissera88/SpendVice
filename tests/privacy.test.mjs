@@ -69,7 +69,10 @@ test('delete all data empties the phone, the cache, the database and the memory'
   await fillPhone();
   assert.ok(kv.size && window.__spendFake.data().raw.length && window.__spendFake.data().inbox.length);
   let cache = false;
-  await wipe(ctx, { clearFiles: async () => { cache = true; } });
+  let syncOff = false;
+  // Sync has its own storage, which this stand-in browser does not have (tests/sync-engine.test.mjs).
+  await wipe(ctx, { clearFiles: async () => { cache = true; }, stopSync: async () => { syncOff = true; } });
+  assert.ok(syncOff, 'sync is turned off before the data goes');
   const phone = window.__spendFake.data();
   assert.deepEqual([phone.watched, phone.inbox, phone.raw, phone.budget, phone.home], [[], [], [], null, null]);
   assert.equal(phone.access, true, 'Android owns the access switch');
@@ -92,8 +95,8 @@ test('a running sync is finished before the data is removed, and a failing phone
     setWatched: async () => { order.push('stop'); },
     clearAll: async () => { order.push('native'); throw new Error('no'); },
   };
-  await assert.rejects(wipe(ctx, { plugin }));
-  assert.deepEqual(order, ['stop', 'sync', 'native']);
+  await assert.rejects(wipe(ctx, { plugin, stopSync: async () => { order.push('sync off'); } }));
+  assert.deepEqual(order, ['stop', 'sync', 'sync off', 'native']);
   assert.equal(ctx.state, before);
   assert.equal(kv.size, 1);
   kv.clear();

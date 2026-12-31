@@ -1,7 +1,7 @@
-// The Spend plugin on the phone. In a plain browser a stand-in keeps its data in
-// localStorage, and window.__spendFake lets the browser test post notifications.
+// The Spend plugin on the phone. Under the tests a stand-in keeps its data in localStorage, and
+// window.__spendFake lets the browser test post notifications. A real browser reads nothing.
 
-import { isNative, FAKE_PREFIX } from './native/fake.js';
+import { isNative, isTest, FAKE_PREFIX } from './native/fake.js';
 
 export { isNative };
 
@@ -89,4 +89,24 @@ function fakePlugin() {
   };
 }
 
-export const Spend = isNative ? window.Capacitor.Plugins.Spend : fakePlugin();
+// A computer: there are no notifications to read.
+const absent = () => ({
+  status: async () => ({ access: false, alerts: false }),
+  openAccessSettings: async () => {},
+  openAppSettings: async () => {},
+  requestAlerts: async () => ({ alerts: false }),
+  listApps: async () => ({ apps: [] }),
+  getWatched: async () => ({ packages: [] }),
+  setWatched: async () => {},
+  drain: async () => ({ items: [] }),
+  ack: async () => {},
+  scan: async () => ({ connected: false, found: 0 }),
+  rawLog: async () => ({ items: [] }),
+  clearRawLog: async () => {},
+  clearAll: async () => {},
+  setBudget: async () => {},
+  setHome: async () => {},
+  addListener: () => {},
+});
+
+export const Spend = isNative ? window.Capacitor.Plugins.Spend : isTest ? fakePlugin() : absent();

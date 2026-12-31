@@ -1,0 +1,21 @@
+/* For unsupported.html. No custom properties or newer layout: it is read by old WebViews. */
+body {
+  margin: 0;
+  padding: 48px 24px;
+  padding-top: calc(48px + env(safe-area-inset-top));
+  background: #f4f3ee;
+  color: #14201d;
+  font-family: sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+.brand { margin: 0 0 24px; color: #0f6553; font-weight: bold; }
+h1 { margin: 0 0 16px; font-size: 24px; line-height: 1.25; }
+p { margin: 0 0 16px; }
+a { display: inline-block; padding: 12px 0; color: #0f6553; font-weight: bold; }
+
+@media (prefers-color-scheme: dark) {
+  body { background: #0c1513; color: #eef2ee; }
+  .brand, a { color: #7fe3c5; }
+}

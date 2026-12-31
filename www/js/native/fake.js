@@ -1,7 +1,10 @@
-// Shared by the plugin wrappers: whether the app runs on a phone, and the storage of the
-// browser stand-ins.
+// Shared by the plugin wrappers: whether the app runs on a phone or under the tests, and the
+// storage of the tests' stand-ins. In a real browser a wrapper answers "not available here".
 
-export const isNative = !!globalThis.window?.Capacitor?.isNativePlatform?.();
+import { isNative as native, isTest as test } from '../platform.js';
+
+export const isNative = native();
+export const isTest = test();
 
 // Spend.clearAll() in the stand-in removes every key with this prefix.
 export const FAKE_PREFIX = 'spendvice-fake';

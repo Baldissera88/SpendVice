@@ -7,7 +7,7 @@ export default {
   'split.noTrips': 'Lege zuerst eine Reise an, dann kannst du hier ihre Kosten aufteilen.',
   'split.you': 'Du',
   'split.people': 'Wer ist dabei?',
-  'split.peopleEmpty': 'Füge die Personen hinzu, mit denen du Kosten aufteilst. SpendVice sendet ihre Namen nirgendwohin.',
+  'split.peopleEmpty': 'Füge die Personen hinzu, mit denen du Kosten aufteilst. Ihre Namen bleiben auf diesem Gerät, außer du schaltest die Synchronisierung ein, die sie verschlüsselt in deinem eigenen Google Drive speichert.',
   'split.personName': 'Name',
   'split.add': 'Hinzufügen',
   'split.addPerson': 'Person hinzufügen',

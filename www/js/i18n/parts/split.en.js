@@ -7,7 +7,7 @@ export default {
   'split.noTrips': 'Create a trip first, then split its costs here.',
   'split.you': 'You',
   'split.people': 'Who is with you?',
-  'split.peopleEmpty': 'Add the people you share costs with. SpendVice sends their names nowhere.',
+  'split.peopleEmpty': 'Add the people you share costs with. Their names stay on this device, unless you turn on sync, which stores them encrypted in your own Google Drive.',
   'split.personName': 'Name of a companion',
   'split.add': 'Add',
   'split.addPerson': 'Add a companion',

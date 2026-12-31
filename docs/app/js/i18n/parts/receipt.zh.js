@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': '记账回执与小组件',
+  'receipt.heading': '记账回执',
+  'receipt.intro': '每记录一笔消费就发一条静默通知，让你马上知道已记上。',
+  'receipt.toggle': '每笔消费显示回执',
+  'receipt.toggleHint': '点按回执可打开该消费，或用通知上的按钮选择类别。',
+  'receipt.stateOn': '回执已开启',
+  'receipt.stateOff': '回执已关闭',
+  'receipt.stateNoPermission': 'Android不允许SpendVice发送通知',
+  'receipt.stateChannel': '回执通知已在Android中关闭',
+  'receipt.stillBlocked': 'Android仍在阻止通知。请打开应用设置并允许通知。',
+  'receipt.allow': '允许通知',
+  'receipt.openSettings': '打开应用设置',
+  'receipt.privacy': '回执会显示金额和商家。除非手机设置为在锁屏上隐藏敏感通知内容，否则在锁屏上即可看到。',
+  'receipt.channel': '记账回执',
+  'receipt.text': '已记录：{amount} · {shop}',
+  'receipt.textNoShop': '已记录：{amount}',
+};

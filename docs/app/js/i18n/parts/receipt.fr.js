@@ -1,0 +1,18 @@
+export default {
+  'receipt.title': 'Reçus et widget',
+  'receipt.heading': 'Reçus d’achat',
+  'receipt.intro': 'Une notification discrète à chaque achat enregistré, pour voir tout de suite qu’il a été pris en compte.',
+  'receipt.toggle': 'Afficher un reçu pour chaque achat',
+  'receipt.toggleHint': 'Touchez-le pour ouvrir l’achat, ou choisissez une catégorie avec ses boutons.',
+  'receipt.stateOn': 'Les reçus sont activés',
+  'receipt.stateOff': 'Les reçus sont désactivés',
+  'receipt.stateNoPermission': 'Android n’autorise pas les notifications de SpendVice',
+  'receipt.stateChannel': 'Les notifications de reçus sont désactivées dans Android',
+  'receipt.stillBlocked': 'Android bloque toujours les notifications. Ouvrez les paramètres de l’appli et autorisez-les.',
+  'receipt.allow': 'Autoriser les notifications',
+  'receipt.openSettings': 'Ouvrir les paramètres de l’appli',
+  'receipt.privacy': 'Un reçu affiche le montant et le commerçant. Il est lisible sur l’écran de verrouillage, sauf si votre téléphone y masque le contenu sensible des notifications.',
+  'receipt.channel': 'Reçus d’achat',
+  'receipt.text': 'Enregistré : {amount} · {shop}',
+  'receipt.textNoShop': 'Enregistré : {amount}',
+};

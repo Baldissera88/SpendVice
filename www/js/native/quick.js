@@ -1,7 +1,7 @@
 // The SpendQuick plugin on the phone (the tile and the launcher shortcuts), and its stand-in in
 // a plain browser.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 function fakePlugin() {
   const store = fakeStore('quick', { link: null, keyboard: 0 });
@@ -23,4 +23,11 @@ function fakePlugin() {
   };
 }
 
-export const Quick = isNative ? window.Capacitor.Plugins.SpendQuick : fakePlugin();
+// A computer: no tile, no launcher shortcuts and no keyboard to bring up.
+const absent = () => ({
+  takeLink: async () => ({}),
+  showKeyboard: async () => {},
+  addListener: () => {},
+});
+
+export const Quick = isNative ? window.Capacitor.Plugins.SpendQuick : isTest ? fakePlugin() : absent();

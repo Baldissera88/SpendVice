@@ -8,7 +8,7 @@
 // cached()                       -> { confirmedAt }   when Play last confirmed a purchase, or 0
 // event 'purchasesUpdated'       -> { code, purchases }
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 // What belongs to Google Play survives "delete all data", so it is kept under another prefix.
 const PLAY_KEY = 'spendvice-play-billing';
@@ -83,4 +83,16 @@ function fakePlugin() {
   };
 }
 
-export const Billing = isNative ? window.Capacitor.Plugins.SpendBilling : fakePlugin();
+// A computer: nothing is sold here.
+const absent = () => ({
+  testConfig: () => ({}),
+  connect: async () => ({ available: false }),
+  product: async () => ({ available: false }),
+  purchases: async () => ({ available: false, ok: false, purchases: [] }),
+  buy: async () => ({ code: 'unavailable' }),
+  acknowledge: async () => ({ ok: false }),
+  cached: async () => ({ confirmedAt: 0 }),
+  addListener: () => {},
+});
+
+export const Billing = isNative ? window.Capacitor.Plugins.SpendBilling : isTest ? fakePlugin() : absent();

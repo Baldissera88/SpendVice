@@ -31,21 +31,21 @@ La semaine comparée aux précédentes : plus gros achat, grandes catégories et
 • Verrouillage de l’application par celui de l’écran, et blocage des captures en option
 
 CONFIDENTIALITÉ
-Vos achats sont enregistrés sur votre téléphone. Le code de l'application n'interroge que un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Ni mesure d'audience ni publicité. La bibliothèque de facturation de Google Play, utilisée à l'ouverture de la page Pro, peut envoyer à Google ses propres données de diagnostic. Les fichiers quittent le téléphone quand vous les partagez, ou si une autre application synchronise le dossier de sauvegarde choisi.
+Vos achats sont enregistrés sur votre téléphone. Le code de l'application n'interroge qu'un service de taux de change (api.frankfurter.dev), avec une date et un code de devise. Avec la synchronisation (désactivée par défaut), des copies chiffrées vont aussi dans votre Google Drive ; seule votre phrase secrète les ouvre. Ni mesure d'audience ni publicité. La facturation Google Play (page Pro) peut envoyer des diagnostics à Google. Vos fichiers sortent si vous les partagez ou si une appli synchronise le dossier de sauvegarde.
 
 POURQUOI L'ACCÈS AUX NOTIFICATIONS
-Sous Android, cet accès couvre tout. SpendVice vérifie quelle application a envoyé chacune et ne lit le contenu que pour celles que vous avez choisies. Les 100 dernières d'entre elles restent sur le téléphone, pour comprendre pourquoi un achat manque. Vous pouvez retirer l'accès à tout moment.
+Sous Android, cet accès couvre tout. SpendVice vérifie quelle application a envoyé chacune et ne lit le contenu que pour celles que vous avez choisies. Les 100 dernières restent sur le téléphone, pour voir pourquoi un achat manque. Vous pouvez retirer l'accès à tout moment.
 
 BON À SAVOIR
 • Seuls les achats qui déclenchent une notification sont enregistrés. Ajoutez vous-même les espèces et les paiements sans notification.
-• Les banques rédigent leurs notifications différemment selon les pays. Celles qui ne sont pas reconnues apparaissent dans l'application.
+• Chaque banque a sa formulation. Les messages non reconnus sont listés dans l'application.
 • Les montants convertis sont des estimations, sauf si la banque indique le montant débité.
 • Certaines devises n'ont pas de taux BCE : saisissez ces montants.
-• Android uniquement.
+• Appli Android ; achats synchronisés aussi sur ordinateur (navigateur).
 
 GRATUIT ET PRO
 Gratuit : saisie automatique, conversion, catégories, un voyage à la fois, budget mensuel, espèces et ajout rapide.
 Pro : voyages illimités, partage, abonnements, bilan hebdomadaire, export CSV, alertes de budget, import de relevés, widget, rappels de renouvellement, objectifs et bilan de l’année.
-Pendant l'accès anticipé, tout Pro est débloqué et l'application n'encaisse aucun paiement.
+Accès anticipé : tout Pro est débloqué, sans paiement.
 
 Langues : français, anglais, danois, suédois, norvégien, allemand, espagnol et chinois simplifié.

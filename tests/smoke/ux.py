@@ -17,7 +17,9 @@ KEEP_ACCESS_OFF = """() => {
 
 def first_run(browser, url):
     with app(browser, url) as (page, _):
-        expect(page.locator(".onboarding .welcome-line")).to_have_text("SpendVice sender ikke dine køb nogen steder hen.")
+        expect(page.locator(".onboarding .welcome-line")).to_have_text(
+            "SpendVice sender ikke dine køb nogen steder hen, medmindre du slår synkronisering til, som gemmer "
+            "krypterede kopier i dit eget Google Drev.")
         expect(page.locator(".onboarding .points")).to_have_count(0)
         page.locator(".onboarding > .btn.primary").click()
         page.locator(".onboarding > .btn.primary").click()

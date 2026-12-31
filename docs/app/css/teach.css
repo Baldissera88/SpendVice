@@ -1,0 +1,67 @@
+/* Teaching a format: the notification as tappable words, what was picked, and the slip that
+   shows what will be recorded. */
+
+.teach-link { margin-top: var(--s2); }
+.teach-link.quiet { padding-inline-start: 0; justify-content: flex-start; }
+.teach-done { margin-top: var(--s1); }
+
+.teach-step { margin: var(--s3) 0 var(--s2); }
+
+.picks { display: flex; gap: var(--s2); margin-bottom: var(--s3); }
+.pick {
+  flex: 1; min-width: 0; min-height: 58px; padding: var(--s2) var(--s3); text-align: start; cursor: pointer;
+  border: 2px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--text);
+}
+.pick small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--t-small); font-weight: 650; }
+.pick small::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.pick.shop small::before { background: var(--c-shopping); }
+.pick strong { display: block; overflow-wrap: anywhere; }
+.pick.amount[aria-pressed="true"] { border-color: var(--accent); }
+.pick.shop[aria-pressed="true"] { border-color: var(--c-shopping); }
+
+.tokens + .tokens { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--line); }
+.tokens .label { color: var(--muted); }
+.tokens > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tok {
+  min-width: 44px; max-width: 100%; min-height: 44px; padding: 4px 10px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text);
+  font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere;
+}
+.tok.punct { position: relative; z-index: 1; min-width: 30px; padding-inline: 6px; background: transparent; color: var(--muted); }
+/* 30 px to look at, 44 px to hit. */
+.tok.punct::after { content: ""; position: absolute; inset: -1px -8px; }
+.tok.amount, .tok.marked { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tok.shop { background: var(--c-shopping); border-color: var(--c-shopping); color: var(--surface); }
+/* Amount and shop differ by more than colour: one straight line under the amount, two under the shop.
+   The buttons that pick them carry the same marks. */
+.tok.amount, .pick.amount small { text-decoration: underline solid; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.tok.shop, .pick.shop small { text-decoration: underline double; text-underline-offset: 3px; }
+.teach-hint { margin: calc(-1 * var(--s1)) 0 var(--s2); }
+.teach-currency { margin-top: var(--s2); }
+
+.teach-preview { margin-top: var(--s3); }
+.teach-preview .hero-number { margin-bottom: 0; }
+.teach-shop { display: block; font-size: 1.25rem; overflow-wrap: anywhere; }
+.teach-preview small { display: block; color: var(--muted); }
+.teach-skip { font-size: 1.0625rem; font-weight: 650; margin: var(--s1) 0 0; }
+.teach-looks { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--slip-track); }
+.teach-count { margin-top: var(--s2); font-weight: 700; color: var(--accent); }
+.teach-wait { margin: var(--s3) 0; padding: var(--s4); border: 1.5px dashed var(--line); border-radius: var(--r-m); text-align: center; }
+
+.pattern { margin: 2px 0 0; font-size: 0.9rem; line-height: 2; overflow-wrap: anywhere; }
+.pattern > span { display: block; }
+.slot { display: inline-block; max-width: 100%; padding: 0 8px; border: 1px dashed currentColor; border-radius: var(--r-pill); font-weight: 700; line-height: 1.6; }
+.slot.amount { color: var(--accent); }
+
+/* Within thumb's reach, above the tabs, however long the page is. */
+.teach-save { position: sticky; bottom: calc(var(--tabs-h) + var(--s2) + env(safe-area-inset-bottom)); z-index: 2; padding-top: var(--s1); }
+.teach-save .btn:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
+
+.teach-list { list-style: none; padding: 0; margin: 0; }
+.teach-rule h2 { overflow-wrap: anywhere; margin: 0; }
+.teach-rule .pattern { margin-bottom: var(--s2); }
+.teach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.teach-actions .btn { padding-inline: 10px; }
+.teach-file { max-height: 30vh; overflow: auto; margin: var(--s2) 0 0; padding: var(--s3); border-radius: var(--r-s); background: var(--surface-2); font-size: var(--t-small); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dialog textarea { width: 100%; min-height: 120px; padding: var(--s2) var(--s3); border: 1px solid var(--field-line); border-radius: var(--r-s); background: var(--surface); color: var(--text); font-size: var(--t-small); }
+.dialog .btn.file { width: 100%; }

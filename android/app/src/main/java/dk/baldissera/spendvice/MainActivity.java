@@ -30,6 +30,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReminderPlugin.class);
         registerPlugin(QuickPlugin.class);
         registerPlugin(LockPlugin.class);
+        registerPlugin(SyncPlugin.class);
         // A restored activity gets the intent that once started it: that is not a new tap on the
         // tile or a shortcut. Marked before the plugins are given it.
         if (savedInstanceState != null && getIntent() != null) getIntent().putExtra(QuickPlugin.EXTRA_HANDLED, true);

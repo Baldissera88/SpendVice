@@ -249,6 +249,7 @@ def copies_deleted(a, b, drive):
     sheet = a.get_by_role("dialog")
     sheet.locator("input[name=confirm]").fill("delete")
     sheet.get_by_role("button", name="Delete copies").click()
+    a.get_by_role("dialog").get_by_role("button", name="Keep it").click()
     expect(button(a, "Sign in with Google")).to_be_visible()
     assert not drive.files, [f["name"] for f in drive.files.values()]
     assert sync_now(b) == "no-remote"

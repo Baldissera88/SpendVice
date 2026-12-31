@@ -217,6 +217,7 @@ def danish(browser, url):
         expect(confirm).to_be_enabled()
         shot(page, "sync", "delete-da", full=False)
         confirm.click()
+        page.get_by_role("dialog").get_by_role("button", name="Behold den").click()
         expect(main(page)).to_contain_text("Synkronisering holder dine køb ens")
         assert not drive.files, drive.files
         assert stored(page)["purchases"] == []

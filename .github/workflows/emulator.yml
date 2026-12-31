@@ -177,7 +177,7 @@ jobs:
             grep -E "SVTEST|E SpendVice|W SpendVice|SpendViceLock|Capacitor/Console|Content Security" "$out/logcat.txt" \
               | grep -vE " I SVTEST  : Start|Line (323|339) " | cut -c1-1800 | head -300
           else
-            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet" "$out/logcat.txt" | cut -c1-600 | head -80
+            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet|SVTEST *: (Play services|addresses outside)" "$out/logcat.txt" | cut -c1-600 | head -80
           fi
           cp -r app/build/reports/androidTests "$out/report" || true
           exit $status

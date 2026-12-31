@@ -28,14 +28,14 @@ The menu names in Google Cloud Console change now and then, and the steps below 
 
 Two good choices:
 
-1. **A GitHub organisation used only for SpendVice** (free). Create it, create a repository named `ORG.github.io` in it, put a copy of this repository's `docs/app/` folder in it as `app/`, and turn on GitHub Pages. The address is `https://ORG.github.io/app/`.
+1. **A GitHub organisation used only for SpendVice** (free). Create it, create a repository named `ORG.github.io` in it, put the contents of `web-dist/` (see step 7) in it in a folder `app/`, and turn on GitHub Pages. The address is `https://ORG.github.io/app/`.
 2. **A domain of your own**, or a subdomain used only for SpendVice, such as `spendvice.example.com`, pointed at a Pages site that holds only the app. The address is then `https://spendvice.example.com/app/`.
 
 Publish nothing else on that host name. **Choose before anyone stores data there:** what a browser has stored does not move to a new address, and the new address needs a new redirect URI.
 
 Below, `ADDRESS` means the address you chose, with the last slash, for example `https://ORG.github.io/app/`.
 
-The web pages (home page and privacy policy) can stay where they are. If this repository's own Pages serves `/docs`, a copy of the app is reachable there too: do not link to it and do not use it. Sign-in does not work on that copy, because the app only signs in at the address set in step 7.
+The web pages (home page and privacy policy) can stay where they are. The web edition is not among them: it is built into `web-dist/` and is not committed to this repository.
 
 ## 1. Create the project and turn on Google Drive
 
@@ -97,8 +97,8 @@ Google Play signs the app again with its own key, so it needs a second client.
    `export const GOOGLE_WEB_CLIENT_ID = '1234567890-abc.apps.googleusercontent.com';`
    `export const WEB_APP_URL = 'https://ORG.github.io/app/';`
    (both made up; use yours). `WEB_APP_URL` must be exactly the redirect URI of step 6, with the last slash. While it is empty, no computer can sign in.
-2. Run `npm run build:web`, which copies the app into `docs/app/`.
-3. Commit and push. Then copy the new `docs/app/` to the place that publishes ADDRESS, and do that again after each new version. Wait a few minutes for GitHub Pages.
+2. Commit and push `config.js`. Then run `npm run build:web`, which writes the web edition to `web-dist/`.
+3. Copy the contents of `web-dist/` to the repository or host that serves ADDRESS (for a GitHub organisation: the `ORG.github.io` repository, in a folder `app/`), and publish it there. Do steps 2 and 3 again after each release. Wait a few minutes for GitHub Pages.
 
 Neither value is secret.
 
@@ -119,7 +119,7 @@ While the publishing status is **Testing**, only your test users can sign in, an
 | On the phone: sign-in is not set up, or it fails at once after choosing the account | The package name or SHA-1 of the Android client is not that of the installed APK, or the change has not reached Google yet |
 | "Access blocked" or "has not completed the verification process" | The account is not a test user and the app is not published |
 | On the computer: `redirect_uri_mismatch` | The redirect URI differs, for example a missing last slash |
-| On the computer: "Sign-in is not set up for this address yet" | The client ID or `WEB_APP_URL` is empty, the page is open at another address than `WEB_APP_URL`, or the new `docs/app/` was not published |
+| On the computer: "Sign-in is not set up for this address yet" | The client ID or `WEB_APP_URL` is empty, the page is open at another address than `WEB_APP_URL`, or the newly built `web-dist/` was not published |
 | Sync says it did not work right after signing in | The Google Drive API is not enabled in this project |
 | "Sync needs Google Play services" | The phone has none |
 
@@ -127,5 +127,5 @@ While the publishing status is **Testing**, only your test users can sign in, an
 
 - A new signing key, a new package name or a new web address each need a new or changed client.
 - **Choosing the account:** on a phone, "Sign in with Google" opens Android's account chooser. "Use another account" also removes SpendVice's permission for the account before, when a different one is picked. On a computer Google's own page asks which account.
-- Turning sync off, or deleting the synced copies, does not remove the permission.
+- Removing an account's permission may also sign SpendVice out on that account's other devices. Turning sync off does not remove the permission; after deleting the synced copies the app offers to remove it, and on a computer shows Google's page for doing so.
 - A person can remove SpendVice's access at <https://myaccount.google.com/permissions>, and its hidden data in Google Drive on a computer under **Settings, Manage apps**.

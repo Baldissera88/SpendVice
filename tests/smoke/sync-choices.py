@@ -20,6 +20,9 @@ T = {
         "replace": "Replace everywhere", "off": "Turn off on this device", "offyes": "Turn off", "choose": "Choose",
         "word": "replace", "delete": "Delete synced copies from Google Drive", "deleteyes": "Delete copies",
         "deleteword": "delete",
+        "permission": "That may also sign SpendVice out on your other devices.", "keep": "Keep it", "another": "Use another account",
+        "another_removed": "SpendVice’s permission for the previous account is removed.",
+        "remove": "Remove permission", "removed_permission": "The permission is removed.",
         "paused": "Sync is turned off on this device. What you change now is sent when you turn it on again.",
         "own": "Sync is for your own devices. A purchase you type in by hand is needed on one device only.",
         "preview_on": "Sync is on: choose what the restore means for your other devices.",
@@ -41,6 +44,9 @@ T = {
         "replace": "Erstat alle steder", "off": "Slå fra på denne enhed", "offyes": "Slå fra", "choose": "Vælg",
         "word": "erstat", "delete": "Slet synkroniserede kopier fra Google Drev", "deleteyes": "Slet kopierne",
         "deleteword": "slet",
+        "permission": "Det kan også logge SpendVice ud på dine andre enheder.", "keep": "Behold den", "another": "Brug en anden konto",
+        "another_removed": "SpendVices tilladelse til den forrige konto er fjernet.",
+        "remove": "Fjern tilladelsen", "removed_permission": "Tilladelsen er fjernet.",
         "paused": "Synkronisering er slået fra på denne enhed. Det, du ændrer nu, sendes, når du slår den til igen.",
         "own": "Synkronisering er til dine egne enheder. Et køb, du selv skriver ind, skal kun skrives på én enhed.",
         "preview_on": "Synkronisering er slået til: vælg, hvad gendannelsen betyder for dine andre enheder.",
@@ -378,7 +384,7 @@ def foreign(browser, url, lang):
 
 # ---------- Deleting the copies without the passphrase ----------
 
-def delete_copies(page, w):
+def delete_copies(page, w, remove=None):
     page.locator("main").get_by_role("button", name=w["delete"]).click()
     sheet = page.get_by_role("dialog")
     expect(sheet).to_contain_text(w["remains"])
@@ -386,6 +392,21 @@ def delete_copies(page, w):
     expect(button(sheet, w["deleteyes"])).to_be_disabled()
     sheet.locator("input[name=confirm]").fill(w["deleteword"])
     button(sheet, w["deleteyes"]).click()
+    sheet = page.get_by_role("dialog")
+    expect(sheet).to_contain_text(w["permission"])
+    expect(button(sheet, w["keep"])).to_be_focused()
+    if remove:
+        page.evaluate("ok => window.__spendFake.account.revokes(ok)", remove == "works")
+        button(sheet, w["remove"]).click()
+        if remove == "fails":
+            link = page.get_by_role("dialog").get_by_role("link", name="myaccount.google.com/permissions")
+            expect(link).to_have_attribute("href", "https://myaccount.google.com/permissions")
+            shot(page, "sync", "permission-kept", full=False)
+            page.get_by_role("dialog").locator(".dialog-actions .btn").click()
+        else:
+            expect(page.locator("#toast")).to_have_text(w["removed_permission"])
+    else:
+        button(sheet, w["keep"]).click()
     expect(button(page, w["signin"])).to_be_visible()
 
 
@@ -405,7 +426,7 @@ def forgotten(browser, url, lang):
             no_overflow(b, f"passphrase page at {width}px")
         b.set_viewport_size(PHONE)
         shot(b, "sync", f"forgotten-{lang}")
-        delete_copies(b, w)
+        delete_copies(b, w, remove="fails")
         assert not drive.files, [f["name"] for f in drive.files.values()]
         assert sync_now(a) == "no-remote"
 
@@ -417,8 +438,27 @@ def forgotten(browser, url, lang):
         turn_off(a, w)
         button(a, w["signin"]).click()
         expect(a.locator("input[name=syncWords]")).to_be_visible()
-        delete_copies(a, w)
+        delete_copies(a, w, remove="works")
         assert not drive.files and shops(a) == ["Havne Café"]
+
+
+def another_account(browser, url, lang):
+    w = T[lang]
+    drive = DriveFake()
+    with device(browser, url, drive, w) as page:
+        tab(page, "settings/sync")
+        button(page, w["signin"]).click()
+        expect(page.locator("input[name=syncWords]")).to_be_visible()
+        for email, works in (("other@example.test", True), ("third@example.test", False)):
+            page.evaluate("([email, ok]) => { window.__spendFake.account.pick(email); window.__spendFake.account.revokes(ok); }",
+                          [email, works])
+            button(page, w["another"]).click()
+            if works:
+                expect(page.locator("#toast")).to_have_text(w["another_removed"])
+            else:
+                expect(page.get_by_role("dialog").get_by_role("link")).to_have_text("myaccount.google.com/permissions")
+                page.get_by_role("dialog").locator(".dialog-actions .btn").click()
+            expect(page.locator("main")).to_contain_text(email)
 
 
 def scenarios(browser, url):
@@ -428,6 +468,7 @@ def scenarios(browser, url):
         waiting(browser, url, lang)
         foreign(browser, url, lang)
         forgotten(browser, url, lang)
+        another_account(browser, url, lang)
 
 
 run(__file__, scenarios)

@@ -35,8 +35,9 @@ public class SetupTest {
         App.waitForRoute("setup");
         App.waitForElement("select[name=home]");
         // Step 1: one line about privacy, the home currency and Next.
-        assertEquals("SpendVice sends your purchases nowhere.",
-            App.text("document.querySelector('.onboarding .welcome-line').textContent"));
+        String promise = App.text("document.querySelector('.onboarding .welcome-line').textContent");
+        assertTrue(promise, promise.startsWith("SpendVice sends your purchases nowhere")
+            && promise.contains("unless you turn on sync"));
         assertEquals("Next", App.text("document.querySelector('" + App.PRIMARY + "').textContent"));
 
         // The bridge is the native one, not the browser stand-in.

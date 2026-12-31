@@ -45,7 +45,7 @@ import './year.js';
 import './sync/index.js';
 import { openQuickAdd, parseLink } from './quickadd.js';
 
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 
 const VIEWS = {
   home, purchases, trips, insights, settings, subscriptions, split, pro,

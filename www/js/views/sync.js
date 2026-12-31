@@ -368,6 +368,40 @@ function unavailable() {
     h('p', {}, isNative ? t('sync.unavailable.phone') : t('sync.unavailable.web')));
 }
 
+/** Google's page where a permission is removed by hand, when the app could not do it. */
+function permissionPage(title, url = `https://${PERMISSIONS}`) {
+  return dialog({
+    title,
+    text: t('sync.perm.kept'),
+    body: h('p', { class: 'sync-question' }, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, PERMISSIONS)),
+  });
+}
+
+/** What happened to the permission of the account before, as the sign-in tells it. */
+async function saySwitched(answer, before) {
+  if (answer?.revoked) toast(t('sync.anotherRevoked'));
+  else if (before && answer?.email && before !== answer.email) await permissionPage(t('sync.perm.keptTitle'));
+}
+
+/** After the copies are gone: whether SpendVice's permission goes too. Signs out either way. */
+async function signOutAfterDelete() {
+  const remove = await dialog({
+    title: t('sync.perm.title'),
+    text: t('sync.perm.text'),
+    // The first one changes nothing on other devices, and has the focus.
+    actions: [{ label: t('sync.perm.keep'), value: false, kind: 'primary' }, { label: t('sync.perm.remove'), value: true }],
+  });
+  let answer = null;
+  try {
+    answer = await Account.signOut({ revoke: !!remove });
+  } catch (error) {
+    console.warn('sign-out failed', error?.name);
+  }
+  if (!remove) return;
+  if (answer?.revoked) toast(t('sync.perm.removed'));
+  else await permissionPage(t('sync.perm.keptTitle'), answer?.url);
+}
+
 /** Runs a sign-in; true when it went through. What went wrong is put in `problem`. */
 async function signIn(button_, problem, options) {
   if (button_.getAttribute('aria-disabled')) return false;
@@ -376,7 +410,9 @@ async function signIn(button_, problem, options) {
   button_.textContent = t('sync.signingIn');
   if (problem) problem.textContent = '';
   try {
-    await Account.signIn(options);
+    const before = options?.another ? (await Account.current())?.email : null;
+    const answer = await Account.signIn(options);
+    if (options?.another) await saySwitched(answer, before);
     return true;
   } catch (error) {
     const text = error?.code === 'offline' ? problemText('offline')
@@ -613,11 +649,11 @@ async function deleteCopies(p) {
     await p.update();
     return;
   }
-  await Account.signOut({ revoke: false }).catch((error) => console.warn('sign-out failed', error?.name));
   p.kind = null;
   p.lastError = null;
   failures = 0;
   toast(t('sync.deleteDone'));
+  await signOutAfterDelete();
   await p.update(true);
 }
 

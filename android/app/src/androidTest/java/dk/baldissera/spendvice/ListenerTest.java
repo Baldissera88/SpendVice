@@ -61,6 +61,26 @@ public class ListenerTest {
         Device.waitFor("an empty inbox", 20_000, () -> App.plugin("Spend.drain()").getJSONArray("items").length() == 0);
     }
 
+    /** `nf` is how sync knows that two phones read the same notification. */
+    @Test
+    public void aPurchaseKeepsAFingerprintAndARepeatedNotificationIsStoredOnce() throws Exception {
+        App.setUp();
+        Device.bankPosts("Card payment", HOTEL);
+        JSONArray prints = App.waitForPurchases(1).getJSONArray("nf");
+        assertEquals(1, prints.length());
+        String print = prints.getString(0);
+        assertTrue(print, print.matches("[0-9a-f]{16}\\.[0-9a-z]+"));
+
+        Device.bankPosts("Card payment", HOTEL);
+        SystemClock.sleep(8_000);
+        assertEquals(1, App.purchases().length());
+        JSONArray after = App.purchases().getJSONObject(0).getJSONArray("nf");
+        for (int i = 0; i < after.length(); i++) {
+            // The same words; only the minute after the dot may differ.
+            assertEquals(print.split("\\.")[0], after.getString(i).split("\\.")[0]);
+        }
+    }
+
     @Test
     public void theSamePaymentFromAWalletIsStoredOnce() throws Exception {
         assumeTrue("posting as a second app needs API 31", Build.VERSION.SDK_INT >= 31);

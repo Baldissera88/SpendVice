@@ -184,6 +184,26 @@ public class SystemSurfacesTest {
         assertEquals("", App.text("document.getElementById('toast').textContent.trim()"));
     }
 
+    /** Only the web edition fills the sheet in from a link; the phone takes no such thing from outside. */
+    @Test
+    public void aLinkFromOutsideCannotFillInAPurchase() throws Exception {
+        App.setUp();
+        App.close();
+        Uri link = Uri.parse("spendvice://quick/add?amount=45&shop=Example");
+        Intent view = new Intent(Intent.ACTION_VIEW, link).setPackage(Device.APP);
+        assertEquals("another app can reach the address", 0,
+            Device.app().getPackageManager().queryIntentActivities(view, 0).size());
+
+        // Even when the activity is named, what follows the '?' is dropped.
+        App.open(new Intent(Intent.ACTION_VIEW, link)
+            .setClass(Device.app(), MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        assertQuickSheet(false);
+        assertEquals("", App.text("document.querySelector('dialog[open] input[name=amount]').value"));
+        assertEquals("", App.text("document.querySelector('dialog[open] input[name=merchant]').value"));
+        assertEquals(0, App.purchases().length());
+    }
+
     private static void schedule(String id, long inMillis) throws Exception {
         App.plugin("SpendReminders.schedule({ on: true, channel: 'Reminders', keep: [], items: [{ id: '" + id
             + "', at: Date.now() + " + inMillis + ", until: Date.now() + " + (inMillis + 86_400_000L)

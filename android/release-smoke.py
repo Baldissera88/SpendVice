@@ -63,6 +63,13 @@ def find(part, seconds=60, scroll=False):
     seen = []
     while time.time() < end:
         seen = screen()
+        # A slow boot can leave "Pixel Launcher isn't responding" on screen, which takes every tap.
+        if any("isn't responding" in words for words, _, _ in seen):
+            for words, x, y in seen:
+                if words == 'Wait':
+                    adb('shell', 'input', 'tap', str(x), str(y))
+            time.sleep(2)
+            continue
         for words, x, y in seen:
             # The page's style may show a word in capitals.
             if part.lower() in words.lower():
@@ -123,6 +130,8 @@ def run(apk, test_apk):
     if adb('shell', 'getprop', 'ro.boot.qemu').strip() != '1' and adb('shell', 'getprop', 'ro.kernel.qemu').strip() != '1':
         raise Failed('Not an emulator: this erases data, so it does not run on a phone')
     api = adb('shell', 'getprop', 'ro.build.version.sdk').strip()
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME', check=False)
     for package in (APP, BANK):
         adb('uninstall', package, check=False)
     adb('install', apk)

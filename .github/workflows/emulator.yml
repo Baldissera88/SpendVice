@@ -84,6 +84,10 @@ jobs:
           # The events buffer says why a process died (am_proc_died, am_kill, am_crash).
           adb logcat -b main,system,crash,events -v threadtime > "$out/logcat.txt" &
           logger=$!
+          # A slow boot can leave "isn't responding" on screen, which takes every tap and key. No new
+          # ones are shown, and going Home closes one that is already there.
+          adb shell settings put global hide_error_dialogs 1
+          adb shell input keyevent KEYCODE_HOME
 
           echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk)"
           adb shell dumpsys webviewupdate | grep -i "current webview" || true
@@ -159,6 +163,10 @@ jobs:
               print('=== Process events during', name, '===')
               deaths = re.compile('am_proc_died|am_kill|am_crash|am_anr|lowmemorykiller|Force stopping|Renderer process')
               print('\n'.join([line[:300] for line in log[max(start - 60, 0):end] if deaths.search(line)][-40:]))
+              if any('spendvice' in line and 'depends on provider com.google.android.gms' in line
+                     for line in log[max(start - 60, 0):end]):
+                  print('NOTE: Android killed the app because Google Play services on the emulator died.',
+                        'That says nothing about the app; run the failed job again.')
               # What Gradle means by "Check <test>.txt for details".
               for path in glob.glob('app/build/outputs/**/*#%s*.txt' % name, recursive=True):
                   print('=== End of', path, '===')
@@ -171,13 +179,15 @@ jobs:
           echo "=== Crashes ==="
           grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|Process dk\.baldissera\.spendvice.* has died|Killing [0-9]+:dk\.baldissera\.spendvice.*(crash|anr)|ANR in dk\.baldissera" "$out/logcat.txt" \
             | cut -c1-500 | head -150
+          echo "=== Cursor in a new purchase ==="
+          grep -E "SVTEST *: (New purchase sheet|Closing a dialog)" "$out/logcat.txt" | cut -c1-300 | head -40
           echo "=== Log lines ==="
           # The plugin results Capacitor echoes in debug builds are left out.
           if [ "$status" != 0 ]; then
             grep -E "SVTEST|E SpendVice|W SpendVice|SpendViceLock|Capacitor/Console|Content Security" "$out/logcat.txt" \
               | grep -vE " I SVTEST  : Start|Line (323|339) " | cut -c1-1800 | head -300
           else
-            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet" "$out/logcat.txt" | cut -c1-600 | head -80
+            grep -E "E SpendVice|W SpendVice|Content Security|quick sheet|SVTEST *: (Play services|addresses outside)" "$out/logcat.txt" | cut -c1-600 | head -80
           fi
           cp -r app/build/reports/androidTests "$out/report" || true
           exit $status

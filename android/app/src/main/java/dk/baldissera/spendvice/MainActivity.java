@@ -1,5 +1,6 @@
 package dk.baldissera.spendvice;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,11 +31,18 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReminderPlugin.class);
         registerPlugin(QuickPlugin.class);
         registerPlugin(LockPlugin.class);
+        registerPlugin(SyncPlugin.class);
         // A restored activity gets the intent that once started it: that is not a new tap on the
         // tile or a shortcut. Marked before the plugins are given it.
         if (savedInstanceState != null && getIntent() != null) getIntent().putExtra(QuickPlugin.EXTRA_HANDLED, true);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // The passphrase fields (sync and backup) are password fields here: no password manager is
+        // to offer to keep what is typed in the app.
+        WebView page = getBridge() == null ? null : getBridge().getWebView();
+        if (page != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            page.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         // Added after the bridge and its plugins, so it is asked first.
         backCallback = new OnBackPressedCallback(true) {
             @Override

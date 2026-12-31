@@ -25,6 +25,7 @@
 //   refundTotals(purchases) -> { refunded, unmatched, count }    home currency
 //   settle(purchase), mergeRefunds(target, other)    for code that edits or joins purchases
 
+import { addPrints, fingerprint } from './prints.js';
 import { categorize, merchantKey } from './categories.js';
 import { estimateRatesFor, rateFor, toHome, round2 } from './money.js';
 import { isoDate } from './dates.js';
@@ -166,7 +167,9 @@ function read(state, refund) {
     }
   }
   const pkg = typeof refund.pkg === 'string' ? refund.pkg : '';
+  const nf = refund.nf ?? [fingerprint(refund)].filter(Boolean);
   return {
+    ...(nf.length ? { nf } : {}),
     id, amount: round2(amount), currency, postedAt, date, home: value, homeCurrency: home, homeSource, rate, pkg,
     label: String(refund.appLabel || pkg), merchant: String(refund.merchant || '').trim().slice(0, 60),
     source: ['manual', 'notification', 'bank'].includes(refund.source) ? refund.source : pkg ? 'notification' : 'bank',
@@ -247,7 +250,7 @@ function related(index, name) {
 const asTold = ({ p, x }) => (x
   ? { ...x, pkgs: x.pkg ? [x.pkg] : [], merchant: x.merchant ?? p.merchant }
   : { at: p.at, amount: -p.amount, currency: p.currency, source: p.source ? 'notification' : 'bank', pkgs: p.pkgs,
-    merchant: p.merchant, also: p.mergedFrom.slice(1) });
+    merchant: p.merchant, also: p.mergedFrom.slice(1), ...(p.nf ? { nf: p.nf } : {}) });
 
 function sameMoney(told, r) {
   if (told.currency !== r.currency || Math.abs(told.amount - r.amount) >= EPS) return false;
@@ -284,6 +287,7 @@ function alreadyTold(state, r, index) {
   }
   if (!hit) return null;
   const { p, x } = hit;
+  addPrints(x ?? p, r);
   if (!x) p.mergedFrom.push(r.id);
   else {
     (x.also ??= []).push(r.id);
@@ -371,6 +375,7 @@ function record(purchase, r, of) {
     id: r.id, at: new Date(r.postedAt).toISOString(), amount: r.amount, currency: r.currency, home: r.home, source: r.source, of,
     ...(r.home !== null && r.homeCurrency ? { homeCurrency: r.homeCurrency } : {}),
     ...(r.pkg ? { pkg: r.pkg } : {}), ...(r.merchant ? { merchant: r.merchant } : {}), ...(r.also?.length ? { also: r.also } : {}),
+    ...(r.nf ? { nf: r.nf } : {}),
   }];
   settle(purchase);
 }
@@ -382,7 +387,7 @@ function unmatched(state, r) {
     home: r.home === null ? null : -r.home, rate: r.rate, rateDate: r.home === null ? null : r.date,
     homeSource: r.homeSource, merchant: r.merchant, category: categorize(r.merchant, source, state.merchantCategory),
     catManual: false, source, pkgs: r.pkg ? [r.pkg] : [], note: '', mergedFrom: [r.id, ...(r.also ?? [])],
-    pending: r.home === null,
+    pending: r.home === null, ...(r.nf ? { nf: r.nf } : {}),
   };
 }
 
@@ -454,7 +459,7 @@ export const unmatchedRefunds = (state) => state.purchases.filter(isEntry).sort(
 const asRefund = (state, entry) => ({
   id: entry.mergedFrom[0] ?? entry.id, homeCurrency: state.settings.home, postedAt: Date.parse(entry.at), amount: -entry.amount, currency: entry.currency,
   home: entry.home === null ? null : -entry.home, merchant: entry.merchant, pkg: entry.source?.pkg ?? '',
-  source: entry.source ? 'notification' : 'bank', also: entry.mergedFrom.slice(1),
+  source: entry.source ? 'notification' : 'bank', also: entry.mergedFrom.slice(1), ...(entry.nf ? { nf: entry.nf } : {}),
 });
 
 /** How much of `purchase` the unmatched refund can take by the user's own choice, or 0. */

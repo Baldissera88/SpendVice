@@ -35,6 +35,9 @@ The test APK is a second app on the phone, a made-up bank called "Eksempel Bank"
 | `SystemSurfacesTest` | The receipt with a category button and a tap on it; both widgets bound in a widget host, also updated while the app is closed; the Quick Settings tile clicked (Android 10 and later); the cash shortcut; a due reminder posted and tapped; the boot receiver setting the alarm again. |
 | `BackTest` | With Android's Back: a sheet with typed text asks before it is discarded; Back goes from Settings → Backup to Settings, to the page before and to Home, and from Home out of the app, which keeps reading; with the keyboard open the first Back only hides it; Back while the page is too busy to answer loses nothing typed. |
 | `LockTest` | With a PIN set on the emulator (API 34 and 36): after leaving, nothing can be read until the PIN is entered; Back on the lock screen leaves without unlocking; a new start is covered before the first frame; a shortcut opens the add sheet only after unlocking; removing the PIN turns the lock off and says so; an open drop-down or date picker does not show over the lock; a cancelled prompt does not come straight back. On every level: screen privacy keeps the window secure while paused. |
+| `SyncTest` | Sync is off: Settings → Sync explains it and offers Google sign-in, or says that Google Play services are needed; the first run's "I already use SpendVice on another device" opens the sign-in step and Back returns with nothing changed; the page asks Google for nothing during a first run and a purchase. |
+| `ListenerTest.…Fingerprint…` | A purchase from a notification is stored with its fingerprint, and the same notification again makes no second purchase. |
+| `SystemSurfacesTest` (link) | A `spendvice://` address with an amount and a shop fills in nothing, and other apps cannot open it. |
 | `OldWebViewTest` | On the API 31 image the app says it needs a newer Android System WebView. |
 | `BackupTest` | A folder picked in Android's picker, a backup written there, all data deleted, the backup restored from the first screen. |
 | `UpgradeTest` | Data, the picked apps and notification access survive installing this build over 2.0.0, and payments are still read. Both builds use the machine's debug key. |
@@ -66,8 +69,12 @@ What a run changes on the emulator:
 
 If a run is killed, the next test on that emulator removes the PIN and puts the settings back.
 
+A slow emulator may say that the launcher or System UI "isn't responding", which takes every tap and key until it is closed. The workflow hides such dialogs for the whole run, and each test closes one that is still up. The job log's "Cursor in a new purchase" lines say where the app put the cursor when the sheet was opened.
+
 ## Not covered
 
+- Google sign-in and real sync: the emulators have no Google account. They must be tried on a phone, between two devices.
+- What Google Play services sends by itself; only the requests of the app's own page are looked at.
 - Real banks and wallets. The notification texts in the tests are the app's own sample texts.
 - Phone makers' battery managers, which may stop the listener, and a real restart of the phone (the boot receiver is called directly).
 - The "Allow restricted settings" step for apps installed from a file: the test grants notification access from the shell.

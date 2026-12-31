@@ -6,7 +6,7 @@ export default {
   'split.noTrips': '请先创建旅行，再在此分摊费用。',
   'split.you': '你',
   'split.people': '谁和你同行？',
-  'split.peopleEmpty': '添加与你分摊费用的人。SpendVice 不会把他们的姓名发送到任何地方。',
+  'split.peopleEmpty': '添加与你分摊费用的人。他们的姓名保留在本设备上，除非你开启同步，这时会加密保存在你自己的 Google 云端硬盘中。',
   'split.personName': '同伴姓名',
   'split.add': '添加',
   'split.addPerson': '添加同伴',

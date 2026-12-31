@@ -1,6 +1,6 @@
 {
   "name": "spendvice",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "description": "SpendVice - a personal purchase log for Android",
   "author": "Daniel L. Baldissera",
@@ -8,7 +8,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "test:java": "sh tests/java/run.sh",
-    "sync": "cap sync android"
+    "sync": "cap sync android",
+    "build:web": "node scripts/build-web.mjs"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

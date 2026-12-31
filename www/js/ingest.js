@@ -7,6 +7,7 @@ import { isoDate, clampTime, timeOf } from './dates.js';
 import { applyRefund, mergeRefunds, settle } from './refunds.js';
 import { applyCash, priceCash, isFeeNotice } from './cash.js';
 import { similarity } from './import.js';
+import { addPrints, isWalletApp as walletNamed } from './prints.js';
 
 const WINDOW_MS = 10 * 60 * 1000;
 const REPEAT_MS = 2 * 60 * 1000;
@@ -19,7 +20,7 @@ export const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36
 const dayOf = (p) => isoDate(p.at);
 const isWallet = (source) => /wallet/i.test(`${source?.label || ''} ${source?.pkg || ''}`);
 // Wallet and payment apps may report long after the bank. The same pattern as in SamePayment.java.
-const isWalletApp = (source) => /wallet|pay\b/i.test(`${source?.label || ''} ${source?.pkg || ''}`);
+const isWalletApp = (source) => walletNamed(source?.label, source?.pkg);
 const same = (a, b) => Math.abs(a - b) < 0.005;
 
 /** The charged amount the notification itself stated, in the current home currency, or 0. */
@@ -41,6 +42,7 @@ export function fromItem(item, state) {
     // The taught format that read it.
     ...(item.rule ? { rule: String(item.rule) } : {}),
   };
+  addPrints(p, item);
   // The bank's own text said what it charged in the home currency.
   const charged = chargedIn(item, home);
   if (charged && p.currency !== home) {
@@ -50,7 +52,7 @@ export function fromItem(item, state) {
 }
 
 /** The same app telling about the same payment again, as banks do when they add the exchange rate. */
-function repeatOf(candidate, state) {
+export function repeatOf(candidate, state) {
   const at = Date.parse(candidate.at);
   const shop = merchantKey(candidate.merchant);
   // Without a shop name there is too little to tell a repeat from a second purchase.
@@ -77,7 +79,7 @@ function match(a, b, state) {
 }
 
 /** Folds `other` into `p`. */
-function merge(p, other, kind, state) {
+export function foldPayment(p, other, kind, state) {
   if (kind === 'bank') {
     const [own, foreign] = p.currency === state.settings.home ? [p, other] : [other, p];
     const charged = round2(own.amount);
@@ -103,6 +105,7 @@ function merge(p, other, kind, state) {
   p.note ||= other.note;
   p.pkgs = [...new Set([...p.pkgs, ...other.pkgs])];
   p.mergedFrom = [...new Set([...p.mergedFrom, ...other.mergedFrom])];
+  if (other.nf) addPrints(p, other);
   mergeRefunds(p, other);
 }
 
@@ -110,7 +113,7 @@ function merge(p, other, kind, state) {
  * The closest purchase from another app that is the same payment: within ten minutes, or within
  * three hours for an exact amount when a wallet and one other app report it.
  */
-function findTwin(candidate, state) {
+export function findTwin(candidate, state) {
   const at = Date.parse(candidate.at);
   let best = null;
   for (const p of state.purchases) {
@@ -157,19 +160,32 @@ export function ingest(state, items) {
     const fresh = fromItem(item, state);
     const repeat = repeatOf(fresh, state);
     if (repeat) {
+      // The same words as before: another phone's copy of this notice came here first, through
+      // sync, and a wallet's notice that only this phone got is still on its own.
+      const heard = fresh.nf && repeat.nf?.some((x) => x.split('.')[0] === fresh.nf[0].split('.')[0]);
       repeat.mergedFrom.push(item.id);
+      addPrints(repeat, item);
       merged++;
+      const twin = heard && repeat.pkgs.length === 1 ? findTwin(repeat, state) : null;
+      if (twin && twin.p.pkgs.length === 1 && isWalletApp(twin.p.source)) {
+        // The smaller id stays, as when two phones' records are made one (sync/merge.js).
+        const [keep, gone] = repeat.id < twin.p.id ? [repeat, twin.p] : [twin.p, repeat];
+        foldPayment(keep, gone, twin.kind, state);
+        state.purchases = state.purchases.filter((x) => x !== gone);
+      }
       continue;
     }
     // The bank's own notice about a fee that came with the withdrawal is that fee.
-    if (feeRecorded(state, fresh)) {
-      feeRecorded(state, fresh).mergedFrom.push(item.id);
+    const fee = feeRecorded(state, fresh);
+    if (fee) {
+      fee.mergedFrom.push(item.id);
+      addPrints(fee, item);
       merged++;
       continue;
     }
     const twin = findTwin(fresh, state);
     if (twin) {
-      merge(twin.p, fresh, twin.kind, state);
+      foldPayment(twin.p, fresh, twin.kind, state);
       merged++;
     } else {
       state.purchases.push(fresh);
@@ -251,7 +267,7 @@ export function retryPending(state) {
     if (!p.source || p.kind === 'refund') continue;
     const twin = findTwin(p, state);
     if (twin && twin.kind === 'bank') {
-      merge(p, twin.p, 'bank', state);
+      foldPayment(p, twin.p, 'bank', state);
       state.purchases = state.purchases.filter((x) => x !== twin.p);
     }
   }
@@ -304,6 +320,8 @@ export function saveEdit(state, id, { at, merchant, category, amount, currency, 
   }
   const moneyChanged = isNew || p.amount !== amount || p.currency !== currency || dayOf(p) !== isoDate(at);
   const currencyChanged = p.currency !== currency;
+  // What was counted no longer says what this amount is.
+  if (p.counted !== undefined && moneyChanged) delete p.counted;
   // An unmatched refund is money back, whatever sign the sheet showed.
   if (p.kind === 'refund') {
     amount = -Math.abs(amount);

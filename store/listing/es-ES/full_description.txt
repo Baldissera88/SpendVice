@@ -31,7 +31,7 @@ ADEMÁS
 • Bloqueo de la app con el de tu pantalla, y opción de impedir capturas
 
 PRIVACIDAD
-Tus compras se guardan en el móvil. El código propio de la app solo hace peticiones a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Sin analítica ni anuncios. La biblioteca de facturación de Google Play, que se usa al abrir la página Pro, puede enviar a Google sus propios datos de diagnóstico. Los archivos salen del móvil cuando los compartes o si otra app sincroniza la carpeta de copias que hayas elegido.
+Tus compras se guardan en el móvil. El código propio de la app solo hace peticiones a un servicio de tipos de cambio (api.frankfurter.dev), con una fecha y un código de moneda. Si activas la sincronización (desactivada de serie), se guardan además copias cifradas en tu propio Google Drive, que solo abre tu frase de contraseña. Sin analítica ni anuncios. La biblioteca de facturación de Google Play, que se usa al abrir la página Pro, puede enviar a Google sus propios datos de diagnóstico. Los archivos salen del móvil cuando los compartes o si otra app sincroniza la carpeta de copias que hayas elegido.
 
 POR QUÉ PIDE ACCESO A LAS NOTIFICACIONES
 El acceso a notificaciones de Android abarca todas. SpendVice comprueba qué app envió cada una y solo lee el contenido de las apps que hayas elegido. Las últimas 100 de ellas se guardan en el móvil para que veas por qué falta una compra. Puedes retirar el acceso cuando quieras.
@@ -41,7 +41,7 @@ CONVIENE SABER
 • Cada banco redacta sus avisos de forma distinta según el país. Los que no se reconocen aparecen en la app.
 • Los importes convertidos son estimaciones salvo que el banco indique el cargo.
 • Algunas monedas no tienen tipo del BCE; escribe tú esos importes.
-• Solo para Android.
+• App para Android; las compras sincronizadas también se usan en el ordenador, en el navegador.
 
 GRATIS Y PRO
 Gratis: registro automático, conversión, categorías, un viaje a la vez, presupuesto mensual, efectivo y anotación rápida.

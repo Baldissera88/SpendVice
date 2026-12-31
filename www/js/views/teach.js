@@ -11,6 +11,7 @@ import {
   MAX_RULES, clean, tokensOf, amountOf, writtenCurrency, suggest, suggestWords, generalise, rulesOf, parsePattern,
   matchRules, itemsFromLog, itemId, entryId, exportRule, importRule, importProblem, literalsOf, sameRule, pushRules,
 } from '../rules.js';
+import { addPrints } from '../prints.js';
 
 // What has been tapped. Kept here because a sync can redraw the page at any time.
 let draft = null;
@@ -273,7 +274,10 @@ function readAgain(ctx, rule, log) {
     .filter((item) => item.rule === rule.id);
   const { rest, claimed } = alreadyRecorded(ctx.state, items);
   // Noted as seen there, so that the notification is not offered or added again.
-  for (const { item, purchase } of claimed) purchase.mergedFrom.push(item.id);
+  for (const { item, purchase } of claimed) {
+    purchase.mergedFrom.push(item.id);
+    addPrints(purchase, item);
+  }
   return ingest(ctx.state, rest).added;
 }
 

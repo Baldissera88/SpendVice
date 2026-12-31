@@ -1,6 +1,6 @@
 // The SpendRules plugin on the phone (taught formats), and its stand-in in a plain browser.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 function fakePlugin() {
   const store = fakeStore('rules', { rules: [] });
@@ -34,4 +34,9 @@ function fakePlugin() {
   };
 }
 
-export const Rules = isNative ? window.Capacitor.Plugins.SpendRules : fakePlugin();
+// A computer: no listener to give the taught formats to.
+const absent = () => ({
+  setRules: async ({ rules }) => ({ count: rules.length }),
+});
+
+export const Rules = isNative ? window.Capacitor.Plugins.SpendRules : isTest ? fakePlugin() : absent();

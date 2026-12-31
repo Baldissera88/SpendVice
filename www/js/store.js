@@ -5,6 +5,7 @@ import { suggestHome } from './money.js';
 import { isoDate } from './dates.js';
 import { t } from './i18n/index.js';
 import { bump } from './perf.js';
+import { mayWrite } from './tab.js';
 
 const DB_NAME = 'spendvice';
 export const STATE_VERSION = 4;
@@ -95,6 +96,9 @@ function optional(p) {
     ...(p.verified === true ? { verified: true } : {}),
     // Paid from the cash wallet. Absent on everything else.
     ...(p.paidWith === 'cash' ? { paidWith: 'cash' } : {}),
+    // What its notifications said (prints.js), and the figure of a cash count.
+    ...(Array.isArray(p.nf) && p.nf.length ? { nf: p.nf } : {}),
+    ...(Number.isFinite(p.counted) ? { counted: p.counted } : {}),
   };
 }
 
@@ -111,6 +115,8 @@ function cleanCash(e) {
     ...(typeof e.place === 'string' && e.place ? { place: e.place } : {}),
     ...(typeof e.pkg === 'string' && e.pkg ? { pkg: e.pkg } : {}),
     ...(mergedFrom.length ? { mergedFrom } : {}),
+    ...(Array.isArray(e.nf) && e.nf.length ? { nf: e.nf } : {}),
+    ...(Number.isFinite(e.counted) ? { counted: e.counted } : {}),
   };
 }
 
@@ -119,6 +125,7 @@ function cleanGoal(g) {
   return {
     id: String(g.id), kind, category: kind === 'total' ? null : g.category, period: 'month', limit: g.limit,
     from: g.from, note: String(g.note || ''),
+    ...(g.check ? { check: g.check } : {}),
   };
 }
 
@@ -226,7 +233,8 @@ export async function loadState() {
 export const saveState = (state) => {
   // Whatever is saved has changed: see perf.js.
   bump();
-  return tx('readwrite', (s) => { s.put(state, 'state'); });
+  // Not from a tab that a newer one has taken over from (tab.js).
+  return tx('readwrite', (s) => { if (mayWrite()) s.put(state, 'state'); });
 };
 
-export const clearAll = () => tx('readwrite', (s) => { s.clear(); });
+export const clearAll = () => tx('readwrite', (s) => { if (mayWrite()) s.clear(); });

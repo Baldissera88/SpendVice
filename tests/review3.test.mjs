@@ -157,7 +157,7 @@ test('the content security policy lets only the app\'s own files run', () => {
   const [, policy] = /Content-Security-Policy" content="([^"]+)"/.exec(read('www/index.html'));
   const of = Object.fromEntries(policy.split(';').map((d) => d.trim().split(/ +/)).map(([name, ...v]) => [name, v.join(' ')]));
   assert.deepEqual([of['default-src'], of['script-src'], of['style-src']], ["'self'", "'self'", "'self'"]);
-  assert.equal(of['connect-src'], "'self' https://api.frankfurter.dev");
+  assert.equal(of['connect-src'], "'self' https://api.frankfurter.dev https://www.googleapis.com");
   // Capacitor inserts its inline bridge right after "<head>" on WebViews without document-start
   // scripts. A policy in a meta tag does not reach what comes before it.
   const html = read('www/index.html');

@@ -165,10 +165,27 @@ import backEs from './parts/back.es.js';
 import backFr from './parts/back.fr.js';
 import backZh from './parts/back.zh.js';
 
+import webEn from './parts/web.en.js';
+import webDa from './parts/web.da.js';
+import webSv from './parts/web.sv.js';
+import webNb from './parts/web.nb.js';
+import webDe from './parts/web.de.js';
+import webEs from './parts/web.es.js';
+import webFr from './parts/web.fr.js';
+import webZh from './parts/web.zh.js';
+import syncEn from './parts/sync.en.js';
+import syncDa from './parts/sync.da.js';
+import syncSv from './parts/sync.sv.js';
+import syncNb from './parts/sync.nb.js';
+import syncDe from './parts/sync.de.js';
+import syncEs from './parts/sync.es.js';
+import syncFr from './parts/sync.fr.js';
+import syncZh from './parts/sync.zh.js';
+
 export const LANGUAGES = ['en', 'da', 'sv', 'nb', 'de', 'es', 'fr', 'zh'];
 export const PARTS = [
   'subs', 'insights', 'split', 'travel', 'teach', 'import', 'backup', 'refund', 'receipt', 'widget', 'billing',
-  'cash', 'reminder', 'goal', 'year', 'quick', 'lock', 'ux', 'back',
+  'cash', 'reminder', 'goal', 'year', 'quick', 'lock', 'ux', 'back', 'web', 'sync',
 ];
 
 /** Each language's own name, for the picker. */
@@ -180,28 +197,28 @@ export const LANGUAGE_NAMES = {
 export const DICTS = {
   en: { ...en, ...subsEn, ...insightsEn, ...splitEn, ...travelEn,
     ...teachEn, ...importEn, ...backupEn, ...refundEn, ...receiptEn, ...widgetEn, ...billingEn,
-    ...cashEn, ...reminderEn, ...goalEn, ...yearEn, ...quickEn, ...lockEn, ...backEn, ...uxEn },
+    ...cashEn, ...reminderEn, ...goalEn, ...yearEn, ...quickEn, ...lockEn, ...backEn, ...uxEn, ...webEn, ...syncEn },
   da: { ...da, ...subsDa, ...insightsDa, ...splitDa, ...travelDa,
     ...teachDa, ...importDa, ...backupDa, ...refundDa, ...receiptDa, ...widgetDa, ...billingDa,
-    ...cashDa, ...reminderDa, ...goalDa, ...yearDa, ...quickDa, ...lockDa, ...backDa, ...uxDa },
+    ...cashDa, ...reminderDa, ...goalDa, ...yearDa, ...quickDa, ...lockDa, ...backDa, ...uxDa, ...webDa, ...syncDa },
   sv: { ...sv, ...subsSv, ...insightsSv, ...splitSv, ...travelSv,
     ...teachSv, ...importSv, ...backupSv, ...refundSv, ...receiptSv, ...widgetSv, ...billingSv,
-    ...cashSv, ...reminderSv, ...goalSv, ...yearSv, ...quickSv, ...lockSv, ...backSv, ...uxSv },
+    ...cashSv, ...reminderSv, ...goalSv, ...yearSv, ...quickSv, ...lockSv, ...backSv, ...uxSv, ...webSv, ...syncSv },
   nb: { ...nb, ...subsNb, ...insightsNb, ...splitNb, ...travelNb,
     ...teachNb, ...importNb, ...backupNb, ...refundNb, ...receiptNb, ...widgetNb, ...billingNb,
-    ...cashNb, ...reminderNb, ...goalNb, ...yearNb, ...quickNb, ...lockNb, ...backNb, ...uxNb },
+    ...cashNb, ...reminderNb, ...goalNb, ...yearNb, ...quickNb, ...lockNb, ...backNb, ...uxNb, ...webNb, ...syncNb },
   de: { ...de, ...subsDe, ...insightsDe, ...splitDe, ...travelDe,
     ...teachDe, ...importDe, ...backupDe, ...refundDe, ...receiptDe, ...widgetDe, ...billingDe,
-    ...cashDe, ...reminderDe, ...goalDe, ...yearDe, ...quickDe, ...lockDe, ...backDe, ...uxDe },
+    ...cashDe, ...reminderDe, ...goalDe, ...yearDe, ...quickDe, ...lockDe, ...backDe, ...uxDe, ...webDe, ...syncDe },
   es: { ...es, ...subsEs, ...insightsEs, ...splitEs, ...travelEs,
     ...teachEs, ...importEs, ...backupEs, ...refundEs, ...receiptEs, ...widgetEs, ...billingEs,
-    ...cashEs, ...reminderEs, ...goalEs, ...yearEs, ...quickEs, ...lockEs, ...backEs, ...uxEs },
+    ...cashEs, ...reminderEs, ...goalEs, ...yearEs, ...quickEs, ...lockEs, ...backEs, ...uxEs, ...webEs, ...syncEs },
   fr: { ...fr, ...subsFr, ...insightsFr, ...splitFr, ...travelFr,
     ...teachFr, ...importFr, ...backupFr, ...refundFr, ...receiptFr, ...widgetFr, ...billingFr,
-    ...cashFr, ...reminderFr, ...goalFr, ...yearFr, ...quickFr, ...lockFr, ...backFr, ...uxFr },
+    ...cashFr, ...reminderFr, ...goalFr, ...yearFr, ...quickFr, ...lockFr, ...backFr, ...uxFr, ...webFr, ...syncFr },
   zh: { ...zh, ...subsZh, ...insightsZh, ...splitZh, ...travelZh,
     ...teachZh, ...importZh, ...backupZh, ...refundZh, ...receiptZh, ...widgetZh, ...billingZh,
-    ...cashZh, ...reminderZh, ...goalZh, ...yearZh, ...quickZh, ...lockZh, ...backZh, ...uxZh },
+    ...cashZh, ...reminderZh, ...goalZh, ...yearZh, ...quickZh, ...lockZh, ...backZh, ...uxZh, ...webZh, ...syncZh },
 };
 
 const DEFAULT_TAG = { en: 'en-GB', da: 'da-DK', sv: 'sv-SE', nb: 'nb-NO', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', zh: 'zh-CN' };
@@ -252,8 +269,13 @@ export const forgetFormats = () => formatters.clear();
 
 const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (all, name) => vars[name] ?? all) : text);
 
+// On in the web edition: 'web.x.<key>' then stands in for <key>, where the phone's words do not fit.
+let browser = false;
+export const useWebTexts = (on) => { browser = on; };
+
 export function t(key, vars) {
-  return fill(DICTS[lang][key] ?? DICTS.en[key] ?? key, vars);
+  const own = browser ? DICTS[lang][`web.x.${key}`] : undefined;
+  return fill(own ?? DICTS[lang][key] ?? DICTS.en[key] ?? key, vars);
 }
 
 /** A counted text: the keys are `key.one`, `key.other` and so on; `{n}` is the number. */

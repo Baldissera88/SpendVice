@@ -12,7 +12,12 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.util.Log;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.StaleObjectException;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -140,10 +145,30 @@ final class Device {
         }
     }
 
+    /**
+     * A slow emulator puts "Pixel Launcher isn't responding" on top while it boots. It takes every
+     * tap and key until it is closed, and hiding error dialogs does not remove one that is there.
+     */
+    private static void closeNotRespondingDialogs() {
+        UiDevice device = UiDevice.getInstance(instrumentation());
+        for (int i = 0; i < 3; i++) {
+            try {
+                UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
+                if (wait == null) return;
+                Log.w("SVTEST", "Closing a dialog about an app that is not responding");
+                wait.click();
+            } catch (StaleObjectException gone) {
+                return;
+            }
+            SystemClock.sleep(1_000);
+        }
+    }
+
     /** Permissions a person would give by hand, and no dialogs of a slow emulator on top. */
     static void prepare() throws Exception {
         requireEmulator();
         change("global", "hide_error_dialogs", "1");
+        closeNotRespondingDialogs();
         // A screen that goes off would lock a phone that has a PIN.
         change("global", "stay_on_while_plugged_in", "7");
         shell("input keyevent KEYCODE_WAKEUP");

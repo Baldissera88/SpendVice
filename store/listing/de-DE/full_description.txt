@@ -31,7 +31,7 @@ AUSSERDEM
 • App-Sperre mit der Bildschirmsperre deines Handys, Screenshots auf Wunsch blockiert
 
 DATENSCHUTZ
-Deine Käufe werden auf deinem Handy gespeichert. Der eigene Code der App fragt nur bei einem Wechselkursdienst (api.frankfurter.dev) an, mit Datum und Währungscode. Kein Tracking, keine Werbung. Die Abrechnungsbibliothek von Google Play, die beim Öffnen der Pro-Seite genutzt wird, kann eigene Diagnosedaten an Google senden. Dateien verlassen das Handy, wenn du sie teilst oder wenn eine andere App den gewählten Sicherungsordner synchronisiert.
+Deine Käufe werden auf deinem Handy gespeichert. Der eigene Code der App fragt nur bei einem Wechselkursdienst (api.frankfurter.dev) an, mit Datum und Währungscode. Mit der Synchronisierung (standardmäßig aus) liegen auch verschlüsselte Kopien in deinem eigenen Google Drive, die nur deine Passphrase öffnet. Kein Tracking, keine Werbung. Die Abrechnungsbibliothek von Google Play, die beim Öffnen der Pro-Seite genutzt wird, kann eigene Diagnosedaten an Google senden. Dateien verlassen das Handy, wenn du sie teilst oder wenn eine andere App den gewählten Sicherungsordner synchronisiert.
 
 WARUM ZUGRIFF AUF BENACHRICHTIGUNGEN
 Androids Benachrichtigungszugriff gilt für alle Mitteilungen. SpendVice prüft, von welcher App eine Mitteilung stammt, und liest den Inhalt nur bei Apps, die du ausgewählt hast. Die letzten 100 davon bleiben auf dem Handy, damit du siehst, warum ein Kauf fehlt. Den Zugriff kannst du jederzeit abschalten.
@@ -41,7 +41,7 @@ GUT ZU WISSEN
 • Banken formulieren Mitteilungen je nach Land anders. Nicht erkannte werden in der App angezeigt.
 • Umgerechnete Beträge sind Schätzungen, sofern die Bank den abgebuchten Betrag nicht nennt.
 • Für manche Währungen gibt es keinen EZB-Kurs. Diese Beträge gibst du selbst ein.
-• Nur für Android.
+• Android-App; synchronisierte Käufe lassen sich auch am Computer im Browser nutzen.
 
 KOSTENLOS UND PRO
 Kostenlos: automatische Erfassung, Umrechnung, Kategorien, eine Reise gleichzeitig, Monatsbudget, Bargeld und schnelles Erfassen.

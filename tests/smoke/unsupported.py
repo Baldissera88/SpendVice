@@ -1,5 +1,5 @@
 """An old Android System WebView: instead of a blank or half drawn app, a page says what to do."""
-from lib import PHONE, SHOTS, app, expect, finish_setup, no_overflow, run
+from lib import PHONE, SHOTS, app, expect, finish_setup, no_overflow, run, stand_in
 
 # The app cannot start without these.
 MISSING = {
@@ -25,6 +25,7 @@ TITLES = {
 
 def old_webview(browser, url, locale, remove, scripts=True):
     context = browser.new_context(viewport=PHONE, locale=locale, java_script_enabled=scripts)
+    stand_in(context)
     context.add_init_script({**MISSING, **OPTIONAL}[remove])
     page = context.new_page()
     seen, outside = [], []

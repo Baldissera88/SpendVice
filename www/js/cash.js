@@ -10,6 +10,7 @@ import { categorize } from './categories.js';
 import { isoDate, daysBetween, daysAgo, endOfDay } from './dates.js';
 import { localCurrency } from './travel.js';
 import { settle } from './refunds.js';
+import { addPrints } from './prints.js';
 import { t } from './i18n/index.js';
 
 // Two apps telling about one withdrawal, and one app telling about it again.
@@ -246,6 +247,7 @@ export function applyCash(state, item) {
   const twin = statement ? found?.entry : findTwin(state, item, Date.parse(at), charged);
   if (twin) {
     twin.mergedFrom = [...(twin.mergedFrom ?? []), item.id];
+    if (!statement) addPrints(twin, item);
     if (statement) bookedCost(state, twin, item, amount, charged, found.included);
     else {
       // The phone's notification is the moment the notes came out.
@@ -272,6 +274,7 @@ export function applyCash(state, item) {
     ...(item.pkg ? { pkg: String(item.pkg) } : {}),
     mergedFrom: [String(item.id)],
   });
+  if (!statement) addPrints(entry, item);
   if (fee) recordFee(state, entry, fee, item);
   priceCash(state);
   return { entry };
@@ -640,11 +643,12 @@ export function addMoney(state, { amount, currency, paid = null, note = '', at =
 }
 
 /** A purchase made in cash, for money that is gone without having been written down. */
-function untracked(state, amount, currency, at) {
+function untracked(state, amount, currency, at, counted) {
   const p = {
     id: newId('untracked'), at, amount, currency, home: null, rate: null, rateDate: null, homeSource: 'rate',
     merchant: t('cash.untrackedName'), category: 'other', catManual: true, source: null, pkgs: [],
     note: t('cash.untrackedNote'), mergedFrom: [], pending: true, paidWith: 'cash',
+    ...(counted === undefined ? {} : { counted }),
   };
   state.purchases.push(settle(convert(p, state, isoDate(at))));
   priceCash(state);
@@ -659,10 +663,56 @@ function untracked(state, amount, currency, at) {
 export function countCash(state, currency, counted, mode, at = new Date().toISOString()) {
   const difference = (cents(counted) - cents(balance(state, currency))) / 100;
   if (!difference) return { difference: 0 };
-  if (difference < 0 && mode === 'spending') return { difference, purchase: untracked(state, -difference, currency, at) };
-  const entry = newEntry(state, { id: newId('cash'), at, amount: difference, currency, source: 'count' });
+  if (difference < 0 && mode === 'spending') return { difference, purchase: untracked(state, -difference, currency, at, counted) };
+  const entry = newEntry(state, { id: newId('cash'), at, amount: difference, currency, source: 'count', counted });
   priceCash(state);
   return { difference, entry };
+}
+
+/**
+ * A count says what was in the wallet, so what it wrote down as the difference is worked out again
+ * from everything dated before it: after a sync another phone's entries may be among that. Nothing
+ * left of a difference takes it away. Changes the state it is given.
+ */
+export function settleCounts(state) {
+  const counts = (x) => x.counted !== undefined;
+  const events = [
+    ...state.cash.entries.map((entry) => ({ x: entry, units: cents(entry.amount), count: counts(entry), entry })),
+    ...cashPurchases(state).map((p) => ({ x: p, units: cents(Math.min(p.amount, handedBack(p)) - p.amount), count: counts(p) })),
+  ];
+  if (!events.some((e) => e.count)) return;
+  events.sort((a, b) => a.x.currency.localeCompare(b.x.currency) || Date.parse(a.x.at) - Date.parse(b.x.at)
+    || a.count - b.count || a.x.id.localeCompare(b.x.id));
+  const gone = new Set();
+  const found = [];
+  let currency = null;
+  let sum = 0;
+  for (const { x, units, count, entry } of events) {
+    if (x.currency !== currency) [currency, sum] = [x.currency, 0];
+    if (!count) {
+      sum += units;
+      continue;
+    }
+    const difference = cents(x.counted) - sum;
+    sum = cents(x.counted);
+    if (difference === units) continue;
+    if (!difference || (!entry && difference > 0)) {
+      gone.add(x);
+      // More in the wallet than was written down: not spending, but a correction.
+      if (difference) {
+        found.push({
+          id: `cnt-${x.id}`, at: x.at, amount: difference / 100, currency, home: null, tripId: null, source: 'count', note: '', counted: x.counted,
+        });
+      }
+      continue;
+    }
+    x.amount = (entry ? difference : -difference) / 100;
+    x.home = null;
+    if (entry) delete x.homeSource;
+    else Object.assign(x, { rate: null, homeSource: 'rate', pending: true });
+  }
+  state.cash.entries = [...state.cash.entries.filter((e) => !gone.has(e)), ...found];
+  state.purchases = state.purchases.filter((p) => !gone.has(p));
 }
 
 /**

@@ -31,7 +31,7 @@ ALSO INCLUDED
 • App lock with your phone’s screen lock, and an option to block screenshots
 
 PRIVACY
-Your purchases are stored on your phone. The app's own code only makes requests to an exchange rate service (api.frankfurter.dev), with a date and a currency code. No analytics, no ads. Google Play's billing library, used when you open the Pro page, may send Google its own diagnostics. Files leave the phone when you share them, or if another app syncs the backup folder you chose.
+Your purchases are stored on your phone. The app's own code only makes requests to an exchange rate service (api.frankfurter.dev), with a date and a currency code. If you turn on sync (off by default), encrypted copies also go to your own Google Drive, where only your passphrase can open them. No analytics, no ads. Google Play's billing library, used when you open the Pro page, may send Google its own diagnostics. Files leave the phone when you share them, or if another app syncs the backup folder you chose.
 
 WHY NOTIFICATION ACCESS
 Android's notification access covers all notifications. SpendVice checks which app sent each one and reads the content only for apps you picked. It keeps the last 100 of those on the phone, so you can see why a purchase is missing. You can turn access off at any time.
@@ -41,7 +41,7 @@ GOOD TO KNOW
 • Banks word notifications differently from country to country. Ones SpendVice does not recognise are listed in the app.
 • Converted amounts are estimates unless your bank states the charged amount.
 • Some currencies have no ECB rate. Enter those amounts yourself.
-• Android only.
+• Android app; synced purchases can also be used on a computer in a web browser.
 
 FREE AND PRO
 Free: automatic logging, conversion, categories, one trip at a time, a monthly budget, cash and quick add.

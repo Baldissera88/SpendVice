@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice skickar inte dina köp någonstans.',
+  'ux.promise': 'SpendVice skickar inte dina köp någonstans, om du inte slår på synkronisering, som sparar krypterade kopior i din egen Google Drive.',
   'ux.continueManual': 'Fortsätt utan automatisk registrering',
   'ux.nameLimit': 'Ett namn kan ha högst {max} tecken.',
   'ux.goal.hasBudget': 'Din månadsbudget begränsar redan allt.',

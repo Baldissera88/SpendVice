@@ -1,12 +1,14 @@
 // First run: home currency, the notification disclosure and consent, and which apps to watch.
 // The disclosure, the consent record and the privacy policy page are shared with settings.
 
-import { h, toast, field, dateText } from '../ui.js';
+import { h, toast, field, select, dateText } from '../ui.js';
 import { Spend } from '../native.js';
-import { t, tn, language } from '../i18n/index.js';
+import { t, tn, language, setLocale, LANGUAGES, LANGUAGE_NAMES } from '../i18n/index.js';
+import { isWeb } from '../platform.js';
 import { homePicker } from './region.js';
 import { appPicker, installedApps, likelyPaymentApps, restrictedHelp } from './common.js';
 import { restoreOffer } from './backup.js';
+import { canJoin, joinLink, joinView, returningToJoin } from './sync.js';
 
 /** Raise this when the disclosure changes in substance: everybody is then asked again. */
 // Stays at 1 for 2.1: `consent.sent` says more about where data can go (the backup folder, Google Play
@@ -65,7 +67,7 @@ export const disclosure = () => h('div', { class: 'disclosure' },
   ]));
 
 // The policy's sections and how many paragraphs each has.
-export const POLICY = [['reads', 3], ['stored', 13], ['leaves', 5], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
+export const POLICY = [['reads', 3], ['stored', 13], ['leaves', 5], ['sync', 6], ['consent', 3], ['backup', 1], ['delete', 2], ['payments', 1], ['contact', 2]];
 const POLICY_URL = 'https://baldissera88.github.io/SpendVice/';
 
 /** The policy as part of the app, readable without a network. */
@@ -115,6 +117,20 @@ function fromTop(screen) {
   shown = screen;
 }
 
+/** The web edition has one screen, so the language is chosen on it. */
+function languagePicker(ctx) {
+  const { settings } = ctx.state;
+  const picker = select({ name: 'language', value: settings.language }, [
+    ['system', t('settings.languageSystem')], ...LANGUAGES.map((code) => [code, LANGUAGE_NAMES[code]]),
+  ]);
+  picker.addEventListener('change', async () => {
+    settings.language = picker.value;
+    setLocale(settings.language);
+    await ctx.changed();
+  });
+  return field(t('settings.language'), picker);
+}
+
 /** Ends the first run. Without consent nothing is watched and purchases are typed by hand. */
 async function finish(ctx, packages) {
   await Spend.setWatched({ packages });
@@ -133,13 +149,22 @@ export async function setup(ctx) {
   }
   // Set up earlier, but never asked: only the disclosure is shown.
   const late = ctx.state.settings.watchedSetupDone;
+  // A sign-in on the web comes back to a new page.
+  if (!late && returningToJoin()) ctx.setupStep = 'join';
+  if (!late && ctx.setupStep === 'join') {
+    fromTop('join');
+    return joinView(ctx);
+  }
   let step = late ? 2 : ctx.setupStep;
   if (step === 3 && !hasConsent(ctx.state)) step = 2;
+  // A computer reads no notifications: there is nothing to consent to and no app to choose.
+  const web = isWeb();
+  if (web) step = 1;
   fromTop(step);
   const next = (label, onclick) => h('button', { type: 'button', class: 'btn primary big', onclick }, label);
   const to = (n) => () => { ctx.setupStep = n; ctx.render(); };
   const back = (n) => h('button', { type: 'button', class: 'btn quiet big gap', onclick: to(n) }, t('common.back'));
-  const progress = late ? null : h('div', { class: 'progress' },
+  const progress = late || web ? null : h('div', { class: 'progress' },
     h('p', { class: 'eyebrow' }, t('setup.step', { n: step })),
     h('span', { class: 'dots', 'aria-hidden': 'true' }, [1, 2, 3].map((n) => h('i', { class: n === step ? 'on' : null }))));
 
@@ -148,8 +173,16 @@ export async function setup(ctx) {
       progress,
       h('h1', {}, t('setup.welcome')),
       h('section', { class: 'slip' }, h('p', { class: 'welcome-line' }, t('ux.promise'))),
-      h('section', { class: 'card' }, field(t('settings.homeCurrency'), homePicker(ctx), t('settings.homeHint'))),
-      next(t('common.next'), to(2)),
+      h('section', { class: 'card' },
+        web ? languagePicker(ctx) : null,
+        field(t('settings.homeCurrency'), homePicker(ctx), t('settings.homeHint')),
+        web ? h('p', { class: 'muted' }, t('web.setup.line')) : null),
+      web ? next(t('web.setup.start'), async () => {
+        await finish(ctx, []);
+        ctx.go('home');
+        ctx.sync();
+      }) : next(t('common.next'), to(2)),
+      await canJoin() ? joinLink(ctx) : null,
       restoreOffer(ctx));
   }
 

@@ -8,7 +8,10 @@ import {
 import { runBackup, keyStore, newestBackups, nameDate, isEmpty, isOverdue, isOwn, holdBackups } from '../backup-auto.js';
 import { Backup } from '../native/backup.js';
 import { isNative } from '../native/fake.js';
-import { saveState } from '../store.js';
+import { isWeb } from '../platform.js';
+import { replaceState } from '../replace.js';
+import { Sync } from '../sync/index.js';
+import { confirmReplace, pauseSync, restoreAnswers, problemText } from './sync.js';
 import { isoDate, timeOfDay } from '../dates.js';
 import { backLink } from './common.js';
 
@@ -57,6 +60,21 @@ async function unlock(text) {
   }
 }
 
+/** True with sync on or paused: what the restore means for the other devices is then asked. */
+const synced = () => !!(Sync.status().on || Sync.status().paused);
+
+/**
+ * The preview, and for a synced device the answer: false, true (no sync), 'only', 'combine' or
+ * 'replace'. Cancelling the last question goes back to the preview.
+ */
+async function confirmRestore(ctx, backup, passphrase) {
+  for (;;) {
+    const answer = await preview(ctx, backup, passphrase);
+    if (answer !== 'replace') return answer;
+    if (await confirmReplace({ state: keepPhoneSettings(structuredClone(backup.state), ctx.state) })) return answer;
+  }
+}
+
 function preview(ctx, backup, passphrase) {
   // As it would be after the restore: what is too broad to be let in is already gone.
   const restored = restoredRules(backup.state.rules, ctx.state.rules);
@@ -85,8 +103,20 @@ function preview(ctx, backup, passphrase) {
       isEmpty(ctx.state) ? null : h('p', { class: 'backup-replaces' },
         has ? tn('backup.replaces', has) : t('backup.replacesAll')),
       passphrase && !protects ? h('p', {}, t('backup.willProtect')) : null,
+      // What the backup lacks must not be taken for deleted on the other devices.
+      synced() ? h('div', { class: 'backup-sync sync-question' },
+        h('p', {}, h('strong', {}, t(Sync.status().on ? 'sync.restoreChoose' : 'sync.restorePaused'))),
+        restoreAnswers().map((line) => h('p', {}, line))) : null,
       h('p', { class: 'muted small' }, t('backup.keptPhone'))),
-    actions: [{ label: t('settings.restoreYes'), value: true, kind: has ? 'danger' : 'primary' }, { label: t('common.cancel'), value: false }],
+    actions: [
+      ...(synced() ? [
+        // The first one changes nothing anywhere else, and has the focus.
+        { label: t('sync.ask.only'), value: 'only', kind: 'primary' },
+        { label: t('sync.ask.combine'), value: 'combine' },
+        { label: t('sync.ask.replace'), value: 'replace', kind: 'danger' },
+      ] : [{ label: t('settings.restoreYes'), value: true, kind: has ? 'danger' : 'primary' }]),
+      { label: t('common.cancel'), value: false },
+    ],
   });
 }
 
@@ -114,60 +144,53 @@ function busy(text) {
   };
 }
 
-async function apply(ctx, backup, passphrase) {
+async function apply(ctx, backup, passphrase, answer) {
   const inSetup = !ctx.state.settings.watchedSetupDone;
   // A protected backup is never followed by unprotected ones. A passphrase this phone already
   // uses stays; otherwise the key is made from the one that opened the file.
   const adopt = passphrase && !(ctx.state.backup.encrypted && await keyStore.get());
   if (adopt) await keyStore.set(await createKey(passphrase));
-  // A sync that is under way works on the old state and saves it: it has to finish first. Nothing
-  // may be awaited between this and the line that puts the new state in ctx, so that the next sync
-  // starts from it. No automatic backup of the state that is going away is started meanwhile.
+  // Nothing is typed into a page that is about to be replaced (replace.js has the rest).
   const done = busy(t('backup.busy'));
-  const release = holdBackups();
-  // Notifications stay in the phone's inbox until the new state is stored (app.js).
-  ctx.replacing = true;
   let state;
   try {
-    await ctx.sync();
-    const before = ctx.state;
-    state = keepPhoneSettings(backup.state, before);
-    // Restored in the first run, this phone still has to be set up.
-    if (inSetup) state.settings.watchedSetupDone = false;
-    // Today's file may hold more than what was just restored: the next backup goes beside it.
-    state.backup = { ...state.backup };
-    delete state.backup.lastId;
-    delete state.backup.lastName;
-    delete state.backup.lastHash;
-    if (passphrase) {
-      state.backup.encrypted = true;
-      if (state.backup.error === 'KEY') {
-        delete state.backup.error;
-        delete state.backup.failedSince;
+    state = await replaceState(ctx, (before) => {
+      const next = keepPhoneSettings(backup.state, before);
+      // Restored in the first run, this phone still has to be set up.
+      if (inSetup) next.settings.watchedSetupDone = false;
+      // Today's file may hold more than what was just restored: the next backup goes beside it.
+      next.backup = { ...next.backup };
+      delete next.backup.lastId;
+      delete next.backup.lastName;
+      delete next.backup.lastHash;
+      if (passphrase) {
+        next.backup.encrypted = true;
+        if (next.backup.error === 'KEY') {
+          delete next.backup.error;
+          delete next.backup.failedSince;
+        }
       }
-    }
-    // In ctx before the write is waited for: whatever is saved from here on is the new state.
-    ctx.state = state;
-    release();
-    try {
-      await saveState(state);
-    } catch (error) {
-      ctx.state = before;
-      // Written again, as a sync may have stored the new one meanwhile; what waited in the inbox
-      // goes into the state that stays.
-      ctx.save();
-      done();
-      ctx.render();
-      ctx.sync();
-      throw error;
-    }
+      return next;
+    });
+  } catch (error) {
+    // What waited in the inbox goes into the state that stays.
+    done();
+    ctx.render();
+    ctx.sync();
+    throw error;
   } finally {
-    release();
     ctx.replacing = false;
     done();
   }
   setLocale(state.settings.language);
   ctx.applyTheme();
+  // The restored state is not taken for changes until this says what it is (sync/index.js).
+  if (answer === 'only') await pauseSync();
+  else if (answer === 'combine' || answer === 'replace') {
+    // Offline and the like: the answer is kept, and carried out by the next run.
+    // Off, no numbers were shown, so a replace is kept unconfirmed and asked about again.
+    await Sync.adopt(answer, { confirmed: answer === 'replace' && !!Sync.status().on }).catch((error) => toast(problemText(error?.code)));
+  }
   ctx.chosen = null;
   ctx.categoryMonth = '';
   ctx.filter = { month: '', trip: '', category: '' };
@@ -204,9 +227,12 @@ async function restore(ctx, text) {
   let replacing = false;
   try {
     const opened = isEncrypted(text) ? await unlock(text) : { backup: readBackup(text), passphrase: null };
-    if (opened && await preview(ctx, opened.backup, opened.passphrase)) {
+    // The preview says what the restore does to sync, so that has to be known.
+    if (opened) await Sync.load();
+    const answer = opened ? await confirmRestore(ctx, opened.backup, opened.passphrase) : null;
+    if (answer) {
       replacing = true;
-      await apply(ctx, opened.backup, opened.passphrase);
+      await apply(ctx, opened.backup, opened.passphrase, answer);
       return true;
     }
   } catch (error) {
@@ -499,7 +525,8 @@ export async function backupView(ctx) {
   return h('div', { class: 'backup' },
     backLink('settings', t('nav.settings')),
     h('h1', {}, t('backup.title')),
-    b.folder ? statusCard(ctx, folderOk) : introCard(ctx),
+    // A browser can not be given a folder to write to by itself.
+    isWeb() ? null : b.folder ? statusCard(ctx, folderOk) : introCard(ctx),
     passphraseCard(ctx),
     restoreCard(ctx, files),
     copyCard(ctx),

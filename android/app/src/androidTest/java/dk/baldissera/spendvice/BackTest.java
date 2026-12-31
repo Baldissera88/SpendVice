@@ -3,6 +3,7 @@ package dk.baldissera.spendvice;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -46,19 +47,50 @@ public class BackTest {
             && route.equals(App.text("document.body.dataset.route")));
     }
 
+    private static final String FOCUSED = "document.activeElement === document.querySelector('" + AMOUNT + "')";
+
+    /** Opens the sheet as a person does, with a finger on "+ Add purchase". */
     private static void openAddSheet() throws Exception {
         App.go("purchases");
-        App.clickButton("+ Add purchase");
+        App.tap("#main .btn.primary.big");
         App.waitForElement(AMOUNT);
+        logCursor();
+    }
+
+    /** What the app itself does with the cursor, for a person to read in the log. Asserts nothing. */
+    private static void logCursor() throws Exception {
+        long seen = SystemClock.uptimeMillis();
+        for (long at : new long[] {0, 300, 1_000, 3_000}) {
+            long left = seen + at - SystemClock.uptimeMillis();
+            if (left > 0) SystemClock.sleep(left);
+            String focused = App.text("(e => e ? e.tagName + ' name=' + (e.getAttribute('name') || '-')"
+                + " + ' id=' + (e.id || '-') : 'none')(document.activeElement)");
+            Log.i("SVTEST", "New purchase sheet: API " + Build.VERSION.SDK_INT + ", " + at + " ms: focus on "
+                + focused + ", keyboard " + (App.keyboardShown() ? "shown" : "not shown"));
+        }
+    }
+
+    /**
+     * Puts the cursor in the amount with a finger, whoever had it, and types. Each step is checked,
+     * and all of it is done again if a tap or a key was lost.
+     */
+    private static void typeAmount(String value) throws Exception {
+        Device.waitFor("'" + value + "' typed into the amount", 45_000, () -> {
+            App.tap(AMOUNT);
+            SystemClock.sleep(700);
+            if (!App.is(FOCUSED)) return false;
+            App.is("((document.querySelector('" + AMOUNT + "').value = ''), true)");
+            App.type(value);
+            SystemClock.sleep(1_500);
+            return value.equals(App.text("document.querySelector('" + AMOUNT + "').value"));
+        });
     }
 
     @Test
     public void aSheetWithTypedTextAsksBeforeItIsDiscarded() throws Exception {
         App.setUp();
         openAddSheet();
-        App.tap(AMOUNT);
-        App.type("123");
-        waitForAmount("123");
+        typeAmount("123");
         App.hideKeyboard();
 
         back();
@@ -85,9 +117,7 @@ public class BackTest {
     public void backWhileThePageIsBusyKeepsTheTypedText() throws Exception {
         App.setUp();
         openAddSheet();
-        App.tap(AMOUNT);
-        App.type("123");
-        waitForAmount("123");
+        typeAmount("123");
         App.hideKeyboard();
         MainActivity activity = App.resumed();
 
@@ -146,10 +176,8 @@ public class BackTest {
         // An emulator has a hardware keyboard, which would keep the on-screen one away.
         Device.change("secure", "show_ime_with_hard_keyboard", "1");
         openAddSheet();
-        App.tap(AMOUNT);
+        typeAmount("12");
         Device.waitFor("the keyboard", 30_000, App::keyboardShown);
-        App.type("12");
-        waitForAmount("12");
 
         back();
         Device.waitFor("the keyboard to be hidden", 20_000, () -> !App.keyboardShown());

@@ -4,12 +4,14 @@ import { h, icon, emptyState } from '../ui.js';
 import { isoDate, monthOf, monthName } from '../dates.js';
 import { sum, onDay, inMonth, latest, monthStatus, activeTrips } from '../totals.js';
 import { t, fmtDate, fmtMoney } from '../i18n/index.js';
-import { purchaseRow, budgetBar, pendingNote, addButton, markFresh, figureSize } from './common.js';
+import { isWeb } from '../platform.js';
+import { purchaseRow, budgetBar, pendingNote, addButton, markFresh, figureSize, checkNote } from './common.js';
 import { travelCard } from './travel.js';
 import { hasConsent } from './setup.js';
 import { backupWarning } from './backup.js';
+import { syncWarning } from './sync.js';
 import { cashCard } from './cash.js';
-import { goalsCard } from './goals.js';
+import { goalsCard, toBudget } from './goals.js';
 
 const notice = (cls, href, iconName, title, text, action, onclick) => h('a', { class: `card notice ${cls}`, href, onclick },
   icon(iconName),
@@ -17,6 +19,8 @@ const notice = (cls, href, iconName, title, text, action, onclick) => h('a', { c
 
 /** Typing purchases by hand is a choice; only a recording that was asked for and fails is a warning. */
 function warning(ctx) {
+  // A computer has no notifications to read, so there is nothing to put right.
+  if (isWeb()) return null;
   if (!hasConsent(ctx.state)) {
     return notice('manual', '#settings/consent', 'hand', t('home.manualTitle'), t('home.manualText'), t('home.manualAction'));
   }
@@ -72,7 +76,8 @@ function summary(ctx, compact) {
       state.purchases.length ? h('div', { class: 'slip-row', id: 'month-total' },
         h('span', { class: 'label-line' }, monthName(month, { month: 'long' })), h('strong', {}, ctx.money(inThisMonth.total))) : null,
       status ? h('div', { class: 'budget-section', id: 'month-budget' },
-        h('h2', {}, t('home.monthBudget')), budgetBar(ctx, status)) : null),
+        h('h2', {}, t('home.monthBudget')), budgetBar(ctx, status),
+        checkNote(ctx, 'month', state.settings.budgetCheck, state.settings.monthBudget, { onEdit: () => { ctx.go('settings'); toBudget(); } })) : null),
     pendingNote(inThisMonth.pending),
   ];
 }
@@ -98,12 +103,13 @@ export function home(ctx) {
   return h('div', {},
     h('h1', { class: 'sr-only' }, t('home.title')),
     warning(ctx),
+    syncWarning(ctx, notice),
     backupWarning(ctx),
     travelling ? [trips, summary(ctx, true)] : [summary(ctx, false), trips],
     add,
     cashCard(ctx),
     goalsCard(ctx),
-    h('section', { class: 'card' },
+    h('section', { class: 'card latest' },
       h('h2', { class: 'head' }, t('home.latest')),
       rows.length
         ? h('ul', { class: 'purchases' }, rows)

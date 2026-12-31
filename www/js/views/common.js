@@ -1,6 +1,7 @@
 // Pieces several screens share: purchase rows, budget bars and the app picker.
 
-import { h, bar, icon } from '../ui.js';
+import { h, bar, icon, toast } from '../ui.js';
+import { Sync } from '../sync/index.js';
 import { categoryName } from '../categories.js';
 import { t, tn, fmtMoney, fmtNumber, locale } from '../i18n/index.js';
 import { timeOfDay } from '../dates.js';
@@ -77,6 +78,33 @@ export function budgetBar(ctx, status) {
       h('span', {}, t('budget.of', { pct: fmtNumber(Math.floor(status.pct)), limit: ctx.money(status.limit) })),
       h('strong', {}, left >= 0 ? t('budget.left', { amount: ctx.money(left) }) : t('budget.over', { amount: ctx.money(-left) }))),
   );
+}
+
+/**
+ * The mark on a budget figure that was typed in another home currency and could not be converted
+ * (sync/replica.js): what was typed, and a tap to keep the figure as it is or to change it.
+ * `kind` is 'month', 'goal' or 'trip'. Without `onEdit` there is only the line.
+ */
+export function checkNote(ctx, kind, check, figure, { id, onEdit } = {}) {
+  if (!check) return null;
+  const button = (key, label, onclick) => h('button', { type: 'button', class: 'btn small', 'data-key': `check-${key}`, onclick }, label);
+  return h('div', { class: 'check-note' },
+    h('p', { class: 'small' }, t('sync.check.note', { amount: ctx.money(check.n, check.in) })),
+    onEdit ? h('p', { class: 'row wrap' },
+      button('keep', t('sync.check.keep', { amount: ctx.money(figure ?? check.n) }), async () => {
+        await checked(ctx, kind, id);
+        toast(t('common.saved'));
+        ctx.render();
+      }),
+      button('edit', t('sync.check.edit'), onEdit)) : null);
+}
+
+/** The person has said what the figure is: the mark goes, here and in what is synced. */
+export async function checked(ctx, kind, id) {
+  if (kind === 'month') delete ctx.state.settings.budgetCheck;
+  else delete ctx.state[kind === 'goal' ? 'goals' : 'trips'].find((x) => x.id === id)?.check;
+  await ctx.changed();
+  await Sync.confirmBudget(kind, id);
 }
 
 export const addButton = (ctx) => h('button', {

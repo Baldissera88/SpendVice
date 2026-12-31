@@ -7,7 +7,7 @@ export default {
   'split.noTrips': 'Opprett en reise først, så kan du fordele utgiftene her.',
   'split.you': 'Deg',
   'split.people': 'Hvem er med?',
-  'split.peopleEmpty': 'Legg til dem du deler utgifter med. SpendVice sender ikke navnene noe sted.',
+  'split.peopleEmpty': 'Legg til dem du deler utgifter med. Navnene blir på denne enheten, med mindre du slår på synkronisering, som lagrer dem kryptert i din egen Google Disk.',
   'split.personName': 'Navn på reisekamerat',
   'split.add': 'Legg til',
   'split.addPerson': 'Legg til en reisekamerat',

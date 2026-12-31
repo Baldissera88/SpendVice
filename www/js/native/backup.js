@@ -10,7 +10,7 @@
 // pickFile()                    → { name, data } or { cancelled: true }   (phone only)
 // Errors carry code NO_FOLDER, NO_ACCESS, TOO_LARGE or FAILED.
 
-import { isNative, fakeStore, expose } from './fake.js';
+import { isNative, isTest, fakeStore, expose } from './fake.js';
 
 // Outside the app's own storage, like a real folder: "delete all data" leaves the files.
 const FILES = 'spendvice-folder';
@@ -72,4 +72,16 @@ function fakePlugin() {
   };
 }
 
-export const Backup = isNative ? window.Capacitor.Plugins.SpendBackup : fakePlugin();
+// A computer: no folder to write to by itself. Files are downloaded and picked by the page.
+const absent = () => ({
+  folder: async () => ({ name: null, ok: false }),
+  chooseFolder: async () => ({ cancelled: true }),
+  forget: async () => {},
+  list: async () => ({ files: [] }),
+  write: async () => { throw Object.assign(new Error('NO_FOLDER'), { code: 'NO_FOLDER' }); },
+  read: async () => { throw Object.assign(new Error('FAILED'), { code: 'FAILED' }); },
+  remove: async () => {},
+  pickFile: async () => ({ cancelled: true }),
+});
+
+export const Backup = isNative ? window.Capacitor.Plugins.SpendBackup : isTest ? fakePlugin() : absent();

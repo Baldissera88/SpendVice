@@ -1,5 +1,7 @@
 // Boot, router, rendering and the sync with the notification listener.
 
+// First: it takes a web sign-in's answer out of the address before anything reads it.
+import './native/sync.js';
 import { h, toast } from './ui.js';
 import { loadState, saveState, defaultState } from './store.js';
 import { Spend } from './native.js';
@@ -7,7 +9,9 @@ import { ensureRates } from './rates.js';
 import { collect, retryPending, applyRates } from './ingest.js';
 import { budgetForNative } from './totals.js';
 import { isoDate, forgetDates } from './dates.js';
-import { t, setLocale, locale, fmtMoney } from './i18n/index.js';
+import { t, setLocale, locale, fmtMoney, useWebTexts } from './i18n/index.js';
+import { isWeb, webRoute, holdTab, takeTab, registerWorker } from './platform.js';
+import { installKeys } from './keys.js';
 import { applySubscriptions } from './subscriptions.js';
 import { hasUnseenWeek } from './insights.js';
 import { bump, remember } from './perf.js';
@@ -38,9 +42,10 @@ import { convertCash, cashRateDates, priceCash } from './cash.js';
 import './reminders.js';
 import './goals.js';
 import './year.js';
-import { openQuickAdd } from './quickadd.js';
+import './sync/index.js';
+import { openQuickAdd, parseLink } from './quickadd.js';
 
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 
 const VIEWS = {
   home, purchases, trips, insights, settings, subscriptions, split, pro,
@@ -56,14 +61,16 @@ let queue = Promise.resolve();
 
 /** 'split/abc' is the route 'split' with the parameter 'abc'. */
 function parseHash() {
-  const [name, ...rest] = location.hash.slice(1).split('/');
+  // What follows a '?' belongs to a link that opens a new purchase (quickadd.js).
+  const [path, ...query] = location.hash.slice(1).split('?');
+  const [name, ...rest] = path.split('/');
   let param = rest.join('/');
   try {
     param = decodeURIComponent(param);
   } catch {
     param = '';
   }
-  return { name: Object.hasOwn(VIEWS, name) ? name : 'home', param };
+  return { name: Object.hasOwn(VIEWS, name) ? name : 'home', param, query: query.join('?') };
 }
 
 const ctx = {
@@ -84,7 +91,7 @@ const ctx = {
   money: (amount, currency = ctx.state.settings.home) => fmtMoney(amount, currency),
   // Saving counts the data version up (store.js).
   save: () => saveState(ctx.state).catch(() => toast(t('error.save'))),
-  render: () => render(),
+  render: (unasked) => render(unasked),
   /** The control of Settings to go to, set by a link on Home. */
   jump: '',
   go(route) {
@@ -296,9 +303,19 @@ let shownRoute = null;
 /** `unasked`: the redraw comes from a sync, not from something the user did. */
 async function render(unasked = false) {
   const turn = ++renderCount;
+  // A phone's page asked for on a computer (an old link, a bookmark).
+  const elsewhere = isWeb() && webRoute(location.hash);
+  if (elsewhere) history.replaceState(null, '', `#${elsewhere}`);
   // People who installed before the consent step existed are asked once too.
   const first = !ctx.state.settings.watchedSetupDone || needsConsent(ctx.state, ctx.watched);
   const route = first ? 'setup' : ctx.route();
+  // A link to a new purchase that arrives during the first run is followed when that is done.
+  if (first && ctx.route() === 'add') ctx.waiting = location.hash;
+  else if (!first && ctx.waiting) {
+    const link = ctx.waiting;
+    ctx.waiting = '';
+    setTimeout(() => { location.hash = link; });
+  }
   // Each step of the first run is a page of its own.
   const page = first ? `${route}/${ctx.param()}/${ctx.setupStep}` : `${route}/${ctx.param()}`;
 
@@ -344,10 +361,12 @@ async function render(unasked = false) {
 async function openLinked() {
   const id = ctx.param();
   if (document.body.dataset.route === 'add' && ctx.route() === 'add') {
+    const { query } = parseHash();
+    // Before anything is saved: a reload must not add it again.
     history.replaceState(null, '', '#home');
     shownRoute = 'home/';
     document.body.dataset.route = 'home';
-    openQuickAdd(ctx, { cash: id === 'cash' });
+    openQuickAdd(ctx, { cash: id === 'cash', link: query ? parseLink(query, ctx.home()) : null });
     return;
   }
   // Nothing is linked to while the first run is showing.
@@ -367,7 +386,28 @@ const painted = () => new Promise((resolve) => {
   setTimeout(resolve, 100);
 });
 
+/** What only the web edition has to set up before its first screen. False: this tab stays aside. */
+async function startWeb() {
+  useWebTexts(true);
+  // css/desktop.css only counts here, not on a tablet running the app.
+  document.documentElement.dataset.web = '';
+  document.querySelector('link[rel=icon]').href = 'icons/icon-192.png';
+  // The rail comes first for the Tab key too.
+  document.querySelector('header.top').after(document.querySelector('.tabs'));
+  if (await holdTab()) return true;
+  // A link to a new purchase that lands in a set-aside tab brings the app here.
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#add')) takeTab(); });
+  setLocale();
+  document.body.dataset.route = 'setup';
+  main.replaceChildren(h('section', { class: 'card' },
+    h('h1', {}, t('web.otherTab.title')),
+    h('p', {}, t('web.otherTab.text')),
+    h('button', { type: 'button', class: 'btn primary big', onclick: takeTab }, t('web.otherTab.button'))));
+  return false;
+}
+
 async function boot() {
+  if (isWeb() && !(await startWeb())) return;
   // The same things are asked for again and again while the data stands still.
   remember();
   setLocale();
@@ -412,6 +452,10 @@ async function boot() {
   }
   ctx.sync();
   openLinked();
+  if (isWeb()) {
+    installKeys(ctx);
+    registerWorker(() => toast(t('web.updated')));
+  }
 }
 
 boot();

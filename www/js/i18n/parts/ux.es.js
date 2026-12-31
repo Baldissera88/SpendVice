@@ -1,6 +1,6 @@
 // Texts added after the accessibility and usability review.
 export default {
-  'ux.promise': 'SpendVice no envía tus compras a ningún sitio.',
+  'ux.promise': 'SpendVice no envía tus compras a ningún sitio, salvo que actives la sincronización, que guarda copias cifradas en tu propio Google Drive.',
   'ux.continueManual': 'Continuar sin registro automático',
   'ux.nameLimit': 'Un nombre puede tener {max} caracteres como máximo.',
   'ux.goal.hasBudget': 'Tu presupuesto mensual ya pone un límite a todo.',

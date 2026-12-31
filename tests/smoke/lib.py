@@ -66,6 +66,11 @@ def serve():
     raise RuntimeError("server did not start")
 
 
+def stand_in(context):
+    """Turns on the stand-in phone (www/js/platform.js): without this a browser is the web edition."""
+    context.add_init_script("window.__SPENDVICE_TEST__ = true")
+
+
 def launch(p):
     try:
         return p.chromium.launch()
@@ -79,6 +84,7 @@ def app(browser, url, locale="da-DK", scheme="light"):
     Fails on any error or warning in the browser console."""
     errors, asked = [], []
     context = browser.new_context(viewport=PHONE, locale=locale, color_scheme=scheme, accept_downloads=True)
+    stand_in(context)
 
     def rates(route):
         address = route.request.url

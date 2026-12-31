@@ -51,10 +51,34 @@
       '重试'
     ]
   };
+  // The published web edition runs in a browser: there is no Android WebView to speak of. The app
+  // itself is served from "localhost".
+  var host = location.hostname;
+  if (host && host !== 'localhost' && host !== '127.0.0.1') {
+    texts = {
+      en: ['SpendVice needs a newer browser', 'This browser is too old to show SpendVice.',
+        'Update your browser, or open SpendVice in a current one.', 'What is saved in this browser is not affected.', 'Try again'],
+      da: ['SpendVice kræver en nyere browser', 'Denne browser er for gammel til at vise SpendVice.',
+        'Opdater din browser, eller åbn SpendVice i en nyere.', 'Det, der er gemt i denne browser, bliver ikke berørt.', 'Prøv igen'],
+      sv: ['SpendVice behöver en nyare webbläsare', 'Den här webbläsaren är för gammal för att visa SpendVice.',
+        'Uppdatera webbläsaren eller öppna SpendVice i en nyare.', 'Det som är sparat i den här webbläsaren påverkas inte.', 'Försök igen'],
+      nb: ['SpendVice trenger en nyere nettleser', 'Denne nettleseren er for gammel til å vise SpendVice.',
+        'Oppdater nettleseren, eller åpne SpendVice i en nyere.', 'Det som er lagret i denne nettleseren blir ikke berørt.', 'Prøv igjen'],
+      de: ['SpendVice braucht einen neueren Browser', 'Dieser Browser ist zu alt, um SpendVice anzuzeigen.',
+        'Aktualisiere deinen Browser oder öffne SpendVice in einem aktuellen.', 'Was in diesem Browser gespeichert ist, bleibt unberührt.', 'Erneut versuchen'],
+      es: ['SpendVice necesita un navegador más reciente', 'Este navegador es demasiado antiguo para mostrar SpendVice.',
+        'Actualiza el navegador o abre SpendVice en uno actual.', 'Lo guardado en este navegador no se ve afectado.', 'Volver a intentarlo'],
+      fr: ['SpendVice a besoin d’un navigateur plus récent', 'Ce navigateur est trop ancien pour afficher SpendVice.',
+        'Mettez votre navigateur à jour, ou ouvrez SpendVice dans un navigateur récent.', 'Ce qui est enregistré dans ce navigateur n’est pas touché.', 'Réessayer'],
+      zh: ['SpendVice 需要更新版本的浏览器', '此浏览器版本过旧，无法显示 SpendVice。',
+        '请更新浏览器，或在较新的浏览器中打开 SpendVice。', '此浏览器中保存的内容不受影响。', '重试']
+    };
+  }
   var code = String(navigator.language || 'en').toLowerCase().split(/[-_]/)[0];
   // Norwegian is reported as "no", "nb" or "nn".
   if (code === 'no' || code === 'nn') code = 'nb';
-  // English is what the page already says.
+  // English is what the page already says, unless it was swapped for the browser's words.
+  if (!texts.hasOwnProperty(code)) code = 'en';
   if (!texts.hasOwnProperty(code)) return;
   var ids = ['title', 'why', 'how', 'safe', 'retry'];
   for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).textContent = texts[code][i];

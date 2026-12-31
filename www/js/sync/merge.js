@@ -36,7 +36,9 @@ const later = (a = '', b = '') => (a > b ? a : b);
 function newer(a, b) {
   if (a.u !== b.u) return a.u > b.u ? a : b;
   if (!!a.d !== !!b.d) return a.d ? a : b;
-  return !a.d && text(b.v) > text(a.v) ? b : a;
+  // Nearly always the same record from two places: seen without sorting its keys.
+  if (a.d || JSON.stringify(a.v) === JSON.stringify(b.v)) return a;
+  return text(b.v) > text(a.v) ? b : a;
 }
 
 /** The stamp of a deletion by the user; a fold's own tombstone ('+') is none. */
@@ -51,6 +53,9 @@ function changed(a, b) {
 
 export function join(a, b) {
   const win = newer(a, b);
+  const other = win === a ? b : a;
+  // The usual case: the other record has nothing to add.
+  if (!other.d && !other.to && !other.t && !other.ch && !other.x && (other.o ?? []).every((d) => win.o?.includes(d))) return win;
   const o = union(a.o, b.o);
   const to = a.to && b.to ? (a.to < b.to ? a.to : b.to) : a.to ?? b.to;
   const t = Math.max(a.t ?? 0, b.t ?? 0);

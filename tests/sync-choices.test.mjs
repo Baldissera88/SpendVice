@@ -4,14 +4,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import util from 'node:util';
 
 import { world, phone, add, edit, remove, notice, told, PASS } from './fixtures/sync-devices.mjs';
 import { edit as anyChange, moreEdits, END } from './fixtures/random-edits.mjs';
 import { bigState, random } from './fixtures/big-state.mjs';
 import { createSync } from '../www/js/sync/index.js';
 import { memoryStorage, memoryTransport } from '../www/js/sync/memory.js';
-import { encode, decode, decodeMeta, keyFor, deviceFile, META, normalizePassphrase } from '../www/js/sync/codec.js';
+import { decode, decodeMeta, keyFor, deviceFile, META, normalizePassphrase } from '../www/js/sync/codec.js';
 import { replaceState } from '../www/js/replace.js';
 import { bump } from '../www/js/perf.js';
 import { claimTab } from '../www/js/tab.js';
@@ -62,6 +61,20 @@ test('one notification on two phones is one purchase, 30 s, 3 min, 45 min or 10 
   // A day and more apart they are two.
   const { a } = await both(25 * 60 * MIN);
   assert.equal(a.ctx.state.purchases.length, 2);
+});
+
+test('a wallet\'s notice still pairs with the bank\'s when another phone\'s copy of that came first', async () => {
+  const { w, a, b } = await pair();
+  told(b.ctx.state, notice({ postedAt: NINE + 3000 }));
+  await b.changed();
+  await b.run();
+  told(a.ctx.state, notice({ postedAt: NINE, pkg: 'com.example.wallet', appLabel: 'Google Wallet' }));
+  await a.changed();
+  await a.run();
+  told(a.ctx.state, notice({ postedAt: NINE + 5000 }));
+  await a.changed();
+  await w.settle();
+  for (const d of [a, b]) assert.equal(only(d).pkgs.length, 2);
 });
 
 test('different notifications are never one, however alike', async () => {
@@ -557,7 +570,7 @@ test('a clock far ahead is named, and does not take the others with it', async (
   await b.run();
   const next = await decode(w.storage.files.get(deviceFile(mine)).bytes, key);
   assert.ok(Number(next.records.get(`purchases/${other.id}`).u.slice(0, 13)) < w.clock.time + 2 * 86_400_000);
-  assert.ok(file && typeof encode === 'function');
+  assert.ok(file);
 });
 
 test('spaces and the way a letter is typed do not change the passphrase', async () => {
@@ -665,12 +678,6 @@ test('any history ends in one state: edits of every kind, pauses, restores and s
     const want = view(devices[0].ctx.state);
     for (const [i, d] of devices.entries()) {
       whole(d.ctx.state, `seed ${seed}, end`);
-      const got = view(d.ctx.state);
-      for (const key of Object.keys(want)) {
-        if (util.isDeepStrictEqual(got[key], want[key])) continue;
-        const l = (v) => (Array.isArray(v) ? v.map((x) => JSON.stringify(x)) : [JSON.stringify(v)]);
-        console.log('DIFF', seed, i, key, l(got[key]).filter((x) => !l(want[key]).includes(x)).slice(0, 5), l(want[key]).filter((x) => !l(got[key]).includes(x)).slice(0, 5), d.ctx.state.settings.home, devices[0].ctx.state.settings.home, d.sync.status());
-      }
       assert.deepStrictEqual(view(d.ctx.state), want, `seed ${seed}, device ${i + 1}`);
     }
     for (const d of devices) assert.equal((await d.run()).changed, 0, `seed ${seed}: it stays`);

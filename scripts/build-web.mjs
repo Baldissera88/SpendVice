@@ -1,4 +1,5 @@
-// Publishes www/ as the web edition in docs/app/ (GitHub Pages serves docs/). Run: npm run build:web
+// Builds the web edition from www/ into web-dist/ (not committed). Run: npm run build:web
+// The folder is then published on the address chosen for the web edition (WEB_APP_URL in www/js/config.js).
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -38,7 +39,7 @@ export function build(root = ROOT) {
   return files;
 }
 
-export function write(out = join(ROOT, 'docs', 'app'), files = build()) {
+export function write(out = join(ROOT, 'web-dist'), files = build()) {
   rmSync(out, { recursive: true, force: true });
   for (const [path, data] of files) {
     mkdirSync(dirname(join(out, path)), { recursive: true });
@@ -48,7 +49,7 @@ export function write(out = join(ROOT, 'docs', 'app'), files = build()) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const out = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'docs', 'app');
+  const out = process.argv[2] ? resolve(process.argv[2]) : join(ROOT, 'web-dist');
   const files = write(out);
   console.log(`${files.size} files in ${out}`);
 }

@@ -206,6 +206,9 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
         seen.set(key, s);
         dirty.add(key);
       }
+      // What was just compared need not be compared as text again by the next pass.
+      for (const p of state.purchases) known.set(p.id, { fields: fieldsOf(p), pass });
+      whole = false;
     },
 
     /**

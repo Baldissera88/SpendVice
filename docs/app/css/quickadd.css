@@ -1,9 +1,0 @@
-/* The quick sheet for a new purchase, and its help in Settings. */
-.quick-money input[name="amount"] { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.quick-form .chips { margin-bottom: var(--s3); }
-/* Stays in reach when the keyboard takes half the screen. */
-.quick-save { position: sticky; bottom: var(--s2); z-index: 1; margin-bottom: var(--s3); }
-.quick-done .lead { overflow-wrap: anywhere; }
-.quick-help h3 { margin: var(--s4) 0 var(--s2); font-size: 1rem; }
-.quick-help p, .quick-help ol { font-size: 0.9rem; }
-.quick-help ol { padding-inline-start: 1.4em; }

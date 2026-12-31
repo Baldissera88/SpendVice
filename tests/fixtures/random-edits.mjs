@@ -60,7 +60,7 @@ export function edit(state, rnd, n) {
   else if (change === 11 && p.merchant) {
     state.merchantCategory[normalizeMerchant(p.merchant)] = rnd.pick(CATEGORIES);
     ingest(state, inboxItems(3, { seed: 2000 + n, end: END }));
-  } else if (change === 12) {
+  } else if (change === 12 && state.trips.length) {
     const trip = state.trips[0];
     const [from, to] = [day(), day()].map((at) => isoDate(at)).sort();
     Object.assign(trip, { from, to });

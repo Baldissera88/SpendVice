@@ -23,7 +23,7 @@ FOLDER = Path(tempfile.mkdtemp())
 
 @contextmanager
 def published():
-    """docs/app as a fresh build makes it, served from /SpendVice/app/."""
+    """The web edition as a fresh build makes it, served from /SpendVice/app/."""
     site = FOLDER / "site"
     subprocess.run(["node", str(ROOT / "scripts" / "build-web.mjs"), str(site / "SpendVice" / "app")], check=True,
                    stdout=subprocess.DEVNULL)

@@ -54,3 +54,20 @@ h2.group { letter-spacing: normal; line-height: inherit; hyphens: manual; overfl
   .slip:not(.compact) .hero-number.wide, .figure.wide, .tv-big.wide { font-size: 8vw; }
   .slip:not(.compact) .hero-number.wider, .figure.wider, .tv-big.wider { font-size: 7vw; }
 }
+
+/* The Save button that stays in reach stands on a strip of the sheet's colour, so that nothing
+   shows through under it, with a short fade above. */
+.save-bar { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; margin: 0 -20px; padding: var(--s2) 20px calc(var(--s3) + env(safe-area-inset-bottom)); background: var(--surface); }
+.save-bar::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: 20px; background: linear-gradient(transparent, var(--surface)); pointer-events: none; }
+.save-bar .quick-save { position: static; margin: 0; }
+
+.welcome-promise { margin-top: var(--s3); font-size: var(--t-small); color: var(--muted); }
+.budget-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; }
+.pro-tag { display: inline-block; margin-inline-start: var(--s2); padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--muted); font-size: 0.75rem; font-weight: 700; vertical-align: middle; }
+.breakdown .figure-row { align-items: center; }
+.figure-stack { margin-inline-start: auto; text-align: end; }
+.figure-stack strong, .figure-stack small { display: block; }
+.figure-stack small { color: var(--muted); font-size: var(--t-small); }
+.older-trips > summary { margin-bottom: var(--s3); }
+.refund-unmatched > summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.tv-owed { font-weight: 650; }

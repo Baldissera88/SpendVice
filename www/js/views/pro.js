@@ -17,6 +17,9 @@ function message(flow) {
   return null;
 }
 
+/** Also free: everything billing does not lock (pro.js `FEATURES` is all it does). */
+const ALSO_FREE = ['freeBackup', 'freeCash', 'freeRefunds', 'freeTeach', 'freeLock', 'freeReceipts', 'freeQuick', 'freeSync'];
+
 /** Price, buy and restore. Nothing at all while nothing is for sale. */
 function store(ctx) {
   const enforced = billing.enforced();
@@ -55,7 +58,7 @@ export function pro(ctx) {
         h('strong', {}, t(`pro.feature.${id}`)), h('small', {}, t(`pro.desc.${id}`)))))),
     h('section', { class: 'card' },
       h('h2', {}, t('pro.free')),
-      h('ul', { class: 'features' }, FREE.map((id) => h('li', {}, t(`pro.${id}`))))),
+      h('ul', { class: 'features' }, [...FREE, ...ALSO_FREE].map((id) => h('li', {}, t(`pro.${id}`))))),
     h('p', { class: 'muted small' }, t('pro.promise')),
   );
 }

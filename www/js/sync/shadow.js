@@ -97,6 +97,17 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
     },
 
     /**
+     * Whether everything noted at the last pass is in `state` still, unchanged. More may be there,
+     * but nothing that is known as deleted: that came back with a restore.
+     */
+    holds(state) {
+      const items = project(state);
+      const { home } = state.settings;
+      return [...seen].every(([key, s]) => items.has(key) && signature(key, items.get(key), home) === s)
+        && [...items.keys()].every((key) => seen.has(key) || !records.get(key)?.d);
+    },
+
+    /**
      * Stamps what differs from the last pass. Returns how many records changed. `touched` is given
      * while a choice is pending: it collects the keys changed since baseline().
      */

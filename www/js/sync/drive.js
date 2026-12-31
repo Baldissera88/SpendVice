@@ -21,6 +21,10 @@ const TRIES = 4;
 // Failures in a row, without a byte more being confirmed, before a resumable upload is given up.
 const UPLOAD_FAILURES = 6;
 const BASE_TIME = 30_000;
+// The longest a request waits because Drive says so; asked for more, it gives up and says how long.
+const PATIENCE = 30;
+// How long what a listing said about ids is relied on.
+const FRESH_MS = 60_000;
 // The slowest connection that is still waited for, in bytes per millisecond (20 kB/s).
 const SLOWEST = 20;
 
@@ -78,12 +82,20 @@ const NO_PERMISSION = ['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIE
 export const isTransient = (status, reason = '') => status === 429 || (status >= 500 && status < 600)
   || (status === 403 && RATE_LIMITS.includes(reason));
 
-/** The SyncError for an answer that is not a success. Only the status and Google's reason are kept. */
-export function errorFor(status, reason = '') {
+/** The seconds of a Retry-After header, which holds them or a date; 0 without one. */
+export function secondsAsked(value, now = Date.now()) {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds);
+  return Math.max(0, Math.ceil((Date.parse(value) - now) / 1000)) || 0;
+}
+
+/** The SyncError for an answer that is not a success. Only the status, Google's reason and how long it asks to be left are kept. */
+export function errorFor(status, reason = '', retryAfter = 0) {
   const code = status === 401 || (status === 403 && NO_PERMISSION.includes(reason)) ? 'signed-out'
     : status === 403 && /quota.*exceeded/i.test(reason) && !RATE_LIMITS.includes(reason) ? 'quota'
       : 'failed';
-  return new SyncError(code, `Drive ${status}${reason ? ` ${reason}` : ''}`, { status, reason });
+  return new SyncError(code, `Drive ${status}${reason ? ` ${reason}` : ''}`, { status, reason, ...(retryAfter && { retryAfter }) });
 }
 
 const isOffline = () => globalThis.navigator?.onLine === false;
@@ -95,11 +107,14 @@ const isOffline = () => globalThis.navigator?.onLine === false;
  */
 export function driveTransport(getToken, options = {}) {
   const {
-    fetcher = (...args) => fetch(...args), sleep = wait, backoff = 500, chunk = CHUNK, baseTime = BASE_TIME,
+    fetcher = (...args) => fetch(...args), sleep = wait, backoff = 500, chunk = CHUNK, baseTime = BASE_TIME, now = Date.now,
   } = options;
+  // name → file as last listed: reading and writing need the id, and a listing is a request.
+  let known = new Map();
+  let listedAt = 0;
 
-  const pause = (attempt, retryAfter) => {
-    const asked = Math.min(Number(retryAfter) || 0, 30) * 1000;
+  const pause = (attempt, retryAfter = 0) => {
+    const asked = Math.min(retryAfter, PATIENCE) * 1000;
     return sleep(Math.max(asked, backoff * 2 ** attempt * (1 + Math.random() / 4)));
   };
 
@@ -173,8 +188,9 @@ export function driveTransport(getToken, options = {}) {
       }
       if ((answer.status >= 200 && answer.status < 300) || allow.includes(answer.status)) return answer;
       const reason = reasonOf(textOf(answer));
-      if (!isTransient(answer.status, reason) || attempt >= TRIES - 1) throw errorFor(answer.status, reason);
-      await pause(attempt, answer.header('retry-after'));
+      const asked = secondsAsked(answer.header('retry-after'));
+      if (!isTransient(answer.status, reason) || attempt >= TRIES - 1 || asked > PATIENCE) throw errorFor(answer.status, reason, asked);
+      await pause(attempt, asked);
     }
   }
 
@@ -206,7 +222,15 @@ export function driveTransport(getToken, options = {}) {
       if (!kept.has(file.name)) kept.set(file.name, file);
       else await erase(file.id).catch(() => {});
     }
+    known = kept;
+    listedAt = now();
     return kept;
+  }
+
+  /** The file of that name, from the last listing while that is fresh, else from a new one. */
+  async function find(name) {
+    const file = Math.abs(now() - listedAt) < FRESH_MS ? known.get(name) : undefined;
+    return file ? { file, listed: false } : { file: (await byName()).get(name), listed: true };
   }
 
   /** A multipart upload of a small file. False when the file to replace is gone. */
@@ -285,12 +309,13 @@ export function driveTransport(getToken, options = {}) {
           url = null;
         } else {
           const reason = reasonOf(textOf(answer));
-          failure = errorFor(answer.status, reason);
-          if (!isTransient(answer.status, reason)) throw failure;
+          const asked = secondsAsked(answer.header('retry-after'));
+          failure = errorFor(answer.status, reason, asked);
+          if (!isTransient(answer.status, reason) || asked > PATIENCE) throw failure;
         }
       }
       if (++failures >= UPLOAD_FAILURES) throw failure;
-      await pause(failures - 1, answer?.header('retry-after'));
+      await pause(failures - 1, secondsAsked(answer?.header('retry-after')));
       if (url) {
         ask = true;
       } else {
@@ -310,21 +335,37 @@ export function driveTransport(getToken, options = {}) {
       return [...(await byName()).values()].map(({ name, modified, size }) => ({ name, modified, size }));
     },
     async read(name) {
-      const file = (await byName()).get(name);
-      if (!file) return null;
-      // Refused before anything is downloaded.
-      if (file.size > MAX_BYTES) throw new SyncError('damaged', 'Drive: file too large', { file: name });
-      const answer = await request(`${fileUrl(file.id)}?alt=media`, { expect: file.size }, [404]);
-      return answer.status === 404 ? null : answer.bytes;
+      for (;;) {
+        const { file, listed } = await find(name);
+        if (!file) return null;
+        // Refused before anything is downloaded.
+        if (file.size > MAX_BYTES) throw new SyncError('damaged', 'Drive: file too large', { file: name });
+        const answer = await request(`${fileUrl(file.id)}?alt=media`, { expect: file.size }, [404]);
+        if (answer.status !== 404) return answer.bytes;
+        known.delete(name);
+        // Gone, unless the id was remembered and another file has the name by now.
+        if (listed) return null;
+      }
     },
     async write(name, bytes) {
       const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-      const file = (await byName()).get(name);
-      if (file && await upload(file.id, { name }, data)) return;
-      // New, or removed by another device while it was being written.
+      for (;;) {
+        const { file, listed } = await find(name);
+        if (!file) break;
+        if (await upload(file.id, { name }, data)) {
+          known.set(name, { ...file, size: data.length });
+          return;
+        }
+        // Removed by another device while it was being written.
+        known.delete(name);
+        if (listed) break;
+      }
       await upload(null, { name, parents: [FOLDER] }, data);
+      // The next that needs it lists again, and sees it if two devices made one at once.
+      known.delete(name);
     },
     async remove(name) {
+      known.delete(name);
       for (const file of await allFiles()) {
         if (file.name === name) await erase(file.id);
       }

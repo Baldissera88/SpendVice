@@ -5,7 +5,7 @@ import { CATEGORIES, categoryName } from '../categories.js';
 import { t, tn } from '../i18n/index.js';
 import { monthOf, monthName, isoDate, daysAgo } from '../dates.js';
 import { groupByDay, dayOfGroup, sum, inMonth, inTrip } from '../totals.js';
-import { purchaseRow, pendingNote, addButton, markFresh } from './common.js';
+import { purchaseRow, pendingNote, addButton, markFresh, shopName } from './common.js';
 import { unmatchedSection } from './refund-parts.js';
 import { editPurchase } from './edit.js';
 
@@ -43,7 +43,12 @@ export function purchases(ctx) {
     if (trip) list = inTrip(list, trip);
     if (filter.category) list = list.filter((p) => p.category === filter.category);
     const needle = (filter.query || '').trim().toLocaleLowerCase();
-    if (needle) list = list.filter((p) => (p.merchant || t('common.unknownShop')).toLocaleLowerCase().includes(needle));
+    if (needle) {
+      const has = (text) => !!text && text.toLocaleLowerCase().includes(needle);
+      // A handful of names against thousands of purchases: looked through once.
+      const categories = new Set(CATEGORIES.filter((id) => has(categoryName(id))));
+      list = list.filter((p) => categories.has(p.category) || has(shopName(p)) || has(p.note));
+    }
     const sums = sum(list);
     total.replaceChildren(...(list.length
       ? [h('span', {}, tn('common.purchases', sums.count)), h('span', { class: 'numbers' }, ctx.money(sums.total))] : []));

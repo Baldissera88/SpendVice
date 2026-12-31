@@ -1,7 +1,7 @@
 // What refunds add to the lists and to the edit sheet.
 
 import { h, toast, parseNum, amountText, field, select, dateText } from '../ui.js';
-import { t, fmtMoney } from '../i18n/index.js';
+import { t, fmtMoney, fmtNumber } from '../i18n/index.js';
 import {
   net, refundedAmount, remaining, addRefund, removeRefund, unmatchedRefunds, candidatesFor, attachRefund,
 } from '../refunds.js';
@@ -111,15 +111,21 @@ export function refundLines(ctx, purchase, close) {
     form);
 }
 
+let unmatchedOpen = false;
+
 /** A card listing the refunds that belong to no purchase, or null without any. */
 export function unmatchedSection(ctx, open) {
   const list = unmatchedRefunds(ctx.state);
   if (!list.length) return null;
-  return h('section', { class: 'card refund-unmatched' },
-    h('h2', {}, t('refund.listTitle')),
+  // One closed row: a long list here pushed the search and the purchases out of sight.
+  const node = h('details', {
+    class: 'card refund-unmatched', open: unmatchedOpen, ontoggle: () => { unmatchedOpen = node.open; },
+  },
+    h('summary', {}, `${t('refund.listTitle')} (${fmtNumber(list.length)})`),
     h('p', { class: 'muted small' }, t('refund.listHint')),
     h('ul', { class: 'refund-list' }, list.map((p) => h('li', {}, h('button', {
       type: 'button', class: 'plain', onclick: () => open(ctx, p),
     }, h('strong', {}, fmtMoney(-p.amount, p.currency)),
     h('small', {}, `${dateText(p.at, { day: 'numeric', month: 'short' })} · ${p.merchant || t('common.unknownShop')}`))))));
+  return node;
 }

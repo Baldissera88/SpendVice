@@ -3,11 +3,11 @@
 import { h, bar, emptyState } from '../ui.js';
 import { categoryName } from '../categories.js';
 import { t, tn, fmtDate, fmtMoney, fmtNumber } from '../i18n/index.js';
-import { isoDate, monthName } from '../dates.js';
+import { isoDate, monthName, monthOf } from '../dates.js';
 import { can, proLock, requirePro } from '../pro.js';
 import { yearReview, yearsWithData, offeredYear, parseYear } from '../year.js';
 import { shareText } from './travel.js';
-import { backLink, catGlyph, pendingNote, figureSize, shareOf, feeMatters } from './common.js';
+import { backLink, catGlyph, pendingNote, figureSize, shareOf, feeMatters, proTag } from './common.js';
 
 const percent = (ratio) => fmtNumber(ratio, { style: 'percent', maximumFractionDigits: 0 });
 const longDay = (date) => fmtDate(date, { day: 'numeric', month: 'long' });
@@ -228,8 +228,9 @@ export function yearView(ctx) {
   const back = backLink('insights', t('nav.insights'));
   if (!can(ctx.state, 'year')) return h('div', {}, back, h('h1', {}, t('year.title')), proLock(ctx, 'year'));
   const today = isoDate();
-  const year = parseYear(ctx.param());
   const years = yearsWithData(ctx.state, today);
+  // '#year' alone is the newest year there is something about.
+  const year = ctx.param() ? parseYear(ctx.param()) : years[0] ?? null;
   const r = year === null ? null : yearReview(ctx.state, year, today);
   if (!r) {
     return h('div', { class: 'year' }, back, h('h1', {}, t('year.title')),
@@ -261,10 +262,12 @@ export function yearLink(ctx) {
   const year = offered ?? yearsWithData(ctx.state, today)[0];
   if (year === undefined) return null;
   // Around New Year the finished year stands out until it has been opened.
-  const fresh = offered !== null && can(ctx.state, 'year') && !(ctx.state.review.seenYear >= offered);
+  // Not highlighted over a few days of data: it takes purchases in three months of that year.
+  const months = new Set(ctx.state.purchases.map((p) => monthOf(p.at)).filter((m) => m.startsWith(`${offered}-`)));
+  const fresh = offered !== null && months.size >= 3 && can(ctx.state, 'year') && !(ctx.state.review.seenYear >= offered);
   const hint = offered === null ? t(year === Number(today.slice(0, 4)) ? 'year.linkSoFar' : 'year.linkPast', { year: String(year) })
     : t('year.linkReady', { year: String(year) });
   return h('a', { class: `card link year-link${fresh ? ' fresh' : ''}`, href: `#year/${year}` },
-    h('h2', {}, t('year.title')),
+    h('h2', {}, t('year.title'), proTag(ctx, 'year')),
     h('p', { class: 'muted small' }, hint));
 }

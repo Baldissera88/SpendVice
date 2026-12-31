@@ -12,6 +12,8 @@ javac -encoding UTF-8 -d "$out" \
   "$main/UserRules.java" \
   "$main/Refunds.java" \
   "$main/Withdrawals.java" \
+  "$main/WatchedSet.java" \
+  "$main/LineFile.java" \
   "$test/ParserCases.java" \
   "$test/UserRulesCases.java" \
   "$test/RefundCases.java" \
@@ -23,10 +25,12 @@ javac -encoding UTF-8 -d "$out" \
   "$root/tests/java/RunRefundTests.java" \
   "$root/tests/java/RunWithdrawalTests.java" \
   "$root/tests/java/RunNotWithdrawalTests.java" \
-  "$root/tests/java/RunBaselineTests.java"
+  "$root/tests/java/RunBaselineTests.java" \
+  "$root/tests/java/RunNativeTests.java"
 java -cp "$out" RunParserTests
 java -cp "$out" RunUserRulesTests "$root/tests"
 java -cp "$out" RunRefundTests
 java -cp "$out" RunWithdrawalTests
 java -cp "$out" RunNotWithdrawalTests
 java -cp "$out" RunBaselineTests
+java -cp "$out" RunNativeTests

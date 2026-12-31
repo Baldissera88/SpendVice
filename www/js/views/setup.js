@@ -125,7 +125,7 @@ function languagePicker(ctx) {
   ]);
   picker.addEventListener('change', async () => {
     settings.language = picker.value;
-    setLocale(settings.language);
+    await setLocale(settings.language);
     await ctx.changed();
   });
   return field(t('settings.language'), picker);
@@ -172,7 +172,9 @@ export async function setup(ctx) {
     return h('div', { class: 'onboarding' },
       progress,
       h('h1', {}, t('setup.welcome')),
-      h('section', { class: 'slip' }, h('p', { class: 'welcome-line' }, t('ux.promise'))),
+      h('section', { class: 'slip' },
+        h('p', { class: 'welcome-line' }, t('setup.purpose')),
+        h('p', { class: 'welcome-promise' }, t('ux.promise'))),
       h('section', { class: 'card' },
         web ? languagePicker(ctx) : null,
         field(t('settings.homeCurrency'), homePicker(ctx), t('settings.homeHint')),

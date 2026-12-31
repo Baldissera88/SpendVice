@@ -7,7 +7,7 @@
 **[Download the latest release](../../releases/latest)**: `SpendVice.apk`. It needs Android 8.0 or later.
 
 <p>
-  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-1c7a6b">
+  <img alt="Version 2.5.0" src="https://img.shields.io/badge/version-2.5.0-1c7a6b">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
@@ -27,6 +27,16 @@
 If purchases stop appearing, open the phone's battery settings for SpendVice and allow it to run in the background. Some manufacturers stop background services aggressively.
 
 A new APK installs over the old one and keeps your data, as long as both are signed with the same key. Coming from 1.x, SpendVice asks for your consent once when you open it.
+
+## What's new in 2.5.0
+
+No new features: 2.4 made faster, smaller and harder to break.
+
+- **A much smaller download:** the APK is 2.2 MB, where 2.4.0 was 5.1 MB.
+- **Quicker to start:** only the language you use is read at start.
+- **Sync is lighter and safer:** one request to Google Drive when nothing has changed, longer waits when Google is busy, and fixes for rare cases where a fee, a note, a deletion or a goal was lost or doubled between devices. **Update SpendVice on all your devices**, and do it before you add a new one.
+- **Easier to find things:** search also finds notes and categories; old trips and money back without a purchase are folded away; the first screen says what SpendVice does.
+- Sync is still tried only against a stand-in for Google Drive, not with a real account or a real phone.
 
 ## What's new in 2.4.0
 
@@ -175,6 +185,10 @@ Pro cannot be bought yet. During early access everyone has all of it.
 - The ECB publishes rates for about 30 currencies. For other purchases (for example in AED, VND, EGP and MAD) type the amount in your home currency yourself. The same goes for every foreign purchase when one of these is your home currency.
 - Splitting does not change your own totals: a purchase a companion paid still counts in your spending, budgets and insights. The balance page shows your own share separately.
 - Subscriptions are recognised from their pattern, so some are found only after two or three charges (three for a shop in the category Other), and a regular habit can look like one.
+- Sync: if you delete a purchase while offline and another of your devices then lies unused for more than six months, the purchase can come back when you open that device. Delete it again.
+- Sync: if one device still has 2.4.0, a note you write on an updated device about the same payment can be lost, and a device that joins while still on 2.4.0 can count two equal withdrawal fees as one. Update SpendVice on all your devices.
+- Sync: if the same payment is changed on three devices before they have synced, and deleted on one of them, a corrected shop name can be lost. Check the purchase and correct it again.
+- The tile in Quick Settings is named in the phone's language, not the language chosen in the app.
 - Changing the home currency replaces amounts from the bank or typed by hand with estimates, after you confirm. Budgets are converted at the newest rate; without a network connection they keep their numbers and you are asked to check them.
 
 ## Privacy and data

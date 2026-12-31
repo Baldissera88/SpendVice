@@ -308,6 +308,7 @@ def refund_looks(browser, url):
         page.get_by_role("button", name="Bageriet Exempel").click()
         look_sheet(page, "refund-sheet")
         page.keyboard.press("Escape")
+        page.locator(".refund-unmatched summary").click()
         page.locator(".refund-unmatched button").click()
         expect(page.locator("dialog input[name=amount]")).to_have_value("45,00")
         look_sheet(page, "unmatched-sheet")

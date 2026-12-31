@@ -2,11 +2,16 @@ package dk.baldissera.spendvice;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.NotificationManager;
 import android.os.Build;
 import android.os.SystemClock;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -187,5 +192,67 @@ public class ListenerTest {
         assertHotel(App.waitForPurchases(1));
         App.waitForText("#main .purchases", "Hotel Eksempel");
         assertTrue(logged(HOTEL).getBoolean("parsed"));
+    }
+
+    private static int receipts() {
+        int found = 0;
+        NotificationManager manager = Device.app().getSystemService(NotificationManager.class);
+        for (StatusBarNotification sbn : manager.getActiveNotifications()) {
+            if (sbn.getTag() != null && sbn.getTag().startsWith("receipt:")) found++;
+        }
+        return found;
+    }
+
+    /** The inbox is added to line by line; each line must survive as it is, whatever is in the text. */
+    @Test
+    public void threePaymentsWhileTheAppIsClosedAreThereOnceEach() throws Exception {
+        App.setUp();
+        App.close();
+        // The full stop keeps the second line out of the shop's name.
+        String broken = "You paid 45,00 DKK at Corner Deli.\nThank you for \"shopping\"";
+        Device.bankPosts("Card payment", broken);
+        Device.bankPosts("Card payment", "You paid 30,00 DKK at Kiosk Eksempel");
+        Device.bankPosts("Card payment", "You paid 62,00 DKK at Bakery Eksempel");
+        // A receipt each says the listener has stored all three, without opening the app.
+        Device.waitFor("three receipts", 45_000, () -> receipts() == 3);
+        Log.i("SVTEST", "inbox: three receipts while closed");
+
+        App.open();
+        App.waitForPurchases(3);
+        Device.waitFor("an empty inbox", 20_000, () -> App.plugin("Spend.drain()").getJSONArray("items").length() == 0);
+        SystemClock.sleep(3_000);
+        Log.i("SVTEST", "inbox: purchases " + App.purchases());
+        assertEquals(3, App.purchases().length());
+        assertEquals(45.00, App.purchaseAt("Corner Deli").getDouble("amount"), 0.001);
+        assertEquals(30.00, App.purchaseAt("Kiosk Eksempel").getDouble("amount"), 0.001);
+        assertEquals(62.00, App.purchaseAt("Bakery Eksempel").getDouble("amount"), 0.001);
+        assertNotNull("the line break or the quotes were changed", logged(broken));
+    }
+
+    /** The listener holds the picked apps in memory: each change in settings must reach it. */
+    @Test
+    public void anAppUnpickedInSettingsIsIgnoredUntilPickedAgain() throws Exception {
+        App.setUp();
+        // The first payment makes the listener read the picked apps.
+        Device.bankPosts("Card payment", "You paid 45,00 DKK at Corner Deli");
+        App.waitForPurchases(1);
+
+        App.go("settings");
+        App.click("#main " + App.BANK_BOX);
+        Device.waitFor("no app picked", 20_000,
+            () -> App.plugin("Spend.getWatched()").getJSONArray("packages").length() == 0);
+        String ignored = "You paid 30,00 DKK at Kiosk Eksempel";
+        Device.bankPosts("Card payment", ignored);
+        SystemClock.sleep(8_000);
+        Log.i("SVTEST", "unpicked: log " + App.plugin("Spend.rawLog()"));
+        assertNull("read from an app that is not picked", logged(ignored));
+        assertEquals(1, App.purchases().length());
+
+        App.click("#main " + App.BANK_BOX);
+        Device.waitFor("the bank picked again", 20_000,
+            () -> App.plugin("Spend.getWatched()").getJSONArray("packages").length() == 1);
+        Device.bankPosts("Card payment", "You paid 62,00 DKK at Bakery Eksempel");
+        App.waitForPurchases(2);
+        assertEquals(62.00, App.purchaseAt("Bakery Eksempel").getDouble("amount"), 0.001);
     }
 }

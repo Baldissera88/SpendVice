@@ -425,7 +425,7 @@ body[data-route="setup"] .toast { bottom: calc(var(--s5) + env(safe-area-inset-b
 .tabs a span { min-height: 1.15em; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal; word-break: normal; text-overflow: ellipsis; }
 @container (max-width: 6.8em) { .tabs a span { font-size: 15cqw; } }
 @container (max-width: 5.6em) { .tabs a span { font-size: 12.5cqw; } }
-@container (max-width: 4.6em) { .tabs a span { font-size: 10.5cqw; } }
+@container (max-width: 4.6em) { .tabs a span { font-size: 9.6cqw; } }
 .tabs a[aria-current="page"] { color: var(--text); font-weight: 750; }
 .tabs svg { width: 52px; height: 30px; padding: 4px 15px; border-radius: var(--r-pill); stroke-width: 1.8; flex: none; transition: background var(--fast); }
 .tabs a[aria-current="page"] svg { background: var(--accent); color: var(--accent-ink); }

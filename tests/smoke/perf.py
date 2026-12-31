@@ -9,11 +9,16 @@ these took before the speed work. Environment:
 """
 import json
 import os
+import socket
 import statistics
 import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
 from datetime import date, datetime, timezone
 
-from lib import ROOT, app, expect, finish_setup, run, seed, stored
+from lib import PHONE, ROOT, app, expect, finish_setup, run, seed, stored
 
 PRINT = bool(os.environ.get("PERF_PRINT"))
 THROTTLE = float(os.environ.get("PERF_THROTTLE") or 1)
@@ -235,7 +240,93 @@ LIMITS = {
 }
 
 
+def texts_asked(page):
+    """A list that fills with the language files the page asks for."""
+    asked = []
+    page.on("request", lambda r: "/js/i18n/" in r.url and not r.url.endswith("/index.js")
+            and asked.append(r.url.rsplit("/", 1)[1]))
+    return asked
+
+
+def codes(asked):
+    return sorted({name.split(".")[-2] for name in asked})
+
+
+# Notes the words of the tab bar and the heading at the first moment a screen is there.
+FIRST_WORDS = """
+new MutationObserver((_, o) => {
+  if (!document.body?.dataset.route) return;
+  o.disconnect();
+  window.__words = [document.documentElement.lang, document.querySelector('.tabs a span').textContent];
+}).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-route'] });
+"""
+
+
+def one_language(browser, url):
+    """Only the language in use is read at start, another when it is picked; no other one first."""
+    with app(browser, url) as (page, _):
+        asked = texts_asked(page)
+        page.reload()
+        page.wait_for_function("document.body.dataset.route")
+        assert codes(asked) == ["da", "en"], codes(asked)
+        finish_setup(page)
+        del asked[:]
+        page.goto(url + "#settings")
+        page.locator("select[name=language]").select_option("de")
+        expect(page.locator(".tabs")).to_contain_text("Käufe")
+        assert codes(asked) == ["de"], codes(asked)
+        # The next start reads the picked language, not the phone's, and shows nothing before it.
+        page.add_init_script(FIRST_WORDS)
+        del asked[:]
+        page.reload()
+        page.wait_for_function("window.__words !== undefined")
+        assert codes(asked) == ["de", "en"], codes(asked)
+        assert page.evaluate("window.__words") == ["de-DE", "Start"], page.evaluate("window.__words")
+
+
+def web_offline(browser):
+    """The web edition has every language in its offline copy."""
+    with tempfile.TemporaryDirectory() as out:
+        subprocess.run(["node", str(ROOT / "scripts" / "build-web.mjs"), out], check=True, capture_output=True)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        server = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1",
+                                   "--directory", out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        context = browser.new_context(viewport=PHONE, locale="en-GB")
+        context.route("https://api.frankfurter.dev/**", lambda route: route.abort())
+        try:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            address = f"http://127.0.0.1:{port}/"
+            for _ in range(100):
+                try:
+                    urllib.request.urlopen(address, timeout=1)
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            page.goto(address)
+            page.wait_for_function("navigator.serviceWorker.controller !== null || "
+                                   "navigator.serviceWorker.ready.then((r) => !!r.active)")
+            page.reload()
+            page.wait_for_function("!!navigator.serviceWorker.controller && !!document.body.dataset.route")
+            server.kill()
+            server.wait()
+            context.set_offline(True)
+            page.locator("select[name=language]").select_option("zh")
+            expect(page.locator(".tabs")).to_contain_text("消费")
+            page.reload()
+            expect(page.locator(".tabs")).to_contain_text("消费")
+            assert not errors, errors
+        finally:
+            context.close()
+            server.kill()
+
+
 def scenarios(browser, url):
+    one_language(browser, url)
+    web_offline(browser)
     data = big_state()
     left_at_once(browser, url, data)
     speed(browser, url, data)

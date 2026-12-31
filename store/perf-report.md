@@ -119,3 +119,51 @@ or for the page to be hidden. Before this work, the browser test "change, then r
 two runs; with the explicit commit it has passed in every run since. `tests/smoke/perf.py` checks this, and that a
 change is stored when the page is hidden right after it. An app killed by the system in the middle of a write keeps
 the previous document, as the write is one transaction.
+
+# 2.5
+
+## How it was measured
+
+The same machine type (2-core virtual machine), headless Chromium, the 15,000 made-up purchases of
+`tests/fixtures/big-state.mjs`, processor slowed down four times (x4). No phone and no Android device: the figures
+show which way things went and roughly how much, not what a given phone takes. The machine was shared, and times
+taken while other test suites ran were up to several times higher. "Before" is the tree as 2.4.0 left it.
+
+## Start-up
+
+2.4 started with 258 JavaScript files (1.72 MB), 177 of them texts in eight languages. Now the texts of English
+(the fallback) and of the language in use are read: 126 files (1.14 MB). Another language is read when it is
+picked. The web edition's offline copy still holds all of them.
+
+## Milliseconds, x4, median of five on an otherwise idle machine
+
+| | 2.4.0 | 2.5 |
+|---|---|---|
+| Boot: first paint | 124 | 96 |
+| Boot: usable | 1074 | 673 |
+| Boot: until the main thread is quiet | 1274 | 827 |
+| Add a purchase | 354 | 327 |
+| Add a purchase, until quiet | 465 | 327 |
+| Sync of 50 new notifications | 520 | 455 |
+
+Boot measured apart, the two trees taking turns (11 runs each): 2180 and 1736. The pages, search and the edit sheet
+did not change beyond the noise. A change now looks through the history for subscriptions once, not twice (counted
+in the browser: 2 before, 1 after).
+
+## Memory
+
+JavaScript heap with the big data after start: 11.4 MB. With an empty app, opening every page 2, 22, 62, 102 and 142
+times: 4.2, 4.6, 4.7, 4.7, 4.7 MB, with the same number of listeners and nodes throughout. No leak was found.
+
+## Tried and left out
+
+- `modulepreload` for every file: no measurable gain.
+- Reading rarely opened pages when they are opened: two such pages taken out of the start changed nothing
+  measurable, and they are a few of 126 files.
+
+## With sync
+
+Off (the normal case): nothing per change beyond a look at whether it was ever on. On: noting what changed takes
+about 12 ms per change on the desktop (about 8 ms when nothing did); the upload, five seconds after the last change,
+took 0.5 to 0.75 s of processor time at x4, in the background (measured on a loaded machine, before the sync changes
+of 2.5).

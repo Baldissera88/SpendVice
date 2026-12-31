@@ -33,9 +33,15 @@ def scenarios(browser, url):
     with app(browser, url) as (page, _):
         finish_setup(page)
         tab(page, ROUTE)
-        # Also before there is any subscription.
-        expect(page.locator(".reminder-card")).to_be_visible()
+        # Nothing about reminders until there is a subscription to be reminded of.
+        expect(page.locator(".sub-empty")).to_be_visible()
+        expect(page.locator(".reminder-card")).to_have_count(0)
         assert plan(page)["items"] == []
+        state = stored(page)
+        state["purchases"] = (purchases("Sample Stream Abonnement", [79, 79, 79])
+                              + purchases("Sample Gym Abonnement", [199, 199, 219]))
+        seed(page, state)
+        tab(page, ROUTE)
         # Off until switched on: the offer says what the lock screen will show, and takes one tap.
         expect(page.locator(".reminder-offer")).to_contain_text("låseskærmen")
         expect(page.locator("input[name=reminders]")).to_have_count(0)
@@ -45,10 +51,6 @@ def scenarios(browser, url):
         expect(page.locator(".reminder-offer")).to_have_count(0)
         expect(page.locator("input[name=reminders]")).to_be_checked()
 
-        state = stored(page)
-        state["purchases"] = (purchases("Sample Stream Abonnement", [79, 79, 79])
-                              + purchases("Sample Gym Abonnement", [199, 199, 219]))
-        seed(page, state)
         page.wait_for_function("window.__spendFake.reminders.data().items.length >= 2")
         data = plan(page)
         titles = " | ".join(i["title"] for i in data["items"])

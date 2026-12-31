@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': 'Noch einmal erfassen?',
   'web.link.againText': 'Dieser Kauf wurde vor weniger als einer Minute aus einem Link gespeichert.',
   'web.link.again': 'Erneut erfassen',
+  'web.x.setup.purpose': 'Deine Käufe in einer Ausgabenliste, in deiner Währung.',
 };

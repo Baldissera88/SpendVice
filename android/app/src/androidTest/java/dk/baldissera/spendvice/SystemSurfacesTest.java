@@ -39,7 +39,7 @@ public class SystemSurfacesTest {
     @Rule(order = 1)
     public final FailureReport report = new FailureReport();
 
-    private static Notification posted(String tagStart) {
+    static Notification posted(String tagStart) {
         NotificationManager manager = Device.app().getSystemService(NotificationManager.class);
         for (StatusBarNotification sbn : manager.getActiveNotifications()) {
             if (sbn.getTag() != null && sbn.getTag().startsWith(tagStart)) return sbn.getNotification();
@@ -74,7 +74,7 @@ public class SystemSurfacesTest {
             () -> App.is("[...document.querySelectorAll('dialog[open] input')].some(i => i.value === 'Corner Deli')"));
     }
 
-    private static boolean shows(View view, String part) {
+    static boolean shows(View view, String part) {
         if (view.getVisibility() != View.VISIBLE) return false;
         if (view instanceof TextView && ((TextView) view).getText().toString().contains(part)) return true;
         if (view instanceof ViewGroup) {
@@ -86,7 +86,7 @@ public class SystemSurfacesTest {
         return false;
     }
 
-    private static String words(View view) {
+    static String words(View view) {
         if (view.getVisibility() != View.VISIBLE) return "";
         if (view instanceof TextView) return "[" + ((TextView) view).getText() + "]";
         StringBuilder out = new StringBuilder();
@@ -97,7 +97,7 @@ public class SystemSurfacesTest {
         return out.toString();
     }
 
-    private static boolean onMain(AtomicReference<AppWidgetHostView> view, String part) {
+    static boolean onMain(AtomicReference<AppWidgetHostView> view, String part) {
         AtomicReference<Boolean> found = new AtomicReference<>(false);
         Device.instrumentation().runOnMainSync(() -> {
             found.set(shows(view.get(), part));

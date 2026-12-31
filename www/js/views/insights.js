@@ -9,7 +9,7 @@ import { can, proLock } from '../pro.js';
 import { weekInsight, hasUnseenWeek, weekOf, lastWeek, addDays, monthTrend } from '../insights.js';
 import { findSubscriptions, subscriptionTotals } from '../subscriptions.js';
 import { net } from '../refunds.js';
-import { pendingNote, catGlyph, figureSize, shareOf, feeMatters } from './common.js';
+import { pendingNote, catGlyph, figureSize, shareOf, feeMatters, shopName, proTag } from './common.js';
 import { editPurchase } from './edit.js';
 import { goalsLink } from './goals.js';
 import { yearLink } from './year.js';
@@ -85,7 +85,7 @@ function weekCard(ctx) {
     ] : null,
     h('ul', { class: 'facts' },
       week.biggest ? fact(t('insights.biggest'), ctx.money(net(week.biggest)),
-        `${week.biggest.merchant || t('common.unknownShop')} · ${fmtDate(week.biggest.at, { weekday: 'short' })}`,
+        `${shopName(week.biggest)} · ${fmtDate(week.biggest.at, { weekday: 'short' })}`,
         () => editPurchase(ctx, week.biggest)) : null,
       week.shop ? fact(t('insights.shop'), week.shop.name,
         `${tn('insights.visits', week.shop.visits)} · ${ctx.money(week.shop.total)}`) : null,
@@ -100,7 +100,7 @@ function subscriptionsCard(ctx) {
     if (totals.count) text = tn('insights.subsSummary', totals.count, { amount: ctx.money(totals.monthly) });
   }
   return h('a', { class: 'card link', href: '#subscriptions' },
-    h('h2', {}, t('insights.subscriptions')),
+    h('h2', {}, t('insights.subscriptions'), proTag(ctx, 'subscriptions')),
     h('p', { class: 'muted small' }, text));
 }
 
@@ -170,9 +170,9 @@ function categoryCard(ctx, month) {
         type: 'button', class: 'plain',
         onclick: () => { Object.assign(ctx.filter, { month, category: c.id, trip: '', query: '' }); ctx.go('purchases'); },
       },
-      h('span', { class: 'row between wrap' },
+      h('span', { class: 'row between figure-row' },
         h('span', { class: 'name' }, catGlyph(c.id), categoryName(c.id)),
-        h('strong', { class: 'numbers' }, `${ctx.money(c.total)} · ${shareOf((c.total / total.total) || 0)}`)),
+        h('span', { class: 'figure-stack numbers' }, h('strong', {}, ctx.money(c.total)), h('small', {}, shareOf((c.total / total.total) || 0)))),
       bar(c.total, rows[0].total)))))
       : h('p', { class: 'muted' }, t('insights.emptyMonth')));
 }
@@ -196,7 +196,7 @@ export function insights(ctx) {
 
   return h('div', { class: 'insights' },
     h('h1', {}, t('insights.title')),
-    can(ctx.state, 'insights') ? weekCard(ctx) : proLock(ctx, 'insights'),
+    can(ctx.state, 'insights') ? weekCard(ctx) : null,
     subscriptionsCard(ctx),
     goalsLink(ctx),
     yearLink(ctx),
@@ -206,5 +206,7 @@ export function insights(ctx) {
     }, months.map((m) => [m, monthName(m)]))),
     trendCard(ctx, month, pick),
     categoryCard(ctx, month),
+    // What is locked comes after what is there for everyone.
+    can(ctx.state, 'insights') ? null : proLock(ctx, 'insights'),
   );
 }

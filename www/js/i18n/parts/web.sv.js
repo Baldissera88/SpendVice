@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': 'Registrera det igen?',
   'web.link.againText': 'Det här köpet sparades från en länk för mindre än en minut sedan.',
   'web.link.again': 'Registrera igen',
+  'web.x.setup.purpose': 'Dina köp i en utgiftslista, i din egen valuta.',
 };

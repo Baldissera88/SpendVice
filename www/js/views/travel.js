@@ -10,6 +10,7 @@ import {
   tripStats, localCurrency, bankRate, converterRate, quickAmounts, suggestTrip, tripSummary, recentlyEnded,
 } from '../travel.js';
 import { budgetBar, pendingNote, figureSize } from './common.js';
+import { owedLines } from './split.js';
 import { editTrip, tripCheck } from './trips.js';
 import { cashTripLine } from './cash.js';
 
@@ -83,6 +84,7 @@ export function summaryDialog(ctx, trip) {
         h('h3', {}, t('travel.sum.categories')),
         h('dl', {}, s.categories.map((c) => h('div', { class: 'kv' }, h('dt', {}, categoryName(c.id)), h('dd', { class: 'numbers' }, ctx.money(c.total))))),
         pendingNote(s.pending),
+        owedLines(ctx, trip).map((line) => h('p', { class: 'tv-owed' }, line)),
         h('button', { type: 'button', class: 'btn primary big', onclick: () => shareText(trip.name, summaryText(ctx, trip)) }, t('travel.share')),
       ] : h('p', {}, t('travel.sum.empty'))),
     actions: [{ label: t('common.close'), value: false }],

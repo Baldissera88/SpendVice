@@ -187,6 +187,8 @@ public class SyncPlugin extends Plugin {
             reject(call, "FAILED");
             return;
         }
+        // Another sign-in may have started while Google was asked: that call gets its answer too.
+        if (pending != null) reject(pending, "CANCELLED");
         pending = call;
         try {
             activity.startIntentSenderForResult(intent.getIntentSender(), REQUEST_CONSENT, null, 0, 0, 0);
@@ -369,6 +371,8 @@ public class SyncPlugin extends Plugin {
             else if (status == CommonStatusCodes.SIGN_IN_REQUIRED || status == CommonStatusCodes.INVALID_ACCOUNT) code = "SIGNED_OUT";
             // The Google Cloud project does not know this package and certificate.
             else if (status == CommonStatusCodes.DEVELOPER_ERROR) code = "SETUP";
+            // The same mistake, as Google's identity screens report it under another status.
+            else if (String.valueOf(error.getMessage()).contains("28444")) code = "SETUP";
         }
         reject(call, code);
     }

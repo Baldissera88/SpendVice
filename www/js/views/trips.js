@@ -1,7 +1,7 @@
 // Trips with dates and an optional budget.
 
 import { h, bar, dialog, confirmDialog, parseNum, field, select, dateText, amountText, emptyState, fieldError } from '../ui.js';
-import { t, tn, currencyName } from '../i18n/index.js';
+import { t, tn, currencyName, fmtNumber } from '../i18n/index.js';
 import { can, canSaveTrip, requirePro } from '../pro.js';
 import { categoryName } from '../categories.js';
 import { isoDate, daysBetween } from '../dates.js';
@@ -146,13 +146,35 @@ function tripCard(ctx, trip) {
   );
 }
 
+/** How many ended trips are full cards; the rest are folded away. */
+const RECENT = 3;
+let olderOpen = false;
+
+function olderTrips(ctx, list) {
+  if (!list.length) return null;
+  let filled = false;
+  const fill = () => {
+    if (filled) return;
+    filled = true;
+    node.append(...list.map((x) => tripCard(ctx, x)));
+  };
+  const node = h('details', {
+    class: 'older-trips', open: olderOpen,
+    ontoggle: () => { olderOpen = node.open; if (node.open) fill(); },
+  }, h('summary', { class: 'btn big', onclick: fill }, t('trips.older', { n: fmtNumber(list.length) })));
+  if (olderOpen) fill();
+  return node;
+}
+
 export function trips(ctx) {
   const list = [...ctx.state.trips].sort((a, b) => b.from.localeCompare(a.from));
+  const ended = list.filter((x) => tripPhase(x) === 'ended');
+  const older = ended.slice(RECENT);
   return h('div', {},
     h('h1', {}, t('trips.title')),
     suggestionCard(ctx),
     h('button', { type: 'button', class: 'btn primary big gap-below', onclick: () => editTrip(ctx, null) }, t('trips.new')),
-    list.length ? list.map((x) => tripCard(ctx, x))
+    list.length ? [list.filter((x) => !older.includes(x)).map((x) => tripCard(ctx, x)), olderTrips(ctx, older)]
       : emptyState('trip', t('trips.empty')),
   );
 }

@@ -1,8 +1,8 @@
 export default {
   'split.title': 'Fordel udgifter',
   'split.open': 'Fordel udgifter',
-  'split.open.transfers.one': '{n} betaling mangler',
-  'split.open.transfers.other': '{n} betalinger mangler',
+  'split.open.transfers.one': '{n} overførsel mangler, før I er lige',
+  'split.open.transfers.other': '{n} overførsler mangler, før I er lige',
   'split.noTrips': 'Opret en rejse først, så kan du fordele udgifterne her.',
   'split.you': 'Dig',
   'split.people': 'Hvem er med?',

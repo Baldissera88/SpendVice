@@ -9,7 +9,8 @@ import {
   liveShares, removeSettlement, removeSplit, saveSplit, settle, settlementMinor, shareMinors, splitOf, splitRestEqually, toMinor,
   transfers, tripSplits, tripsForPurchase,
 } from '../split.js';
-import { backLink, pendingNote, catGlyph } from './common.js';
+import { backLink, pendingNote, catGlyph, shopName } from './common.js';
+import { editTrip } from './trips.js';
 import { shareText } from './travel.js';
 import { net as netOf } from '../refunds.js';
 import { refundBadge } from './refund-parts.js';
@@ -25,6 +26,12 @@ function sentence(ctx, { from, to, amount }, shared = false) {
   if (from === ME) return t(shared ? 'split.share.iOwe' : 'split.youOwe', vars);
   if (to === ME) return t(shared ? 'split.share.owesMe' : 'split.owesYou', vars);
   return t('split.owes', vars);
+}
+
+/** Who still owes whom on a trip, one sentence per transfer; none without companions. */
+export function owedLines(ctx, trip) {
+  if (!can(ctx.state, 'split') || !peopleOf(ctx.state, trip.id).length) return [];
+  return transfers(balances(ctx.state, trip).net).map((x) => sentence(ctx, x));
 }
 
 /** A small form that adds a companion to the trip. */
@@ -147,7 +154,7 @@ export function splitDialog(ctx, purchase, trip) {
 
         const home = Number.isFinite(purchase.home) && local !== ctx.home() ? ` · ${ctx.money(purchase.home)}` : '';
         box.replaceChildren(
-          h('p', { class: 'lead' }, `${purchase.merchant || t('common.unknownShop')} · ${fmtMoney(purchase.amount, local)}${home}`),
+          h('p', { class: 'lead' }, `${shopName(purchase)} · ${fmtMoney(purchase.amount, local)}${home}`),
           field(t('split.paidBy'), select({
             name: 'payer', value: draft.payer, onchange: (e) => { draft.payer = e.target.value; },
           }, members.map((id) => [id, nameOf(ctx, id)]))),
@@ -363,7 +370,10 @@ export function split(ctx) {
     ];
   } else if (ctx.state.trips.length) {
     content = ctx.state.trips.map((x) => h('a', { class: 'card link', href: `#split/${encodeURIComponent(x.id)}` }, h('h2', {}, x.name)));
-  } else content = h('p', { class: 'empty' }, t('split.noTrips'));
+  } else {
+    content = [h('p', { class: 'empty' }, t('split.noTrips')),
+      h('button', { type: 'button', class: 'btn primary big', onclick: () => editTrip(ctx, null) }, t('trips.new'))];
+  }
   return h('div', {}, backLink('trips', t('nav.trips')), h('h1', {}, t('split.title')), content);
 }
 

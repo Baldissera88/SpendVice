@@ -7,7 +7,7 @@ import { isoDate, monthName } from '../dates.js';
 import { budgetStatus } from '../totals.js';
 import { can, proLock, requirePro } from '../pro.js';
 import { progress, closestGoal, history, suggestLimit, saveGoal, deleteGoal, goalFor } from '../goals.js';
-import { backLink, catGlyph, pendingNote, checkNote } from './common.js';
+import { backLink, catGlyph, pendingNote, checkNote, proTag } from './common.js';
 import { Sync } from '../sync/index.js';
 
 const goalName = (goal) => (goal.kind === 'total' ? t('goal.everything') : categoryName(goal.category));
@@ -183,6 +183,6 @@ export function goalsCard(ctx) {
 export function goalsLink(ctx) {
   const count = can(ctx.state, 'goals') ? ctx.state.goals.length : 0;
   return h('a', { class: 'card link', href: '#goals' },
-    h('h2', {}, t('goal.title')),
+    h('h2', {}, t('goal.title'), proTag(ctx, 'goals')),
     h('p', { class: 'muted small' }, count ? tn('goal.summary', count) : t('goal.hint')));
 }

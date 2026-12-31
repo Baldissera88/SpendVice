@@ -225,14 +225,20 @@ export function migrate(input) {
   return s;
 }
 
-export async function loadState() {
+/** `before` gets the stored language first, so that its texts are there when the state is read. */
+export async function loadState(before) {
   const stored = await tx('readonly', (s) => s.get('state'));
+  await before?.(stored?.settings?.language);
   return stored ? migrate(stored) : defaultState();
 }
 
-export const saveState = (state) => {
+/**
+ * `counted`: the caller has already counted the version up for everything it changed (app.js), so
+ * that what has been worked out since is still right and is not thrown away.
+ */
+export const saveState = (state, { counted = false } = {}) => {
   // Whatever is saved has changed: see perf.js.
-  bump();
+  if (!counted) bump();
   // Not from a tab that a newer one has taken over from (tab.js).
   return tx('readwrite', (s) => { if (mayWrite()) s.put(state, 'state'); });
 };

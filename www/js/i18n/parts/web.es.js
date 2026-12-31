@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': '¿Registrarla otra vez?',
   'web.link.againText': 'Esta compra se guardó desde un enlace hace menos de un minuto.',
   'web.link.again': 'Registrar otra vez',
+  'web.x.setup.purpose': 'Tus compras en una lista de gastos, en tu moneda.',
 };

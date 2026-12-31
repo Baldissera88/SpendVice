@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The tests of sync between this build and the released one read the released code from history.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -69,6 +72,9 @@ jobs:
           cp android/app/build/outputs/bundle/release/app-release.aab SpendVice.aab
           sha256sum SpendVice.apk SpendVice.aab > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          # Needed to read a crash report from a shrunk build. Kept with the build, not published.
+          cp android/app/build/outputs/mapping/release/mapping.txt mapping.txt || true
+          ls -l SpendVice.apk SpendVice.aab
 
       - uses: actions/upload-artifact@v4
         with:
@@ -77,6 +83,7 @@ jobs:
             SpendVice.apk
             SpendVice.aab
             SHA256SUMS.txt
+            mapping.txt
 
       # A build signed with a temporary key must never become a release.
       - name: Publish release when the version is new

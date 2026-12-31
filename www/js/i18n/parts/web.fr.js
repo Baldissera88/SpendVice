@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': 'L’enregistrer à nouveau ?',
   'web.link.againText': 'Cet achat a été enregistré depuis un lien il y a moins d’une minute.',
   'web.link.again': 'Enregistrer à nouveau',
+  'web.x.setup.purpose': 'Vos achats dans une liste de dépenses, dans votre devise.',
 };

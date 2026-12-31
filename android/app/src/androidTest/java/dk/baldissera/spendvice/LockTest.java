@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -333,6 +334,36 @@ public class LockTest {
         App.go("settings/lock");
         App.waitForElement("input[name=appLock]:disabled");
         App.waitForElement(".lock-unavailable");
+    }
+
+    /** The native lock screen gets its words from the web app, in the app's language. */
+    @Test
+    public void theLockScreenIsInTheLanguageChosenInTheApp() throws Exception {
+        assumePinTest();
+        setUpWithPurchaseAndPin();
+        App.go("settings");
+        App.fill("select[name=language]", "de", "change");
+        App.waitForText("#region h2", "Währung und Sprache");
+        turnLockOn();
+        lockImmediately();
+        App.go("home");
+        leaveWithHome();
+        Device.startFromOutside();
+        dismissPrompt();
+
+        Device.waitFor("SpendVice in front", 30_000, () -> App.resumed() != null);
+        assertNotEquals("the web view is visible", View.VISIBLE, webVisibility(App.resumed()));
+        assertTrue("the lock screen is not in German",
+            device.wait(Until.hasObject(By.pkg(Device.APP).text("SpendVice ist gesperrt")), 20_000));
+        assertFalse("English on the lock screen", onScreen("SpendVice is locked"));
+        UiObject2 button = device.wait(
+            Until.findObject(By.pkg(Device.APP).text(Pattern.compile("(?i)entsperren"))), 20_000);
+        assertTrue("no Entsperren button", button != null);
+        Log.i("SVTEST", "lock screen in German, button " + button.getText());
+        button.click();
+        enterPin();
+        Device.waitFor("the web view to be back", 30_000,
+            () -> App.resumed() != null && webVisibility(App.resumed()) == View.VISIBLE);
     }
 
     /** Needs no PIN, so it runs on every level. */

@@ -132,10 +132,35 @@ final class Device {
         shell("settings put " + namespace + " " + key + " " + value);
     }
 
-    /** Puts back the settings and removes the PIN, if a test changed them. */
+    private static final String OUR_LOCALE = "spendvice_test_locale";
+
+    /**
+     * Gives SpendVice alone another language, as Settings → Apps → Language does (API 33). The
+     * system's language cannot be changed without root. False if this image does not take it.
+     */
+    static boolean setAppLocale(String tag) throws Exception {
+        requireEmulator();
+        if (Build.VERSION.SDK_INT < 33) return false;
+        shell("settings put global " + OUR_LOCALE + " 1");
+        shell("cmd locale set-app-locales " + APP + " --user 0 --locales " + tag);
+        String answer = shell("cmd locale get-app-locales " + APP + " --user 0").trim();
+        Log.i("SVTEST", "app locales: " + answer);
+        return answer.contains(tag);
+    }
+
+    static void removeOurAppLocale() throws Exception {
+        requireEmulator();
+        if (Build.VERSION.SDK_INT < 33 || !"1".equals(setting("global", OUR_LOCALE))) return;
+        // Without --locales the list is emptied: the app follows the phone again.
+        shell("cmd locale set-app-locales " + APP + " --user 0");
+        shell("settings delete global " + OUR_LOCALE);
+    }
+
+    /** Puts back the settings, the app's language and the PIN, if a test changed them. */
     static void restore() throws Exception {
         requireEmulator();
         removeOurPin();
+        removeOurAppLocale();
         for (String[] entry : CHANGED) {
             String old = setting("global", SAVED + entry[1]);
             if ("null".equals(old)) continue;

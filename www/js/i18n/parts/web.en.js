@@ -27,4 +27,5 @@ export default {
   'web.link.againTitle': 'Record it again?',
   'web.link.againText': 'This purchase was saved from a link less than a minute ago.',
   'web.link.again': 'Record again',
+  'web.x.setup.purpose': 'Your purchases in one spending list, in your own currency.',
 };

@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': '再记录一次吗？',
   'web.link.againText': '不到一分钟前，这笔消费已通过链接保存。',
   'web.link.again': '再次记录',
+  'web.x.setup.purpose': '把你的消费汇总成一份清单，以你的本币显示。',
 };

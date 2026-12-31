@@ -12,7 +12,7 @@ import { applyFee } from '../ingest.js';
 import { toCsv, shareFile, clearExports } from '../export.js';
 import { clearAll, defaultState } from '../store.js';
 import { isWeb } from '../platform.js';
-import { appPicker, installedApps, restrictedHelp, checkNote, checked } from './common.js';
+import { appPicker, installedApps, restrictedHelp, checkNote, checked, scanNow } from './common.js';
 import { editPurchase } from './edit.js';
 import { teachView, teachLink } from './teach.js';
 import { importView } from './import.js';
@@ -31,7 +31,7 @@ export async function exportCsv(ctx, purchases, what) {
   if (!purchases.length) { toast(t('export.none')); return; }
   const slug = what.toLowerCase().replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '') || 'export';
   try {
-    await shareFile(`spendvice-${slug}.csv`, toCsv(purchases, ctx.state.trips, ctx.home()), 'text/csv');
+    await shareFile(`spendvice-${slug}.csv`, toCsv(purchases, ctx.state.trips, ctx.home(), ctx.state), 'text/csv');
     toast(t('export.done'));
   } catch (error) {
     console.error(error);
@@ -180,13 +180,7 @@ function earlierCard(ctx) {
     h('p', { class: 'muted small' }, t('settings.earlierText')),
     h('button', {
       type: 'button', class: 'btn',
-      onclick: async () => {
-        const { connected, found } = await Spend.scan();
-        if (!connected) { toast(t('settings.scanOff')); return; }
-        await ctx.sync();
-        toast(found ? tn('settings.scanFound', found) : t('settings.scanNone'));
-        ctx.render();
-      },
+      onclick: () => scanNow(ctx),
     }, t('settings.scan')),
     h('button', { type: 'button', class: 'btn gap', onclick: () => editPurchase(ctx, null) }, t('settings.addWithDate')),
   );

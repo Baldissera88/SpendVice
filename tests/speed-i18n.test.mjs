@@ -4,7 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const INDEX = new URL('../www/js/i18n/index.js', import.meta.url);
 
@@ -60,4 +63,27 @@ test('every language can be read the way the app reads it', () => {
   `);
   assert.equal(out.length, 8);
   assert.ok(out.every((n) => n > out[0] * 0.9), String(out));
+});
+
+test('a language that could not be loaded is tried again when it is asked for again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spendvice-i18n-'));
+  try {
+    cpSync(new URL('../www/js/i18n/', import.meta.url), join(dir, 'i18n'), { recursive: true });
+    writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+    const code = `import { renameSync } from 'node:fs';
+      process.getBuiltinModule = undefined; console.error = () => {};
+      const i18n = await import(${JSON.stringify(pathToFileURL(join(dir, 'i18n/index.js')).href)});
+      const file = ${JSON.stringify(join(dir, 'i18n/da.js'))};
+      renameSync(file, file + '.away');
+      await i18n.setLocale('da', []);
+      const out = [i18n.language()];
+      renameSync(file + '.away', file);
+      await i18n.setLocale('da', []);
+      out.push(i18n.language(), i18n.t('nav.home'));
+      console.log(JSON.stringify(out));`;
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(out), ['en', 'da', 'Oversigt']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

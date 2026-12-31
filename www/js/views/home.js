@@ -5,7 +5,8 @@ import { isoDate, monthOf, monthName } from '../dates.js';
 import { sum, onDay, inMonth, latest, monthStatus, activeTrips } from '../totals.js';
 import { t, fmtDate, fmtMoney } from '../i18n/index.js';
 import { isWeb } from '../platform.js';
-import { purchaseRow, budgetBar, pendingNote, addButton, markFresh, figureSize, checkNote } from './common.js';
+import { purchaseRow, budgetBar, pendingNote, addButton, markFresh, figureSize, checkNote, shopName, scanNow } from './common.js';
+import { editPurchase } from './edit.js';
 import { travelCard } from './travel.js';
 import { hasConsent } from './setup.js';
 import { backupWarning } from './backup.js';
@@ -53,7 +54,7 @@ function announce(ctx, purchases) {
   if (!purchases.length || document.body.dataset.route !== 'home') return;
   const text = purchases.map((p) => t('ux.recorded', {
     amount: Number.isFinite(p.home) ? ctx.money(p.home) : fmtMoney(p.amount, p.currency),
-    shop: p.merchant || t('common.unknownShop'),
+    shop: shopName(p),
   })).join('. ');
   // An open sheet hides the rest of the page from a screen reader.
   const region = [...document.querySelectorAll('dialog[open]')].at(-1)?.querySelector(':scope > .ux-live') ?? arrivals;
@@ -75,6 +76,11 @@ function summary(ctx, compact) {
       // Before the first purchase there is no month to tell about.
       state.purchases.length ? h('div', { class: 'slip-row', id: 'month-total' },
         h('span', { class: 'label-line' }, monthName(month, { month: 'long' })), h('strong', {}, ctx.money(inThisMonth.total))) : null,
+      // The budget's field is far down in Settings.
+      state.purchases.length && !(state.settings.monthBudget > 0) ? h('a', {
+        class: 'budget-link', href: '#settings',
+        onclick: (e) => { e.preventDefault(); ctx.go('settings'); toBudget(); },
+      }, t('home.setBudget')) : null,
       status ? h('div', { class: 'budget-section', id: 'month-budget' },
         h('h2', {}, t('home.monthBudget')), budgetBar(ctx, status),
         checkNote(ctx, 'month', state.settings.budgetCheck, state.settings.monthBudget, { onEdit: () => { ctx.go('settings'); toBudget(); } })) : null),
@@ -113,6 +119,11 @@ export function home(ctx) {
       h('h2', { class: 'head' }, t('home.latest')),
       rows.length
         ? h('ul', { class: 'purchases' }, rows)
-        : emptyState('receipt', t(reading(ctx) ? 'ux.home.emptyAuto' : 'home.empty'))),
+        : [emptyState('receipt', t(reading(ctx) ? 'ux.home.emptyAuto' : 'home.empty')),
+          // Something to do while the first payment is waited for.
+          reading(ctx) ? [
+            h('button', { type: 'button', class: 'btn big', 'data-key': 'home-scan', onclick: () => scanNow(ctx) }, t('settings.scan')),
+            h('button', { type: 'button', class: 'btn big gap', 'data-key': 'home-earlier', onclick: () => editPurchase(ctx, null) }, t('settings.addWithDate')),
+          ] : null]),
   );
 }

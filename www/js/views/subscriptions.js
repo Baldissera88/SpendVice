@@ -83,7 +83,8 @@ export function subscriptions(ctx) {
       h('h2', {}, t('subs.emptyTitle')),
       h('p', {}, t('subs.emptyText')),
       h('p', { class: 'muted' }, t('subs.emptyManual'))),
-    reminderSection(ctx),
+    // Nothing to be reminded of yet, so no card about it; one that is on can still be turned off.
+    all.length || ctx.state.reminders.on ? reminderSection(ctx) : null,
     hidden.length ? h('details', { class: 'card' },
       h('summary', {}, tn('subs.ignored', hidden.length)),
       h('ul', { class: 'charges' }, hidden.map((x) => h('li', {},

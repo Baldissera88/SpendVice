@@ -61,7 +61,8 @@
   :root[data-web] .toast { bottom: var(--s5); }
   :root[data-web] .dialog .toast { bottom: auto; }
   /* No keyboard takes half the screen here, and a Save bar that stays put would lie over a field. */
-  :root[data-web] .dialog .quick-save { position: static; }
+  :root[data-web] .dialog .save-bar { position: static; }
+  :root[data-web] .dialog .save-bar::before { content: none; }
 }
 
 /* ---------- Home in two columns: figures and warnings, then the latest purchases ---------- */

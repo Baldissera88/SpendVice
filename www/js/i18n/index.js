@@ -49,13 +49,24 @@ export const DICTS = {
 
 const merged = (files) => Object.assign({}, ...files.map((file) => file.default));
 const loading = new Map();
+// How often a language has failed to load: a file that failed is remembered as failed by the
+// browser under its name, so the next try asks under another.
+const failed = new Map();
 
 /** Fetches the texts of one language, once. */
 function load(code) {
   if (DICTS[code]) return Promise.resolve();
   if (!loading.has(code)) {
     const files = [`./${code}.js`, ...PARTS.map((part) => `./parts/${part}.${code}.js`)];
-    loading.set(code, Promise.all(files.map((file) => import(file))).then((all) => { DICTS[code] = merged(all); }));
+    const again = failed.get(code);
+    loading.set(code, Promise.all(files.map((file) => import(again ? `${file}?again=${again}` : file)))
+      .then((all) => { DICTS[code] = merged(all); })
+      .catch((error) => {
+        // Tried again the next time the language is asked for.
+        loading.delete(code);
+        failed.set(code, (again ?? 0) + 1);
+        throw error;
+      }));
   }
   return loading.get(code);
 }

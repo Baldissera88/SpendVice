@@ -26,4 +26,5 @@ export default {
   'web.link.againTitle': 'Registrere det igjen?',
   'web.link.againText': 'Dette kjøpet ble lagret fra en lenke for under ett minutt siden.',
   'web.link.again': 'Registrer igjen',
+  'web.x.setup.purpose': 'Kjøpene dine i én forbruksliste, i din egen valuta.',
 };

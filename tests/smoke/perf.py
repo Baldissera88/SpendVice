@@ -281,7 +281,7 @@ def one_language(browser, url):
         page.reload()
         page.wait_for_function("window.__words !== undefined")
         assert codes(asked) == ["de", "en"], codes(asked)
-        assert page.evaluate("window.__words") == ["de-DE", "Übersicht"], page.evaluate("window.__words")
+        assert page.evaluate("window.__words") == ["de-DE", "Start"], page.evaluate("window.__words")
 
 
 def web_offline(browser):

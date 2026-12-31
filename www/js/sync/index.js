@@ -468,6 +468,9 @@ export function createSync({
     let language = null;
     let mine = null;
     let rows = null;
+    // The data version of what was stamped here: what is saved while the state is being written is
+    // counted after it, and is looked at.
+    let stamped = -1;
     const session = shadow;
     let next;
     try {
@@ -475,6 +478,7 @@ export function createSync({
         // Turned off or replaced meanwhile: nothing is taken over.
         if (shadow !== session || busyUI()) return null;
         stampState(before);
+        stamped = dataVersion();
         applying = true;
         mine = shadow.take();
         const was = new Map(shadow.records);
@@ -516,7 +520,7 @@ export function createSync({
     countsStale = true;
     // Only now that the state is stored: until then a restart carries the choice out again.
     if (choice) delete cfg.choice;
-    watched = { state: next, version: dataVersion() };
+    watched = { state: next, version: stamped };
     if (next.settings.language !== language) setLocale(next.settings.language);
     ctx.applyTheme?.();
     await persist();
@@ -773,7 +777,8 @@ export function createSync({
     timer = setTimer(() => {
       if (retry && globalThis.document?.visibilityState === 'hidden') return;
       runNow().catch(() => {});
-    }, Math.max(delay, hold - now()));
+      // Never longer than the longest wait there is, also when the clock has been turned back.
+    }, Math.max(delay, Math.min(hold - now(), HOLD_MS)));
   }
 
   /**

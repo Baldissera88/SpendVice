@@ -8,6 +8,9 @@ import { META, DEVICE_FILE, deviceFile, encode, decode, keyFor, decodeMeta } fro
 import { replica } from '../www/js/sync/merge.js';
 import { driveTransport } from '../www/js/sync/drive.js';
 import { SyncError } from '../www/js/sync/errors.js';
+import { createSync } from '../www/js/sync/index.js';
+import { replaceState } from '../www/js/replace.js';
+import { bump } from '../www/js/perf.js';
 
 const DAY = 86_400_000;
 const PASS = 'correct horse battery staple';
@@ -298,6 +301,91 @@ test('a clock far ahead does not win for ever: a later change after having seen 
   await b.changed();
   await w.settle();
   for (const d of [a, b]) assert.equal(d.ctx.state.purchases.find((p) => p.id === id).note, 'bagefter');
+});
+
+test('a restore stored but not yet noted still asks, when it brings back what was deleted', async () => {
+  const [w, a, b] = await devices(2);
+  const backup = structuredClone(a.ctx.state);
+  remove(a.ctx.state, a.ctx.state.purchases.find((p) => p.merchant === 'Skovbo Marked').id);
+  await a.changed();
+  await w.settle();
+  // Closed by the phone after the restored data was stored: nothing more is kept.
+  const { save } = a.store;
+  await replaceState(a.ctx, () => backup, async () => {
+    bump();
+    a.store.save = async () => {};
+  });
+  a.store.save = save;
+  a.sync = a.open();
+  await a.run();
+  assert.equal(a.sync.status().choice?.reason, 'restored');
+  await b.run();
+  assert.deepEqual(shops(b), ['Havne Café']);
+});
+
+/** A device as the app runs it: changes are counted, runs start by themselves, timers are held. */
+async function automatic(w, save = () => {}) {
+  const d = await w.device(phone());
+  d.timers = [];
+  d.open = () => createSync({
+    store: d.store, transport: d.transport, now: d.now, busyUI: () => false, versioned: true,
+    account: { current: async () => ({ email: 'kim@example.test' }), token: async () => 't' },
+    replace: (ctx, build, prepare) => replaceState(ctx, build, async (state) => {
+      bump();
+      save(state);
+    }, prepare),
+    later: (work, ms) => d.timers.push({ work, ms }),
+  });
+  const every = globalThis.setInterval;
+  globalThis.setInterval = () => 0;
+  try {
+    d.sync = d.open();
+    await d.sync.boot(d.ctx);
+  } finally {
+    globalThis.setInterval = every;
+  }
+  return d;
+}
+
+test('a wait Drive asked for is not stretched by turning the clock back', async () => {
+  const w = world();
+  const a = await automatic(w);
+  await a.sync.start({ passphrase: PASS, create: true });
+  await a.sync.now(a.ctx);
+  a.transport.faults.before = () => {
+    throw new SyncError('failed', 'Drive 429', { status: 429, retryAfter: 600 });
+  };
+  await assert.rejects(a.sync.now(a.ctx));
+  w.clock.time -= 30 * DAY;
+  add(a.ctx.state, 'Pile Kiosk', 12);
+  bump();
+  await a.sync.changed(a.ctx);
+  assert.equal(a.timers.at(-1).ms, 3_600_000);
+});
+
+test('a setting saved while what arrived is being stored is noted', async () => {
+  const w = world();
+  let during = null;
+  const a = await automatic(w, (state) => during?.(state));
+  add(a.ctx.state, 'Havne Café', 30);
+  await a.sync.start({ passphrase: PASS, create: true });
+  await a.sync.now(a.ctx);
+  const b = await w.device(phone());
+  await b.join();
+  add(b.ctx.state, 'Rav Butik', 75);
+  await b.changed();
+  await b.run();
+  // The app's own run does not count the data up for nothing.
+  a.ctx.sync = async () => {};
+  during = (state) => {
+    during = null;
+    state.settings.theme = 'dark';
+    bump();
+  };
+  await a.sync.now(a.ctx);
+  // What the saved setting set going.
+  await a.sync.changed(a.ctx);
+  assert.equal(a.store.records.get('=/theme').v, 'dark');
 });
 
 // ---------- drive.js against a few lines of Drive ----------

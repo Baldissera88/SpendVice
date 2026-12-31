@@ -7,6 +7,7 @@ import { t, tn, fmtMoney, fmtNumber, locale } from '../i18n/index.js';
 import { timeOfDay } from '../dates.js';
 import { Spend } from '../native.js';
 import { onBoot } from '../hooks.js';
+import { can } from '../pro.js';
 import { editPurchase } from './edit.js';
 import { refundBadge } from './refund-parts.js';
 
@@ -21,6 +22,9 @@ export function shareOf(ratio) {
 
 /** Whether a currency fee, as a share of the amount, is big enough to be worth telling. */
 export const feeMatters = (ratio) => Math.abs(ratio) >= 0.005;
+
+/** Marks a row that opens to a locked page. Nothing while everything is unlocked. */
+export const proTag = (ctx, feature) => (can(ctx.state, feature) ? null : h('span', { class: 'pro-tag' }, 'Pro'));
 
 /** The category as a small tinted glyph. Its name is always written next to it. */
 export const catGlyph = (id) => h('span', { class: `cat cat-${id}`, 'aria-hidden': 'true' }, icon(id));
@@ -37,6 +41,18 @@ export function markFresh(purchases) {
   known = ids;
 }
 
+/** What a purchase is called in a list: cash without a shop is not an "unknown shop". */
+export const shopName = (p) => p.merchant || t(p.paidWith === 'cash' ? 'purchase.cashTitle' : 'common.unknownShop');
+
+/** Reads the payments whose notifications are still on the phone, and says how it went. */
+export async function scanNow(ctx) {
+  const { connected, found } = await Spend.scan();
+  if (!connected) { toast(t('settings.scanOff')); return; }
+  await ctx.sync();
+  toast(found ? tn('settings.scanFound', found) : t('settings.scanNone'));
+  ctx.render();
+}
+
 export function purchaseRow(ctx, p, when = timeOfDay(p.at)) {
   const foreign = p.currency !== ctx.home();
   const amount = Number.isFinite(p.home) ? ctx.money(p.home) : fmtMoney(p.amount, p.currency);
@@ -46,7 +62,7 @@ export function purchaseRow(ctx, p, when = timeOfDay(p.at)) {
   return h('li', { class: fresh.has(p.id) ? 'fresh' : null }, h('button', { type: 'button', class: 'purchase', onclick: () => editPurchase(ctx, p) },
     catGlyph(p.category),
     h('span', { class: 'what' },
-      h('strong', {}, p.merchant || t('common.unknownShop')),
+      h('strong', {}, shopName(p)),
       h('small', {}, `${when} · ${categoryName(p.category)}`),
       refundBadge(p)),
     h('span', { class: 'sum' }, h('strong', {}, amount), detail ? h('small', {}, detail) : null),

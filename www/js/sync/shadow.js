@@ -96,11 +96,15 @@ export function createShadow({ device, now = Date.now, rows = [], clock: last = 
       whole = false;
     },
 
-    /** Whether everything noted at the last pass is in `state` still, unchanged. More may be there. */
+    /**
+     * Whether everything noted at the last pass is in `state` still, unchanged. More may be there,
+     * but nothing that is known as deleted: that came back with a restore.
+     */
     holds(state) {
       const items = project(state);
       const { home } = state.settings;
-      return [...seen].every(([key, s]) => items.has(key) && signature(key, items.get(key), home) === s);
+      return [...seen].every(([key, s]) => items.has(key) && signature(key, items.get(key), home) === s)
+        && [...items.keys()].every((key) => seen.has(key) || !records.get(key)?.d);
     },
 
     /**

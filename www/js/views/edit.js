@@ -1,9 +1,9 @@
 // The sheet for adding and editing one purchase.
 
 import { h, dialog, confirmDialog, toast, parseNum, field, select, amountText, fieldError } from '../ui.js';
-import { categoryOptions } from '../categories.js';
+import { categoryOptions, categoryName, merchantKey } from '../categories.js';
 import { CURRENCIES } from '../money.js';
-import { t, fmtMoney } from '../i18n/index.js';
+import { t, tn, fmtMoney } from '../i18n/index.js';
 import { subscriptionControls } from './subscriptions.js';
 import { splitControls } from './split.js';
 import { refundLines } from './refund-parts.js';
@@ -74,6 +74,10 @@ export function editPurchase(ctx, p, defaults = {}) {
           close(false);
           return;
         }
+        // Choosing another category teaches the shop; what that changed is said afterwards.
+        const shop = p && category.value && category.value !== p.category ? merchantKey(merchant.value) : '';
+        const others = shop ? ctx.state.purchases.filter((x) => x.id !== p.id && !x.catManual && merchantKey(x.merchant) === shop
+          && x.category !== category.value).length : 0;
         saveEdit(ctx.state, p?.id ?? null, {
           // An untouched time keeps its seconds.
           at: when.value === localTime(at) ? at : new Date(when.value).toISOString(),
@@ -81,6 +85,10 @@ export function editPurchase(ctx, p, defaults = {}) {
           home: changedHome ? typed : undefined, paidWith,
         });
         close(true);
+        if (shop) {
+          const vars = { shop: merchant.value.trim(), category: categoryName(category.value) };
+          toast(others ? tn('edit.learnedMore', others, vars) : t('edit.learned', vars));
+        }
         await ctx.changed();
       }
 
@@ -99,7 +107,7 @@ export function editPurchase(ctx, p, defaults = {}) {
         p ? refundLines(ctx, p, () => close(false)) : null,
         p && !loose ? [subscriptionControls(ctx, p, () => close(false)), splitControls(ctx, p, () => close(false))] : null,
         // Stays in reach however long the sheet is.
-        h('button', { type: 'submit', class: 'btn primary big quick-save' }, t('common.save')),
+        h('div', { class: 'save-bar' }, h('button', { type: 'submit', class: 'btn primary big quick-save' }, t('common.save'))),
         p ? h('button', {
           type: 'button', class: 'btn danger big gap',
           onclick: async () => {

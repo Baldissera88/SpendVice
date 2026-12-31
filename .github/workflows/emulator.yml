@@ -65,6 +65,18 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/spendvice-2.0.0.apk"
 
+      - name: Build 2.4.0 for the upgrade test
+        if: ${{ !matrix.oldWebView }}
+        run: |
+          git worktree add "$RUNNER_TEMP/v240" 08e8db06d57d59fe5bfefbbde3e13a5e3063b9a7
+          cd "$RUNNER_TEMP/v240"
+          npm ci
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/spendvice-2.4.0.apk"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -77,18 +89,9 @@ jobs:
           cat > "$RUNNER_TEMP/emulator-tests.sh" <<'SCRIPT'
           set -u
           status=0
+          first=0
           out="$GITHUB_WORKSPACE/emulator-out"
           mkdir -p "$out/screens"
-          # The WebView asks Google Play services for fonts, and Android closes every app that holds
-          # that provider when the emulator's Play services restart. Without the provider there is
-          # nothing to be closed for. Before the log is started: "adb root" restarts adb.
-          if adb root; then
-            adb wait-for-device
-            adb shell pm disable com.google.android.gms/com.google.android.gms.fonts.provider.FontsProvider || true
-            adb unroot || true
-            adb wait-for-device
-            sleep 5
-          fi
           adb logcat -G 16M || true
           adb logcat -c || true
           # The events buffer says why a process died (am_proc_died, am_kill, am_crash).
@@ -111,7 +114,7 @@ jobs:
           # UpgradeTest needs the 2.0.0 app and runs on its own below.
           ./gradlew --no-daemon connectedDebugAndroidTest \
             -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true \
-            -Pandroid.testInstrumentationRunnerArguments.notClass=dk.baldissera.spendvice.UpgradeTest || status=1
+            -Pandroid.testInstrumentationRunnerArguments.notClass=dk.baldissera.spendvice.UpgradeTest || first=1
 
           echo "=== Upgrade from 2.0.0 ==="
           run() {
@@ -131,15 +134,31 @@ jobs:
             echo "RESULT FAIL UpgradeTest 2.0.0 to this build"
             status=1
           fi
+
+          echo "=== Upgrade from 2.4.0 ==="
+          adb uninstall dk.baldissera.spendvice > /dev/null 2>&1 || true
+          adb uninstall dk.baldissera.spendvice.test > /dev/null 2>&1 || true
+          if adb install "$RUNNER_TEMP/spendvice-2.4.0.apk" \
+              && adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+              && run seed24 \
+              && adb install -r app/build/outputs/apk/debug/app-debug.apk \
+              && run verify24; then
+            echo "RESULT PASS UpgradeTest 2.4.0 to this build"
+          else
+            echo "RESULT FAIL UpgradeTest 2.4.0 to this build"
+            status=1
+          fi
           fi
 
           adb pull /data/local/tmp/sv-fail "$out/screens" || true
           kill $logger || true
 
           echo "=== Results ==="
-          python3 - <<'PY' || status=1
-          import glob, re, xml.etree.ElementTree as ET
+          FIRST=$first OUT="$out" python3 - <<'PY' || status=1
+          import glob, os, re, xml.etree.ElementTree as ET
           failed = []
+          classes = {}
+          again = []
           passed = 0
           for name in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
               for case in ET.parse(name).getroot().iter('testcase'):
@@ -154,6 +173,7 @@ jobs:
                   if bad is not None:
                       print('\n'.join((bad.text or '').splitlines()[:25]))
                       failed.append(case.get('name'))
+                      classes[case.get('name')] = case.get('classname')
 
           # What the system logged while a failed test ran: a killed process leaves nothing else.
           log = open('../emulator-out/logcat.txt', errors='replace').read().splitlines()
@@ -176,7 +196,8 @@ jobs:
               if any('spendvice' in line and 'depends on provider com.google.android.gms' in line
                      for line in log[max(start - 60, 0):end]):
                   print('NOTE: Android killed the app because Google Play services on the emulator died.',
-                        'That says nothing about the app; run the failed job again.')
+                        'That says nothing about the app; the test is run once more below.')
+                  again.append('%s#%s' % (classes[name], name))
               # What Gradle means by "Check <test>.txt for details".
               for path in glob.glob('app/build/outputs/**/*#%s*.txt' % name, recursive=True):
                   print('=== End of', path, '===')
@@ -184,7 +205,28 @@ jobs:
           # Tests skip themselves on anything that is not an emulator: a run of only skips proves nothing.
           if not passed:
               raise SystemExit('No test passed.')
+          open(os.path.join(os.environ['OUT'], 'again.txt'), 'w').write('\n'.join(again))
+          real = [name for name in failed if '%s#%s' % (classes[name], name) not in again]
+          if real:
+              raise SystemExit('Failed: ' + ', '.join(real))
+          if os.environ.get('FIRST') == '1' and not failed:
+              raise SystemExit('The test run failed without a failed test: see the Gradle output above.')
           PY
+
+          # Android closes every app that holds Google Play services' font provider (the WebView
+          # does) when the emulator's Play services restart. Such a test is run once more; a second
+          # failure counts.
+          if [ -s "$out/again.txt" ]; then
+            echo "=== Again: $(paste -sd, "$out/again.txt") ==="
+            if ./gradlew --no-daemon connectedDebugAndroidTest \
+              -Pandroid.testInstrumentationRunnerArguments.clearPackageData=true \
+              -Pandroid.testInstrumentationRunnerArguments.class="$(paste -sd, "$out/again.txt")"; then
+              echo "RESULT PASS on the second run: $(paste -sd, "$out/again.txt")"
+            else
+              echo "RESULT FAIL on the second run: $(paste -sd, "$out/again.txt")"
+              status=1
+            fi
+          fi
 
           echo "=== Crashes ==="
           grep -E -A30 "FATAL EXCEPTION|Fatal signal|Process crashed|Process dk\.baldissera\.spendvice.* has died|Killing [0-9]+:dk\.baldissera\.spendvice.*(crash|anr)|ANR in dk\.baldissera" "$out/logcat.txt" \

@@ -157,4 +157,19 @@ def scenarios(browser, url):
             assert not missing, f"nothing on screen matched: {sorted(missing)}"
 
 
+    # The tab names whole, at 320 px and twice the text size, in every language.
+    cut_by_language = []
+    for locale in ("en-GB", "da-DK", "sv-SE", "nb-NO", "de-DE", "es-ES", "fr-FR", "zh-CN"):
+        with app(browser, url, locale=locale) as (page, _):
+            finish_setup(page)
+            page.set_viewport_size({"width": 320, "height": 700})
+            page.evaluate(ZOOM, [2, ".tabs a span"])
+            cut = page.evaluate("""() => [...document.querySelectorAll('.tabs a span')]
+                .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+                .map((e) => `${e.textContent} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`)""")
+            cut_by_language += [f"{locale}: {name}" for name in cut]
+
+    assert not cut_by_language, f"tab names cut at 200 %: {cut_by_language}"
+
+
 run(__file__, scenarios)

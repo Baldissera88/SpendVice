@@ -2,6 +2,7 @@
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| 2.5.0 | 2026-12-31 | Smaller download, quicker start, lighter and safer sync, easier to find things |
 | 2.4.0 | 2026-12-31 | Sync through your own Google Drive, SpendVice on a computer |
 | 2.3.0 | 2026-12-30 | App lock and screen privacy, Back inside the app, large text, faster with years of data, safer restore |
 | 2.2.0 | 2026-12-29 | Cash, renewal reminders, goals, year in review, quick add |
@@ -12,6 +13,48 @@
 | 1.1.1 | 2026-12-28 | One purchase when a bank notifies twice |
 | 1.1.0 | 2026-12-28 | Purchases from the last few days |
 | 1.0.0 | 2026-12-28 | First release |
+
+## 2.5.0
+
+No new features. If you use sync, update SpendVice on all your devices, and do it before you add a new one.
+
+### Changed
+
+- A much smaller download: the APK is 2.2 MB, where 2.4.0 was 5.1 MB. Code of the built-in libraries that the app never uses is no longer included.
+- SpendVice starts faster: it only reads the language you use. With 15,000 made-up purchases, in a desktop browser slowed down four times and not on a phone: ready in 673 ms (was 1074). Details: [store/perf-report.md](store/perf-report.md).
+- Sync uses much less of your network and battery when nothing has changed: one request to Google Drive (was 3, and 11 every ten minutes).
+- Sync waits longer between tries when Google is busy, and tries again by itself after a lost connection. One unreadable copy no longer stops the others from syncing.
+- Lighter on the battery while other apps send notifications: a notification from an app you have not picked is dropped at once.
+- The first screen now says what SpendVice does.
+- Search finds notes and categories too.
+- Old trips and money back without a purchase are folded away, so the lists are shorter.
+- You are told when a category is remembered for a shop, and how many earlier purchases changed with it.
+- Set a monthly budget straight from Home; fetch or add purchases while Home is still empty.
+- The trip summary says who owes whom, and the spreadsheet export of a split trip has two new columns at the end: who paid and your share.
+- The Pro page lists everything that is free.
+- The offer of renewal reminders is shown once a subscription has been found.
+
+### Fixed
+
+- Sync: a withdrawal fee could disappear from the totals when a third device joined.
+- Sync: a note written on one device could be lost when both devices had the same payment.
+- Sync: a deleted purchase could come back after a device had not synced for half a year.
+- Sync: two devices could end with two goals for the same thing.
+- Sync: a device with a wrong clock could stop passing on its purchases.
+- Sync: a cancelled sign-in no longer signs you out.
+- The Save button no longer covers fields in the purchase sheet, a cash purchase without a shop is no longer called "Unknown shop", and tab names fit with large text.
+- A backup worker was left behind each time Android recreated the screen.
+
+### Known limits of sync
+
+- If you delete a purchase while offline and another of your devices then lies unused for more than six months, the purchase can come back when you open that device. Delete it again.
+- If one device still has 2.4.0, a note you write on an updated device about the same payment can be lost, and a device that joins while still on 2.4.0 can count two equal withdrawal fees as one.
+- If the same payment is changed on three devices before they have synced, and deleted on one of them, a corrected shop name can be lost.
+
+### Tested
+
+- About 44,000 made-up histories with two to four devices, among them devices still on 2.4.0, were run against the sync code to find the faults above; they run in short form with every build.
+- Run on Android emulators before release, with sync switched off: Android 13, 14, 16 and 17 (as for 2.4.0, and new: changing the app's language, payments that arrive while the app is closed, un-picking an app, and an upgrade from 2.4.0 with payments waiting), the release build itself on Android 14 and 16 (first run and one payment read), and the page for an old WebView on Android 12. Signing in with Google and sync between devices have still been tried only against a stand-in for Google Drive: not with a real Google account, a real phone or two real devices. The new texts in Swedish, Norwegian, German, Spanish, French and Chinese have not been read by native speakers. Details: [docs/TESTING.md](docs/TESTING.md).
 
 ## 2.4.0
 

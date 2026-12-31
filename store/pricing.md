@@ -8,12 +8,17 @@
 | Home-currency conversion | Split costs with companions (`split`) |
 | One trip at a time | Subscriptions (`subscriptions`) |
 | Categories | Weekly summary (`insights`) |
-| Monthly budget without alerts | Export (`export`) |
-| Backup, by hand and automatic | Budget alerts (`budget_alerts`) |
-| Money back, message types you've taught, receipts | Statement import (`import`) |
-| | Home screen widget (`widget`) |
+| Monthly budget without warnings | Export to a spreadsheet (`export`) |
+| Backup, by hand and automatic | Budget warnings (`budget_alerts`) |
+| Cash | Bank statement import (`import`) |
+| Money back and refunds | Home screen widget (`widget`) |
+| Teaching it a message from your bank | Spending goals (`goals`) |
+| App lock and screen privacy | Year in review (`year`) |
+| Receipt notifications | Renewal reminders (`reminders`) |
+| Quick add from the home screen | |
+| Sync through your own Google Drive | |
 
-In 2.1 everything is still unlocked and nothing is sold. Google Play Billing is built in but switched off; [billing-setup.md](billing-setup.md) says how to set it up and switch it on.
+The Pro column is `FEATURES` in `www/js/pro.js`; everything not in it is free, and the Pro page lists both. Everything is still unlocked and nothing is sold. Google Play Billing is built in but switched off (`BILLING_ENFORCED = false` in `www/js/billing.js`); [billing-setup.md](billing-setup.md) says how to set it up and switch it on.
 
 Recommendation: keep the full backup file free, even though CSV export is Pro. Users should never have to pay to keep their own data.
 

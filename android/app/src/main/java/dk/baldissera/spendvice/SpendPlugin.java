@@ -46,14 +46,18 @@ public class SpendPlugin extends Plugin {
     @Override
     public void load() {
         live = new WeakReference<>(this);
-        // Android sometimes leaves a listener unbound after an app update.
-        try {
-            if (hasAccess()) {
-                NotificationListenerService.requestRebind(new ComponentName(getContext(), PurchaseListener.class));
+        // Android sometimes leaves a listener unbound after an app update. Asked for off the main
+        // thread: both calls go to the system, and the first screen need not wait for them.
+        Context context = getContext().getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.getPackageName())) {
+                    NotificationListenerService.requestRebind(new ComponentName(context, PurchaseListener.class));
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "Could not rebind the listener: " + error.getClass().getSimpleName());
             }
-        } catch (Exception error) {
-            Log.w(TAG, "Could not rebind the listener: " + error.getClass().getSimpleName());
-        }
+        }, "spendvice-rebind").start();
     }
 
     @Override

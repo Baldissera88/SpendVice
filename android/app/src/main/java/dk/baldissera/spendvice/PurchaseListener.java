@@ -81,7 +81,8 @@ public class PurchaseListener extends NotificationListenerService {
     private boolean handle(StatusBarNotification sbn, boolean live) throws Exception {
         if (sbn == null) return false;
         String pkg = sbn.getPackageName();
-        if (pkg == null || pkg.equals(getPackageName()) || !Inbox.watched(this).contains(pkg)) return false;
+        // Every app's notifications come through here: an app that is not picked ends at this line.
+        if (pkg == null || pkg.equals(getPackageName()) || !Inbox.watches(this, pkg)) return false;
         Notification notification = sbn.getNotification();
         if (notification == null || sbn.isOngoing()) return false;
         if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return false;

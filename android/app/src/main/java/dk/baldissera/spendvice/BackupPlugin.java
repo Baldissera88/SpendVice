@@ -50,6 +50,13 @@ public class BackupPlugin extends Plugin {
     // Folders in the cloud can be slow: not on the main thread, nor on the one all plugins share.
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
+    /** Each new activity makes a new plugin: the thread of the old one must not stay behind. */
+    @Override
+    protected void handleOnDestroy() {
+        // Work already handed over is still done.
+        io.shutdown();
+    }
+
     private static final class Failure extends Exception {
         final String code;
 
@@ -64,6 +71,8 @@ public class BackupPlugin extends Plugin {
     }
 
     private void run(PluginCall call, Job job) {
+        // A result that arrives as the activity is going away: its page is gone too.
+        if (io.isShutdown()) return;
         io.execute(() -> {
             try {
                 call.resolve(job.run());

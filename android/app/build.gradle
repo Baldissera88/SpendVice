@@ -10,6 +10,9 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
 def verParts = pkg.version.tokenize('.').collect { it as int }
 def keystorePath = System.getenv('SPENDVICE_KEYSTORE')
+// R8 removes the code of the libraries that the app never uses (proguard-rules.pro). If a release
+// build misbehaves where the debug build does not, set this to false.
+def shrinkRelease = true
 
 android {
     namespace = "dk.baldissera.spendvice"
@@ -47,7 +50,7 @@ android {
     buildTypes {
         release {
             signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
+            minifyEnabled shrinkRelease
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

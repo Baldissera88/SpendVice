@@ -79,6 +79,16 @@ jobs:
           status=0
           out="$GITHUB_WORKSPACE/emulator-out"
           mkdir -p "$out/screens"
+          # The WebView asks Google Play services for fonts, and Android closes every app that holds
+          # that provider when the emulator's Play services restart. Without the provider there is
+          # nothing to be closed for. Before the log is started: "adb root" restarts adb.
+          if adb root; then
+            adb wait-for-device
+            adb shell pm disable com.google.android.gms/com.google.android.gms.fonts.provider.FontsProvider || true
+            adb unroot || true
+            adb wait-for-device
+            sleep 5
+          fi
           adb logcat -G 16M || true
           adb logcat -c || true
           # The events buffer says why a process died (am_proc_died, am_kill, am_crash).
@@ -210,5 +220,66 @@ jobs:
         if: always()
         with:
           name: emulator-api${{ matrix.api }}
+          path: emulator-out
+          if-no-files-found: ignore
+
+  # The tests above use the debug build. This installs the release build, which is shrunk, goes
+  # through the first run, reads one payment and times cold starts (android/release-smoke.py).
+  release:
+    name: Release build, API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: '34', target: google_apis }
+          - { api: '36', target: google_apis }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build the release app and the made-up bank
+        run: |
+          npm ci
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease assembleDebugAndroidTest
+          ls -l app/build/outputs/apk/release/
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the release build on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 -I android/release-smoke.py android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk emulator-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-smoke-api${{ matrix.api }}
           path: emulator-out
           if-no-files-found: ignore

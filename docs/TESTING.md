@@ -3,7 +3,7 @@
 ## In the sandbox or on a PC, without Android
 
 - `npm test`: the web app's logic with node.
-- `npm run test:java`: the notification parsers, with a JDK only.
+- `npm run test:java`: the notification parsers, and the listener's list of picked apps and inbox file, with a JDK only.
 - `python3 tests/smoke/run.py`: the web app in a browser with a stand-in for the phone (needs Python Playwright).
 
 ## On an Android emulator
@@ -71,6 +71,21 @@ If a run is killed, the next test on that emulator removes the PIN and puts the 
 
 A slow emulator may say that the launcher or System UI "isn't responding", which takes every tap and key until it is closed. The workflow hides such dialogs for the whole run, and each test closes one that is still up. The job log's "Cursor in a new purchase" lines say where the app put the cursor when the sheet was opened.
 
+## The release build
+
+R8 shrinks the release build only (`shrinkRelease` in `android/app/build.gradle`), so the tests above never run the code it has changed. `android/release-smoke.py` does, with adb alone: it installs the release APK and the test APK (for the made-up bank), taps through the first run, lets the bank post a payment, checks that it shows and that the log has no missing class or method, and prints `COLDSTART api=… median_ms=…` (the median `TotalTime` of five starts after a force-stop). It erases the app's data and refuses anything but an emulator.
+
+```
+cd android && ./gradlew assembleRelease assembleDebugAndroidTest
+python3 -I release-smoke.py app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+```
+
+Without the signing key the release build is signed with the machine's debug key. `python3 -I android/release-smoke.py --self-test` checks the script's own reading of adb's output without a device. Times from an emulator compare one build with another; they say nothing about a phone.
+
+## When Google Play services die on the emulator
+
+On some runs Android kills the app with `depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent`: the WebView asks that provider for fonts, and Android stops the clients of a provider whose process dies. The app has no setting for it, and no rule inside the tests can rerun one, because the tests run in the process that is killed. It is not a fault of the app: run the job again.
+
 ## Not covered
 
 - Google sign-in and real sync: the emulators have no Google account. They must be tried on a phone, between two devices.
@@ -81,6 +96,6 @@ A slow emulator may say that the launcher or System UI "isn't responding", which
 - Android 8 to 12, because of the WebView of their images (above), apart from the one check on API 31.
 - The app lock with a fingerprint or face, its 1, 5 and 15 minute timeouts, a force-stopped app (the test shares its process), the Quick Settings tile on a locked app (the shortcut is used), and what screenshots and the recent apps show (only the window flag is checked). The PIN tests do not run on API 33 and 37.
 - Upgrading from a released APK, which is signed with the release key.
-- Release builds, Google Play billing, cloud backup folders, the file share sheet, statement import and passphrase-protected backups.
+- Release builds (except by `release-smoke.py`, see above), Google Play billing, cloud backup folders, the file share sheet, statement import and passphrase-protected backups.
 - The reminder alarm firing by itself after days, and the widget at midnight.
 - Looks: sizes, dark mode, large text and launchers. The browser tests take screenshots of the web pages.

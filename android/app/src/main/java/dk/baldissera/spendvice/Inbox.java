@@ -51,6 +51,8 @@ final class Inbox {
     private static final long DELIVERED_KEEP_MS = 30L * 24 * 60 * 60 * 1000;
     private static final String DELIVERED = "deliveredAt";
 
+    private static final WatchedSet PICKED = new WatchedSet();
+
     private Inbox() {}
 
     private static SharedPreferences prefs(Context context) {
@@ -64,8 +66,14 @@ final class Inbox {
         return new HashSet<>(prefs(context).getStringSet(WATCHED, new HashSet<>()));
     }
 
+    /** Whether the app is picked. From memory, without the lock of this class: see WatchedSet. */
+    static boolean watches(Context context, String pkg) {
+        return PICKED.contains(pkg, () -> prefs(context).getStringSet(WATCHED, new HashSet<>()));
+    }
+
     static synchronized void setWatched(Context context, Set<String> packages) {
         prefs(context).edit().putStringSet(WATCHED, new HashSet<>(packages)).apply();
+        PICKED.forget();
     }
 
     // ---------- Delete everything ----------
@@ -76,7 +84,10 @@ final class Inbox {
      * The preferences go first: with no watched apps the listener records nothing more.
      */
     static synchronized void clearAll(Context context) throws IOException {
-        if (!prefs(context).edit().clear().commit()) throw new IOException("Could not clear the settings");
+        boolean cleared = prefs(context).edit().clear().commit();
+        // Also after a failure: what is in memory now is what counts.
+        PICKED.forget();
+        if (!cleared) throw new IOException("Could not clear the settings");
         for (String name : new String[] {INBOX, RAW, RECORDED, INBOX + ".tmp", RAW + ".tmp", RECORDED + ".tmp"}) {
             delete(new File(context.getFilesDir(), name));
         }
@@ -407,10 +418,10 @@ final class Inbox {
         return "refund".equals(kind) || "cash".equals(kind);
     }
 
+    // Added at the end: the inbox grows for as long as the app is not opened, and nothing may be
+    // trimmed from it.
     private static void queue(Context context, JSONObject item) throws IOException {
-        List<JSONObject> items = read(context, INBOX);
-        items.add(item);
-        write(context, INBOX, items);
+        LineFile.append(new File(context.getFilesDir(), INBOX), item.toString());
     }
 
     /**

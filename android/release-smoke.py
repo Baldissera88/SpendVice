@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Smoke test of the RELEASE build on an emulator, with adb only.
+
+The instrumented tests run against the debug build, which R8 does not touch. This installs the
+release APK, goes through the first run by tapping what is on screen, lets the made-up bank of the
+test APK post a payment, and then times cold starts.
+
+  python3 -I android/release-smoke.py app-release.apk app-debug-androidTest.apk [out-folder]
+  python3 -I android/release-smoke.py --self-test
+
+It erases the app's data, so it refuses to run on anything but an emulator.
+"""
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+APP = 'dk.baldissera.spendvice'
+BANK = APP + '.test'
+ACTIVITY = APP + '/.MainActivity'
+BROKEN = re.compile('FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError'
+                    '|NoSuchFieldError|AbstractMethodError|VerifyError|Uncaught|Unable to find a Capacitor plugin')
+RUNS = 5
+
+
+class Failed(Exception):
+    pass
+
+
+def adb(*args, check=True):
+    done = subprocess.run(('adb',) + args, capture_output=True, text=True, timeout=180)
+    if check and done.returncode:
+        raise Failed('adb %s: %s' % (' '.join(args), done.stdout + done.stderr))
+    return done.stdout
+
+
+def nodes(dump):
+    """(text, x, y) of everything with words in a uiautomator dump."""
+    start = dump.find('<?xml')
+    end = dump.rfind('</hierarchy>')
+    if start < 0 or end < 0:
+        return []
+    out = []
+    for node in ET.fromstring(dump[start:end + len('</hierarchy>')].encode()).iter('node'):
+        box = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
+        words = node.get('text') or node.get('content-desc')
+        if box and words:
+            left, top, right, bottom = map(int, box.groups())
+            if right > left and bottom > top:
+                out.append((words, (left + right) // 2, (top + bottom) // 2))
+    return out
+
+
+def screen():
+    return nodes(adb('exec-out', 'uiautomator', 'dump', '/dev/tty', check=False))
+
+
+def find(part, seconds=60, scroll=False):
+    end = time.time() + seconds
+    seen = []
+    while time.time() < end:
+        seen = screen()
+        for words, x, y in seen:
+            # The page's style may show a word in capitals.
+            if part.lower() in words.lower():
+                return x, y
+        if scroll:
+            adb('shell', 'input', 'swipe', '540', '1600', '540', '900', '300')
+        time.sleep(2)
+    raise Failed('"%s" did not appear. On screen: %s' % (part, [w for w, _, _ in seen][:30]))
+
+
+def tap(part, scroll=False):
+    x, y = find(part, scroll=scroll)
+    adb('shell', 'input', 'tap', str(x), str(y))
+    time.sleep(2)
+
+
+def total_time(output):
+    found = re.search(r'TotalTime:\s*(\d+)', output)
+    return int(found.group(1)) if found else None
+
+
+def cold_starts():
+    times = []
+    for _ in range(RUNS):
+        adb('shell', 'am', 'force-stop', APP)
+        time.sleep(3)
+        took = total_time(adb('shell', 'am', 'start', '-W', '-n', ACTIVITY))
+        if took is None:
+            raise Failed('am start -W gave no TotalTime')
+        times.append(took)
+        time.sleep(3)
+    return times
+
+
+def run(apk, test_apk):
+    if adb('shell', 'getprop', 'ro.boot.qemu').strip() != '1' and adb('shell', 'getprop', 'ro.kernel.qemu').strip() != '1':
+        raise Failed('Not an emulator: this erases data, so it does not run on a phone')
+    api = adb('shell', 'getprop', 'ro.build.version.sdk').strip()
+    for package in (APP, BANK):
+        adb('uninstall', package, check=False)
+    adb('install', apk)
+    adb('install', test_apk)
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    for package in (APP, BANK):
+        adb('shell', 'pm', 'grant', package, 'android.permission.POST_NOTIFICATIONS', check=False)
+    adb('shell', 'cmd', 'notification', 'allow_listener', '%s/%s.PurchaseListener' % (APP, APP))
+    adb('logcat', '-c', check=False)
+
+    adb('shell', 'am', 'start', '-W', '-n', ACTIVITY)
+    find('Next', 120)
+    # Play services answered through the sync plugin.
+    print('Sign-in offered:', any('another device' in words for words, _, _ in screen()))
+    tap('Next')
+    tap('I agree', scroll=True)
+    find('Eksempel Bank', scroll=True)
+    tap('Done', scroll=True)
+    find('Today')
+    adb('shell', "am broadcast -f 0x20 -n %s/%s.fakebank.FakeBankReceiver --ei id 1 --es title 'Card payment'"
+        " --es text 'You paid 45,00 DKK at Corner Deli'" % (BANK, APP))
+    find('Corner Deli', 90)
+    print('The release build read a payment and shows it.')
+
+    log = adb('logcat', '-d', '-b', 'main,system,crash', check=False)
+    broken = [line[:300] for line in log.splitlines() if BROKEN.search(line) and ('spendvice' in line.lower()
+              or 'AndroidRuntime' in line or 'Capacitor' in line or 'chromium' in line)]
+    if broken:
+        raise Failed('The log of the release build:\n' + '\n'.join(broken[:40]))
+
+    times = cold_starts()
+    print('COLDSTART api=%s median_ms=%d runs_ms=%s (emulator, release build, set up, one purchase)'
+          % (api, statistics.median(times), times))
+
+
+def self_test():
+    dump = ('<?xml version=\'1.0\'?><hierarchy rotation="0"><node text="" content-desc="" bounds="[0,0][1080,2400]">'
+            '<node text="Next" bounds="[40,100][240,200]"/><node text="" content-desc="Eksempel Bank" '
+            'bounds="[0,300][100,400]"/><node text="Hidden" bounds="[0,0][0,0]"/></node></hierarchy>UI dumped to: /dev/tty')
+    assert nodes(dump) == [('Next', 140, 150), ('Eksempel Bank', 50, 350)]
+    assert nodes('ERROR: could not get idle state.') == []
+    assert total_time('Status: ok\nTotalTime: 812\nWaitTime: 830\n') == 812
+    assert total_time('Error') is None
+    assert BROKEN.search('java.lang.NoSuchMethodError: x') and not BROKEN.search('Displayed ' + ACTIVITY)
+    print('ok')
+
+
+def main(args):
+    if args == ['--self-test']:
+        self_test()
+        return 0
+    if len(args) not in (2, 3):
+        print(__doc__)
+        return 2
+    try:
+        run(args[0], args[1])
+        return 0
+    except (Failed, subprocess.TimeoutExpired) as error:
+        print('RELEASE SMOKE FAILED:', error)
+        folder = args[2] if len(args) == 3 else '.'
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, 'release-smoke-screen.png'), 'wb') as picture:
+            subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=picture, timeout=60)
+        with open(os.path.join(folder, 'release-smoke-logcat.txt'), 'w') as log:
+            log.write(adb('logcat', '-d', check=False))
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

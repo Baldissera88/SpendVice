@@ -79,6 +79,28 @@ def tap(part, scroll=False):
     time.sleep(2)
 
 
+def broken_lines(log):
+    """Lines that tell of a fault in the app. A crash of another process, such as the tool that
+    reads the screen, is not one: a crash report counts when it names the app as its process."""
+    lines = log.splitlines()
+    ours = set()
+    for line in lines:
+        found = re.match(r'\S+\s+\S+\s+(\d+)\s+\d+\s+E AndroidRuntime: Process: (\S+?),', line)
+        if found and found.group(2).startswith(APP) and found.group(2) != BANK:
+            ours.add(found.group(1))
+    out = []
+    for line in lines:
+        if not BROKEN.search(line):
+            continue
+        crash = re.match(r'\S+\s+\S+\s+(\d+)\s+\d+\s+E AndroidRuntime:', line)
+        if crash:
+            if crash.group(1) in ours:
+                out.append(line[:300])
+        elif 'spendvice' in line.lower() or 'Capacitor' in line or 'chromium' in line:
+            out.append(line[:300])
+    return out
+
+
 def total_time(output):
     found = re.search(r'TotalTime:\s*(\d+)', output)
     return int(found.group(1)) if found else None
@@ -126,8 +148,7 @@ def run(apk, test_apk):
     print('The release build read a payment and shows it.')
 
     log = adb('logcat', '-d', '-b', 'main,system,crash', check=False)
-    broken = [line[:300] for line in log.splitlines() if BROKEN.search(line) and ('spendvice' in line.lower()
-              or 'AndroidRuntime' in line or 'Capacitor' in line or 'chromium' in line)]
+    broken = broken_lines(log)
     if broken:
         raise Failed('The log of the release build:\n' + '\n'.join(broken[:40]))
 
@@ -145,6 +166,14 @@ def self_test():
     assert total_time('Status: ok\nTotalTime: 812\nWaitTime: 830\n') == 812
     assert total_time('Error') is None
     assert BROKEN.search('java.lang.NoSuchMethodError: x') and not BROKEN.search('Displayed ' + ACTIVITY)
+    tool = ('12-31 18:22:34.399  3694  3765 E AndroidRuntime: FATAL EXCEPTION: UiAutomation\n'
+            '12-31 18:22:34.399  3694  3765 E AndroidRuntime: Process: com.android.commands.uiautomator, PID: 3694')
+    assert broken_lines(tool) == []
+    app = ('12-31 18:22:34.399  4000  4000 E AndroidRuntime: FATAL EXCEPTION: main\n'
+           '12-31 18:22:34.399  4000  4000 E AndroidRuntime: Process: dk.baldissera.spendvice, PID: 4000\n'
+           '12-31 18:22:34.399  4000  4000 E AndroidRuntime: java.lang.NoSuchMethodError: x')
+    assert len(broken_lines(app)) == 2
+    assert len(broken_lines('01-01 00:00:00.000  1  1 E Capacitor: Unable to find a Capacitor plugin x')) == 1
     print('ok')
 
 

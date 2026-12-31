@@ -34,8 +34,10 @@ public class SetupTest {
         App.open();
         App.waitForRoute("setup");
         App.waitForElement("select[name=home]");
-        // Step 1: one line about privacy, the home currency and Next.
-        String promise = App.text("document.querySelector('.onboarding .welcome-line').textContent");
+        // Step 1: what the app does, one line about privacy, the home currency and Next.
+        String purpose = App.text("document.querySelector('.onboarding .welcome-line').textContent");
+        assertTrue(purpose, purpose.startsWith("Your payment notifications become a spending list"));
+        String promise = App.text("document.querySelector('.onboarding .welcome-promise').textContent");
         assertTrue(promise, promise.startsWith("SpendVice sends your purchases nowhere")
             && promise.contains("unless you turn on sync"));
         assertEquals("Next", App.text("document.querySelector('" + App.PRIMARY + "').textContent"));

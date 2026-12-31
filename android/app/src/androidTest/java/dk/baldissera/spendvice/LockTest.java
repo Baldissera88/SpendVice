@@ -214,7 +214,11 @@ public class LockTest {
         dismissPrompt();
         assertLocked();
         unlock();
-        Device.waitFor("the purchase after unlocking", 30_000, () -> onScreen(SHOP));
+        // unlock() has seen the web view visible again. Right after a start the web view does not
+        // always hand its content to the accessibility service the screen is read through, so the
+        // page's own text counts too.
+        Device.waitFor("the purchase after unlocking", 30_000,
+            () -> onScreen(SHOP) || App.is("document.body.innerText.includes('" + SHOP + "')"));
     }
 
     @Test
